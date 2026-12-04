@@ -32,6 +32,36 @@
       "url": "https://museum.seoul.go.kr/www/board/NR_boardView.do?bbsCd=1182&seq=20221212111358396&sso=ok",
       "status": "tram and colonial discrimination context",
       "rights": "reference only"
+    },
+    {
+      "id": "parcel1936",
+      "url": "https://museum.seoul.go.kr/archive/archiveNew/NR_archiveView.do?ctgryId=CTGRY785&fileId=H-TRNS-67497-785&fileSn=300&type=C&upperNodeId=CTGRY785",
+      "status": "1936 parcel atlas; 17 sheets including supplements; central walled city sheet 5 at 1:6000; not digitized",
+      "rights": "KOGL Type 1; attribution: 서울역사박물관 소장; no scan imported"
+    },
+    {
+      "id": "tramLate1930",
+      "url": "https://museum.seoul.go.kr/archive/archiveNew/NR_archiveView.do?ctgryId=CTGRY529&fileId=H-TRNS-9978-531&fileSn=300&type=A&upperNodeId=CTGRY531",
+      "status": "late-1930s tram diagram; catalogue explicitly says Donam extension opened in 1941, so do not use that extension for 1938",
+      "rights": "KOGL Type 1; attribution: 서울역사박물관 소장; no scan imported"
+    },
+    {
+      "id": "tram381spec",
+      "url": "https://museum.seoul.go.kr/www/board/NR_boardView.do?bbsCd=1014&seq=00000000000001038&sso=ok",
+      "status": "381 streetcar, circa 1930 manufacture; semi-steel bogie car; preserved overall dimensions 13.7 by 2.4 by 3.2 metres; exact 1938 line assignment unconfirmed",
+      "rights": "text facts only"
+    },
+    {
+      "id": "tram381restoration",
+      "url": "https://museum.seoul.go.kr/www/board/NR_boardView.do?bbsCd=1015&seq=20180119131807147&sso=ok",
+      "status": "restored 1968 condition; 1966–68 modification reduced six side doors to four; use three per side for illustrative earlier variant, do not copy 1968 livery",
+      "rights": "text facts only"
+    },
+    {
+      "id": "cinemas",
+      "url": "https://museum.seoul.go.kr/www/board/NR_boardView.do?bbsCd=1182&seq=20221212144117271&sso=ok",
+      "status": "Umigwan and Danseongsa documented in Bukchon cinema culture; exact 1938 facade and footprint not established",
+      "rights": "text facts only"
     }
   ],
   "landmarks": [
@@ -71,6 +101,26 @@
         "street"
       ],
       "status": "location relationship only"
+    },
+    {
+      "id": "umigwan",
+      "ko": "우미관",
+      "en": "Umigwan",
+      "footprint": null,
+      "sourceIds": [
+        "cinemas"
+      ],
+      "status": "historical existence; location and exterior pending"
+    },
+    {
+      "id": "danseongsa",
+      "ko": "단성사",
+      "en": "Danseongsa",
+      "footprint": null,
+      "sourceIds": [
+        "cinemas"
+      ],
+      "status": "historical existence; location and exterior pending"
     }
   ],
   "routes": [
@@ -82,14 +132,35 @@
       "width": null,
       "sourceIds": [
         "map1930",
-        "city"
+        "city",
+        "parcel1936",
+        "tramLate1930"
       ],
       "status": "historical corridor documented; no alignment or width verified"
     }
   ],
   "pending": [
+    "Obtain central-city sheet 5 scan under KOGL Type 1 and register ground control points; distinguish planned from built roads; check changes between 1936 and 1938.",
     "Georeference 1930s street map using stable control points",
     "Record rights before image redistribution",
     "Inventory all storefronts, roads and frontage views; no measured geometry yet"
+  ],
+  "vehicles": [
+    {
+      "id": "tram381-inspired",
+      "sourceIds": [
+        "tram381spec",
+        "tram381restoration"
+      ],
+      "referenceDimensions": {
+        "length": 13.7,
+        "width": 2.4,
+        "height": 3.2,
+        "condition": "preserved 1968 specimen; 1938 dimensions not independently verified"
+      },
+      "earlierDoorCount": 6,
+      "routeAssignment": null,
+      "detailsStatus": "original illustrative model; not exact reconstruction"
+    }
   ]
 }
