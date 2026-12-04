@@ -25,7 +25,7 @@ export function installRickshaws(K){
    const cart={id,modelId:"rickshaw",spec,x,z,yaw,v:0,mesh,wheels,puller,owned,claimed:false,homeX:x,homeZ:z};
    carts.push(cart);return cart;
  }
- const rival=makeCart("rival",-38,5,Math.PI/2,true),practice=makeCart("practice",12,5,Math.PI/2,false);
+ const positions=K.D.wildPlacement.rickshaw;const rival=makeCart("rival",...positions.rival,Math.PI/2,true),practice=makeCart("practice",...positions.practice,Math.PI/2,false);
  function pose(c,ds=0){window.VehPose.pose(c.mesh,c.x,c.z,c.yaw,{wb:1.35,tr:1.32,walk:true,y0:.015,rate:9});for(const w of c.wheels)w.rotation.x+=ds/.52;}
  function local(c,x,z,yaw,side,front){return [x+Math.cos(yaw)*side+Math.sin(yaw)*front,z-Math.sin(yaw)*side+Math.cos(yaw)*front]}
  function blocked(c,x,z,yaw){for(const a of [-.66,0,.66])for(const b of [-1.15,0,1.7]){const [px,pz]=local(c,x,z,yaw,a,b);if(P.blocked(px,pz)||carts.some(o=>o!==c&&Math.hypot(o.x-px,o.z-pz)<1.4))return true;}return false;}
