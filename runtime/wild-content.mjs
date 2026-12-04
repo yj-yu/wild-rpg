@@ -2,6 +2,7 @@
 import {buildHwashinComplex} from './graphics/hwashin.mjs';
 import {buildTram381} from './graphics/tram381.mjs';
 import {buildPartMeshes} from './graphics/part-meshes.mjs';
+import {installRickshaws} from './rickshaw.mjs';
 const K=window.KRPG;
 K.onBuilt(()=>{
  const THREE=K.T,scene=K.scene,materials=new Map(),player={position:K.player.pos};
@@ -27,11 +28,14 @@ K.onBuilt(()=>{
 
  function closestPerson(){let nearest=null,d=Infinity;for(const person of people){const q=Math.hypot(player.position.x-person.g.position.x,player.position.z-person.g.position.z);if(q<d){d=q;nearest=person}}return {nearest,d}}
  function updatePeople(t){for(const [i,n] of people.entries()){const dx=player.position.x-n.g.position.x,dz=player.position.z-n.g.position.z,d=Math.hypot(dx,dz);if(d<12)n.g.rotation.y=Math.atan2(dx,dz);else n.g.rotation.y=i===1?0:Math.PI;const sway=Math.sin(t*1.65+i*1.9);n.head.rotation.z=sway*.025;n.arms[0].rotation.x=sway*.045;n.arms[1].rotation.x=-sway*.045;n.g.position.y=.25+sway*.009;}
+ if(K.wildRickshaw?.active){goal.textContent='인력거 운행 / Rickshaw — WASD / E 내리기 Exit';return;}
+ if(K.wildRickshaw?.nearest?.distance<3.6){goal.textContent=K.wildRickshaw.nearest.id==='rival'?'E 라이벌 인력거 인수 / Take rival cart (fictional)':'E 인력거 운행 / Drive rickshaw';return;}
  if(t>dialogueUntil){const {nearest,d}=closestPerson(),target=profiles.find(p=>p.id===activeMeet);goal.textContent=d<4?nearest.p.name+' — E 대화 / Talk':target?'다음 인물 / Next: '+target.name+' ('+Math.round(Math.hypot(player.position.x-target.x,player.position.z-target.z))+'m)':'세 인물 인사 완료 / Explore Jongno';}}
 
 
  function talk(){const {nearest,d}=closestPerson();if(d>4)return false;const p=nearest.p;goal.textContent=p.name+'\n'+p.role+'\n'+p.line+'\n[창작 대사 / Fictional dialogue]';goal.style.whiteSpace='pre-line';if(activeMeet===p.id&&!met.has(p.id)){met.add(p.id);coins+=p.id==='gumajeok'?4:1;activeMeet=p.next;goal.textContent+='\n'+p.task;}dialogueUntil=time+9;return true;}
- K.wildTalk=talk;
+ const rickshaws=installRickshaws(K);
+ K.wildTalk=()=>rickshaws.interact()||talk();
  // Keep collision in the template's building footprints; add only facade details, not a second shell.
  const source=buildHwashinComplex(),facade=buildPartMeshes(THREE,{...source,parts:source.parts.filter(p=>!['shell','east-shell'].includes(p.id))});
  facade.position.set(-20,K.hAt(-20,-18),-18);scene.add(facade);
