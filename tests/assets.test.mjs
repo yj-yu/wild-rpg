@@ -9,6 +9,7 @@ import {buildWongaksa1938} from "../graphics/wongaksa1938.mjs";
 import {buildUmigwan1938} from "../graphics/umigwan1938.mjs";
 import {buildDanseongsa1938} from "../graphics/danseongsa1938.mjs";
 import {railSegments,buildRailMeshes} from "../graphics/tram-rails.mjs";
+import {buildTapgolPavilion} from "../graphics/tapgol-pavilion.mjs";
 const T=createRequire(import.meta.url)("../vendor/three.min.js");
 assert.equal(T.REVISION,"160");
 const evidence=JSON.parse(fs.readFileSync(new URL("../historical-map/evidence.json",import.meta.url),"utf8"));
@@ -64,4 +65,7 @@ assert.equal(um.documentedEarlierStoreys,2);assert.equal(um.periodName,"優美�
 assert(um.sourceIds.every(id=>ids.has(id)));assert.equal(um.parts.length,new Set(um.parts.map(p=>p.id)).size);
 assert(ug.children.length<=9);assert.equal(ug.children.reduce((n,o)=>n+o.count,0),um.parts.length);
 assert([...ub.min.toArray(),...ub.max.toArray()].every(Number.isFinite));assert(Math.abs(ub.min.y)<1e-5&&ub.max.y<10.3&&ub.max.y>=10);
+const tp=buildTapgolPavilion(T),tb=new T.Box3().setFromObject(tp);
+assert.equal(tp.userData.roofSides,8);assert.equal(tp.userData.stoneCourses,5);assert.equal(tp.userData.columnCount,16);
+assert(tp.userData.sourceIds.every(id=>ids.has(id)));assert(tp.children.length<=14);assert([...tb.min.toArray(),...tb.max.toArray()].every(Number.isFinite));assert(Math.abs(tb.min.y)<1e-5&&tb.max.y>6.4&&tb.max.y<6.6);
 console.log("WILD asset/data tests passed");

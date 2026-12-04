@@ -3,6 +3,7 @@ import {buildHwashinComplex} from './graphics/hwashin.mjs';
 import {buildTram381} from './graphics/tram381.mjs';
 import {buildBosingak} from './graphics/bosingak.mjs';
 import {buildWongaksa1938} from './graphics/wongaksa1938.mjs';
+import {buildTapgolPavilion} from './graphics/tapgol-pavilion.mjs';
 import {buildUmigwan1938} from './graphics/umigwan1938.mjs';
 import {buildDanseongsa1938} from './graphics/danseongsa1938.mjs';
 import {buildPartMeshes} from './graphics/part-meshes.mjs';
@@ -50,6 +51,8 @@ K.onBuilt(()=>{
  pavilion.position.set(bellSite.c[0],K.hAt(...bellSite.c),bellSite.c[1]);scene.add(pavilion);
  const pagodaSource=buildWongaksa1938(),pagoda=buildPartMeshes(THREE,pagodaSource),pagodaSite=K.D.b.find(b=>b.id==='wongaksa1938');
  pagoda.position.set(pagodaSite.c[0],K.hAt(...pagodaSite.c),pagodaSite.c[1]);scene.add(pagoda);
+ const parkPavilionSite=K.D.b.find(b=>b.id==='tapgol-pavilion'),parkPavilion=buildTapgolPavilion(THREE);
+ parkPavilion.position.set(parkPavilionSite.c[0],K.hAt(...parkPavilionSite.c),parkPavilionSite.c[1]);scene.add(parkPavilion);
  // Original interpretive Umigwan model; retain the WORLD collision footprint.
  const [ux,uz]=placement.umigwan,front=uz-14,umigwanSource=buildUmigwan1938(),umigwanModel=buildPartMeshes(THREE,umigwanSource);
  umigwanModel.position.set(ux,K.hAt(ux,uz),uz);scene.add(umigwanModel);
@@ -61,7 +64,7 @@ K.onBuilt(()=>{
  const path=placement.tramPath,rails=buildRailMeshes(THREE,path,(x,z)=>K.hAt(x,z));scene.add(rails);
  const lengths=[0];for(let i=1;i<path.length;i++)lengths.push(lengths[i-1]+Math.hypot(path[i][0]-path[i-1][0],path[i][1]-path[i-1][1]));
  const total=lengths.at(-1);function tramPose(t){const phase=(t*5)%(2*total),d=phase<=total?phase:2*total-phase;let i=1;while(i<lengths.length-1&&lengths[i]<d)i++;const a=path[i-1],b=path[i],f=(d-lengths[i-1])/(lengths[i]-lengths[i-1]),x=a[0]+(b[0]-a[0])*f,z=a[1]+(b[1]-a[1])*f;tram.position.set(x,K.hAt(x,z)+.035,z);tram.rotation.y=Math.atan2(b[0]-a[0],b[1]-a[1])+(phase>total?Math.PI:0);}
- K.wildContent={characters:people.length,facadeParts:facade.userData.partCount,tramParts:tram.userData.partCount,bosingak:pavilion.userData.verified,pagoda:{standingTiers:pagodaSource.standingTiers,batches:pagoda.userData.batchCount},danseongsa:{parts:dsModel.userData.partCount,batches:dsModel.userData.batchCount,documentedEarlierStoreys:dsSource.documentedEarlierStoreys},umigwan:{parts:umigwanModel.userData.partCount,batches:umigwanModel.userData.batchCount,documentedEarlierStoreys:umigwanSource.documentedEarlierStoreys},rails:rails.userData,layout:'site-anchored historical preview'};
+ K.wildContent={characters:people.length,facadeParts:facade.userData.partCount,tramParts:tram.userData.partCount,bosingak:pavilion.userData.verified,pagoda:{standingTiers:pagodaSource.standingTiers,batches:pagoda.userData.batchCount},danseongsa:{parts:dsModel.userData.partCount,batches:dsModel.userData.batchCount,documentedEarlierStoreys:dsSource.documentedEarlierStoreys},umigwan:{parts:umigwanModel.userData.partCount,batches:umigwanModel.userData.batchCount,documentedEarlierStoreys:umigwanSource.documentedEarlierStoreys},tapgolPavilion:parkPavilion.userData,rails:rails.userData,layout:'site-anchored historical preview'};
  K.onFrame(dt=>{time+=Math.min(dt,.1);updatePeople(time);tramPose(time);});
 });
 await import('./city-main.js');

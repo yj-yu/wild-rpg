@@ -61,6 +61,9 @@ def build_layout(root,geography):
     # Unregistered placement inside the illustrative park; not a measured monument centroid.
     add("wongaksa1938",tx+13,parkZ-12,4.7,4.7,9.17,"원각사지 석탑","Wongaksa pagoda",1,"#c9c5b7","other")
     buildings[-1]["periodModel"]="wongaksa1938"
+    # Interpretive pavilion site inside unregistered park boundary.
+    add("tapgol-pavilion",tx-12,parkZ+5,11.5,11.5,6.53,"탑골공원 팔각정","Tapgol Park octagonal pavilion",1,"#78604a","other")
+    buildings[-1]["periodModel"]="tapgolPavilion"
     # Use the actual contemporary mapped stream centerline; the period banks,
     # bridge decks and covered segments remain unverified. Do not invent polygons.
     # Street-front blocks: intentionally anonymous artistic infill; no historic parcel claimed.

@@ -144,11 +144,44 @@ def osm_roads(stage,origin,bounds):
     named=[r for r in roads if r["referenceName"]=="종로" and r["t"]!="waterway"]
     if len(roads)<30 or not named:raise ValueError("insufficient real road geometry or Jongno missing")
     return roads,{"source":"OpenStreetMap contributors","license":"ODbL 1.0","url":"https://www.openstreetmap.org/copyright","endpoint":endpoint,"fallbackReason":fallback_reason,"query":request,"rawFile":rawfile,"snapshot":data.get("osm3s",{}).get("timestamp_osm_base"),"retrievedAt":datetime.now(timezone.utc).isoformat(),"rawSha256":sha(raw),"roads":len(roads),"namedJongno":len(named),"excludedWays":excluded,"limitation":"Contemporary centerlines only; modern construction and historical alignment are not equivalent."}
+def optional_archive_sources(stage):
+    """One bounded public download per source; QA evidence only, not site assets."""
+    import csv
+    records=[]
+    sources=[
+      ("mapwarper-gcps.csv","https://mapwarper.h-gis.jp/maps/3898/gcps.csv",100_000),
+      ("umigwan-1937.gif","https://upload.wikimedia.org/wikipedia/commons/1/13/Umigwan_%281937%29.gif",3_000_000)]
+    for name,url,limit in sources:
+        record={"url":url,"file":name,"status":"unavailable"}
+        try:
+            request=urllib.request.Request(url,headers={"User-Agent":"ETAVERSE-WILD-RPG/1.0 (https://github.com/yj-yu/wild-rpg)"})
+            with urllib.request.urlopen(request,timeout=15) as response:
+                raw=response.read(limit+1)
+            if not raw or len(raw)>limit:raise ValueError("empty or oversized source")
+            if name.endswith(".csv"):
+                rows=list(csv.reader(io.StringIO(raw.decode("utf-8-sig"))))
+                if len(rows)<2 or any("<html" in cell.lower() for row in rows[:2] for cell in row):raise ValueError("not a CSV export")
+                record.update({"rowsIncludingHeader":len(rows),"limitation":"Third-party points; not independently verified."})
+            else:
+                if hashlib.sha1(raw).hexdigest()!="0960a2a1c530fbe9d89463ddd8b32e2fcef65d68":raise ValueError("Commons checksum differs")
+                with Image.open(io.BytesIO(raw)) as image:
+                    if image.format!="GIF" or image.size!=(1445,1194):raise ValueError("unexpected archive dimensions")
+                    image.verify()
+                record.update({"dimensions":[1445,1194],"license":"KOGL Type 1; 서울역사박물관 소장","limitation":"File validated, not visually traced."})
+            (stage/name).write_bytes(raw)
+            record.update({"status":"acquired","sha256":sha(raw)})
+        except (OSError,ValueError,URLError,csv.Error) as exc:
+            record["errorType"]=type(exc).__name__
+        records.append(record)
+    dump(stage/"optional-archive-sources.json",records)
+    return records
+
 def run(stage):
     stage=Path(stage);stage.mkdir(parents=True,exist_ok=False)
     src=json.loads((ROOT/"historical-map/jongno-anchors.json").read_text(encoding="utf-8"))
     origin,bounds=src["origin"],src["bounds"]
     hm,dem=assemble_dem(stage,origin,bounds);history=historic(stage,origin,bounds);roads,osm=osm_roads(stage,origin,bounds)
-    dump(stage/"geography.json",{"hm":hm,"roads":roads,"provenance":{"acquiredAt":datetime.now(timezone.utc).isoformat(),"dem":dem,"historic":history,"osm":osm,"origin":origin,"bounds":bounds}})
+    optional=optional_archive_sources(stage)
+    dump(stage/"geography.json",{"hm":hm,"roads":roads,"provenance":{"acquiredAt":datetime.now(timezone.utc).isoformat(),"dem":dem,"historic":history,"osm":osm,"optionalArchiveSources":optional,"origin":origin,"bounds":bounds}})
     print("actual DEM",dem["sampleCount"],dem["min_m"],dem["max_m"],"historical coverage",history["coverage"],"OSM roads",osm["roads"])
 if __name__=="__main__":run(sys.argv[1])

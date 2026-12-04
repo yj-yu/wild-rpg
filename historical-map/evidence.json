@@ -96,7 +96,7 @@
     {
       "id": "umigwan1937",
       "url": "https://museum.seoul.go.kr/archive/archiveNew/NR_archiveView.do?ctgryId=CTGRY889&fileId=H-TRNS-98042-889&fileSn=300&type=D&upperNodeId=CTGRY889",
-      "status": "1937 original theatre at Gwancheol 89, source book 大京城都市大觀. Commons copy: https://commons.wikimedia.org/wiki/File:Umigwan_(1937).gif ; image bytes not inspected. Commons catalogue lists 1445 × 1194 GIF; photo not visually inspected.",
+      "status": "1937 original theatre at Gwancheol 89, source book 大京城都市大觀. Commons copy: https://commons.wikimedia.org/wiki/File:Umigwan_(1937).gif ; image bytes not inspected. Commons catalogue lists 1445 × 1194 GIF; photo not visually inspected. Commons original SHA-1 0960a2a1c530fbe9d89463ddd8b32e2fcef65d68. Optional acquisition checks dimensions and hash, not facade tracing.",
       "rights": "KOGL Type 1, Seoul Museum of History; no image redistributed"
     },
     {
@@ -128,6 +128,30 @@
       "url": "https://mapwarper.h-gis.jp/activity/35222",
       "status": "Public downloadable upload metadata dated 2019-08-29, 2834 × 1943 JPEG, source archive record arcvNo 67489, 1:6000. Dimensions and availability are catalogue metadata only; original bytes not inspected. Existing registration uses three GCPs and no independently checked residuals.",
       "rights": "Underlying Seoul Museum of History KOGL Type 1; no new image redistributed"
+    },
+    {
+      "id": "tapgolPavilionAKS",
+      "url": "https://encykorea.aks.ac.kr/Article/E0058836",
+      "status": "Surviving pavilion described as five stepped stone courses and no raised wooden floor; exact 1938 condition unverified.",
+      "rights": "Facts only"
+    },
+    {
+      "id": "tapgolPavilionKHS",
+      "url": "https://digital.khs.go.kr/heri/heriDetail.do?ctptNo=2111100730000&ctptUid=13898859705367503382",
+      "status": "Public access from 1913, March 1919 independence gathering.",
+      "rights": "Facts only"
+    },
+    {
+      "id": "tapgolPavilionKTO",
+      "url": "https://korean.visitkorea.or.kr/detail/ms_detail.do?cotid=18e11d92-cede-4af7-9447-7eb6270168d3",
+      "status": "1902 pavilion, circular columns, octagonal tiled roof on stone base.",
+      "rights": "Facts only"
+    },
+    {
+      "id": "parcel1936GCPExport",
+      "url": "https://mapwarper.h-gis.jp/maps/3898/gcps.csv",
+      "status": "Public CSV export linked by catalogue. Optional acquisition records hash; third-party points not independently verified.",
+      "rights": "Reference only"
     }
   ],
   "landmarks": [
@@ -226,6 +250,26 @@
         "material": "marble"
       },
       "status": "Period-specific silhouette; exact dimensions, detached fragment location and position unregistered; no contemporary glass cover."
+    },
+    {
+      "id": "tapgol-pavilion",
+      "ko": "탑골공원 팔각정",
+      "en": "Tapgol Park octagonal pavilion",
+      "year": 1902,
+      "footprint": null,
+      "sourceIds": [
+        "tapgolPavilionAKS",
+        "tapgolPavilionKHS",
+        "tapgolPavilionKTO"
+      ],
+      "verified": {
+        "octagonalRoof": true,
+        "stoneBase": true,
+        "documentedCurrentStoneCourses": 5,
+        "publicAccessFrom": 1913,
+        "independenceGathering": 1919
+      },
+      "status": "Interpretive silhouette from surviving structure descriptions; column count, roof curvature, colors, dimensions and site estimates. No postwar memorials added."
     }
   ],
   "routes": [
