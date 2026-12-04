@@ -5,6 +5,8 @@ Network acquisition is limited to the configured world bounds. No flat or schema
 import hashlib, io, json, math, sys, urllib.request, urllib.parse
 from pathlib import Path
 from datetime import datetime, timezone
+from urllib.error import URLError, HTTPError
+import xml.etree.ElementTree as ET
 from PIL import Image
 from fetch_dem import acquire as acquire_dem, ZOOM as DEM_ZOOM
 
@@ -12,6 +14,7 @@ ROOT=Path(__file__).resolve().parents[1]
 HIST_ZOOM=16
 HIST_BASE="https://mapwarper.h-gis.jp/maps/tile/3898"
 OSM="https://overpass-api.de/api/interpreter"
+OSM_MAP="https://api.openstreetmap.org/api/0.6/map"
 def dump(p,x): p.write_text(json.dumps(x,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
 def sha(b):return hashlib.sha256(b).hexdigest()
 def get(url,data=None,limit=12_000_000):
@@ -84,12 +87,36 @@ def clip(a,b,bounds):
         else:hi=min(hi,t)
         if lo>hi:return None
     return [[round(a[0]+t*dx,2),round(a[1]+t*dz,2)] for t in (lo,hi)]
+def map_xml_to_overpass(raw):
+    """Convert official API map response into way geometry; reject missing nodes."""
+    root=ET.fromstring(raw)
+    if root.tag!="osm" or root.get("version")!="0.6":raise ValueError("invalid OSM API response")
+    nodes={n.get("id"):{"lon":float(n.get("lon")),"lat":float(n.get("lat"))} for n in root.findall("node")}
+    elements=[]
+    for w in root.findall("way"):
+        tags={t.get("k"):t.get("v") for t in w.findall("tag")}
+        if "highway" not in tags and not ("waterway" in tags and tags.get("name")=="청계천"):continue
+        refs=[n.get("ref") for n in w.findall("nd")]
+        if len(refs)<2 or any(r not in nodes for r in refs):raise ValueError("incomplete source way "+w.get("id","?"))
+        elements.append({"type":"way","id":int(w.get("id")),"tags":tags,"geometry":[nodes[r] for r in refs]})
+    return {"elements":elements}
 def osm_roads(stage,origin,bounds):
     w,n=ll(origin,bounds[0],bounds[1]);e,s=ll(origin,bounds[2],bounds[3])
     bbox=",".join(f"{v:.7f}" for v in (s,w,n,e))
     query=f'[out:json][timeout:45];(way["highway"]({bbox});way["waterway"]["name"="청계천"]({bbox}););out geom;'
-    raw=get(OSM,urllib.parse.urlencode({"data":query}).encode());(stage/"osm-reference.json").write_bytes(raw)
-    data=json.loads(raw)
+    endpoint=OSM;request=query;rawfile="osm-reference.json"
+    try:
+        raw=get(OSM,urllib.parse.urlencode({"data":query}).encode())
+    except HTTPError:
+        # Do not route around HTTP permission or quota responses.
+        raise
+    except (URLError,TimeoutError):
+        # One ordinary public read from the official OSM API if Overpass is unreachable.
+        if (e-w)*(n-s)>.002:raise ValueError("official API fallback bbox too large")
+        endpoint=OSM_MAP;request=",".join(f"{v:.7f}" for v in (w,s,e,n))
+        raw=get(endpoint+"?bbox="+request,limit=12_000_000);rawfile="osm-reference.osm"
+    (stage/rawfile).write_bytes(raw)
+    data=map_xml_to_overpass(raw) if endpoint==OSM_MAP else json.loads(raw)
     if data.get("remark") or not data.get("elements"):raise ValueError("incomplete Overpass response")
     types={"primary","secondary","tertiary","residential","unclassified","service","living_street","pedestrian","footway","path","track","cycleway","steps"}
     def project(p):return [(p["lon"]-origin["lon"])*111320*math.cos(math.radians(origin["lat"])),(origin["lat"]-p["lat"])*110574]
@@ -111,7 +138,7 @@ def osm_roads(stage,origin,bounds):
             roads.append({"id":f"osm-{e['id']}-{i}","osm":e["id"],"t":kind,"p":p,"referenceName":tags.get("name",""),"referenceBridge":tags.get("bridge") not in (None,"no"),"historicalEvidence":"modern OSM comparison geometry, historical alignment unverified"})
     named=[r for r in roads if r["referenceName"]=="종로" and r["t"]!="waterway"]
     if len(roads)<30 or not named:raise ValueError("insufficient real road geometry or Jongno missing")
-    return roads,{"source":"OpenStreetMap contributors","license":"ODbL 1.0","url":"https://www.openstreetmap.org/copyright","endpoint":OSM,"query":query,"snapshot":data.get("osm3s",{}).get("timestamp_osm_base"),"rawSha256":sha(raw),"roads":len(roads),"namedJongno":len(named),"excludedWays":excluded,"limitation":"Contemporary centerlines only; modern construction and historical alignment are not equivalent."}
+    return roads,{"source":"OpenStreetMap contributors","license":"ODbL 1.0","url":"https://www.openstreetmap.org/copyright","endpoint":endpoint,"query":request,"rawFile":rawfile,"snapshot":data.get("osm3s",{}).get("timestamp_osm_base"),"retrievedAt":datetime.now(timezone.utc).isoformat(),"rawSha256":sha(raw),"roads":len(roads),"namedJongno":len(named),"excludedWays":excluded,"limitation":"Contemporary centerlines only; modern construction and historical alignment are not equivalent."}
 def run(stage):
     stage=Path(stage);stage.mkdir(parents=True,exist_ok=False)
     src=json.loads((ROOT/"historical-map/jongno-anchors.json").read_text(encoding="utf-8"))
