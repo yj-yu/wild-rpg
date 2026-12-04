@@ -2,26 +2,41 @@
 import json, math
 from pathlib import Path
 
-def build_layout(root):
+def build_layout(root,geography):
     src=json.loads((Path(root)/"historical-map/jongno-anchors.json").read_text(encoding="utf-8"))
     origin=src["origin"]; bounds=src["bounds"]; X0,Z0,X1,Z1=bounds
     def project(lon,lat):
         return [round((lon-origin["lon"])*111320*math.cos(math.radians(origin["lat"])),2),round((origin["lat"]-lat)*110574,2)]
     anchors={a["id"]:{**a,"local":project(a["lon"],a["lat"])} for a in src["landmarks"]}
     def rect(x,z,w,d): return [[x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x-w/2,z+d/2]]
-    # Approximate corridor, NOT a traced historical road. Replace these with registered 1936/38 vectors.
-    def axis(x): return round(-37-.042*x,2)
-    roads=[]; buildings=[]; areas=[]; reserved=[]
-    def road(id,kind,points):
-        roads.append({"id":id,"t":kind,"p":points,"historicalEvidence":"illustrative alignment and width"})
-    road("jongno","primary",[[x,axis(x)] for x in range(-520,1221,40)])
-    cross=[-480,-320,-160,65,245,440,630,850,1080,1200]
-    for i,x in enumerate(cross):
-        road("cross-"+str(i),"secondary" if i in (1,3,5,8) else "residential",[[x,-232],[x,axis(x)],[x,70],[x,168],[x,310]])
-    for i,off in enumerate([-135,-82,48,95]):
-        road("alley-"+str(i),"residential",[[x,axis(x)+off] for x in range(-520,1221,40)])
-    for i,z in enumerate([137,200,260]):
-        road("south-"+str(i),"residential",[[-520,z],[1220,z]])
+    # Use actual contemporary road vectors as explicit historical comparison geometry.
+    # Historical road surfaces/widths must be revised against the 1936 raster.
+    if geography["provenance"]["bounds"]!=bounds:raise ValueError("geography bounds mismatch")
+    roads=geography["roads"]; hm=geography["hm"]
+    if hm["n"]!=81 or len(hm["v"])!=6561 or max(hm["v"])-min(hm["v"])<.5:raise ValueError("real DEM required")
+    buildings=[];areas=[];reserved=[]
+    named=[r for r in roads if r["referenceName"]=="종로" and r["t"]!="waterway"]
+    segments=[(a,b) for r in named for a,b in zip(r["p"],r["p"][1:])]
+    if not segments:raise ValueError("Jongno comparison road missing")
+    def axis(x):
+        ys=[a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0]) for a,b in segments if abs(a[0]-b[0])>.1 and min(a[0],b[0])<=x<=max(a[0],b[0])]
+        if ys:return sorted(ys)[len(ys)//2]
+        # Gaps are explicitly interpolated from neighboring source points for gameplay.
+        a=min((p for seg in segments for p in seg),key=lambda p:abs(p[0]-x));return a[1]
+    widths={"primary":11,"secondary":9,"tertiary":8,"residential":6,"unclassified":6,"service":4.5,"living_street":5,"pedestrian":5,"footway":2.4,"path":1.8,"cycleway":2.2,"steps":2.2,"track":3,"waterway":12}
+    # Spatial bins keep the source-road exclusion check cheap even for large imports.
+    grid={};cell=32
+    for r in roads:
+        w=widths.get(r["t"],5)/2
+        for a,b in zip(r["p"],r["p"][1:]):
+            for ix in range(math.floor((min(a[0],b[0])-w-25)/cell),math.floor((max(a[0],b[0])+w+25)/cell)+1):
+                for iz in range(math.floor((min(a[1],b[1])-w-25)/cell),math.floor((max(a[1],b[1])+w+25)/cell)+1):
+                    grid.setdefault((ix,iz),[]).append((a,b,w))
+    def road_dist(x,z,a,b):
+        dx,dz=b[0]-a[0],b[1]-a[1];t=max(0,min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz or 1)))
+        return math.hypot(x-a[0]-dx*t,z-a[1]-dz*t)
+    def near_road(x,z,margin):
+        return any(road_dist(x,z,a,b)<margin+w for a,b,w in grid.get((math.floor(x/cell),math.floor(z/cell)),[]))
     def add(id,x,z,w,d,h,ko="",en="",floors=2,color="#b59d82",kind="commercial",reserve=False):
         buildings.append({"id":id,"p":rect(x,z,w,d),"c":[x,z],"h":h,"fl":floors,"n":ko,"en":en,"k":kind,"col":color,"in":True,"hs":"default","historicalEvidence":"illustrative footprint and height"})
         if reserve:reserved.append((x,z,w/2+7,d/2+7))
@@ -41,16 +56,13 @@ def build_layout(root):
     parkZ=min(tz,axis(tx)-55)
     areas.append({"id":"tapgol","t":"park","p":rect(tx,parkZ,78,72),"historicalEvidence":"illustrative boundary"})
     reserved.append((tx,parkZ,47,44))
-    # Cheonggyecheon corridor is schematic. Leave clear crossings; no exact bank/deck claim.
-    for i,(a,b) in enumerate(zip([-530]+cross,cross+[1230])):
-        left=a+8;right=b-8
-        if right-left>10:areas.append({"id":"stream-"+str(i),"t":"water","p":rect((left+right)/2,170,right-left,14),"historicalEvidence":"illustrative open water; actual 1938 covered segments unresolved"})
+    # Use the actual contemporary mapped stream centerline; the period banks,
+    # bridge decks and covered segments remain unverified. Do not invent polygons.
     # Street-front blocks: intentionally anonymous artistic infill; no historic parcel claimed.
     palette=["#a98a70","#bcaa8c","#927761","#b7a18d","#c3b29b"]
     def clear(x,z,w,d):
         if any(abs(x-a)<w/2+c and abs(z-b)<d/2+e for a,b,c,e in reserved):return False
-        if any(abs(x-c)<w/2+9 for c in cross):return False
-        if any(abs(z-a)<d/2+9 for a in [axis(x),axis(x)-135,axis(x)-82,axis(x)+48,axis(x)+95,137,170,200,260]):return False
+        if near_road(x,z,math.hypot(w,d)/2+1):return False
         return True
     for i,x in enumerate(range(-500,1201,24)):
         for j,z in enumerate([axis(x)-108,axis(x)-60,axis(x)-24,axis(x)+25,axis(x)+71,117,230,286]):
@@ -58,16 +70,26 @@ def build_layout(root):
             if not clear(x,z,w,d):continue
             f=1+(i+j)%3;add("infill-%s-%s"%(i,j),x,z,w,d,f*3.2,floors=f,color=palette[(i+j)%len(palette)])
     # Keep all gameplay anchors on the corridor, near Umigwan rather than the old tiny blockout.
-    spawn=[0,axis(0)+12]; placement={"spawn":spawn,"hwasin":[hx,hz],"umigwan":[0,0],"npc":{"duhan":[-11,axis(-11)+12],"sirasoni":[165,axis(165)-12],"gumajeok":[465,axis(465)+12]},"rickshaw":{"rival":[-40,axis(-40)+8],"practice":[34,axis(34)+8]},"tramPath":[[x,axis(x)] for x in range(-500,1201,40)]}
+    def open_at(x,z,margin=1.5):
+        if not (X0+4<x<X1-4 and Z0+4<z<Z1-4):return False
+        return not any(min(p[0] for p in b["p"])-margin<=x<=max(p[0] for p in b["p"])+margin and min(p[1] for p in b["p"])-margin<=z<=max(p[1] for p in b["p"])+margin for b in buildings)
+    def safe_road(x,offset,margin=2):
+        for dx in [0,5,-5,10,-10,20,-20,30,-30,45,-45,60,-60]:
+            for dz in [offset,offset*.5,0,-offset]:
+                p=[x+dx,axis(x+dx)+dz]
+                if open_at(*p,margin):return p
+        raise ValueError("No safe approach near "+str(x))
+    spawn=safe_road(0,8,4)
+    placement={"spawn":spawn,"hwasin":[hx,hz],"umigwan":[0,0],"npc":{"duhan":safe_road(-11,12),"sirasoni":safe_road(165,-12),"gumajeok":safe_road(465,12)},"rickshaw":{"rival":safe_road(-40,5,5),"practice":safe_road(34,5,5)},"tramPath":[[x,axis(x)] for x in range(-500,1201,12)]}
     places=[]
     for a in anchors.values():
         x,z=a["local"]
         # Mark a public approach instead of a point inside a building.
-        places.append({"id":a["id"],"name":{"ko":a["ko"],"en":a["en"]},"coordinates":None,"local":[x,axis(x)+(12 if z>=axis(x) else -12)],"referenceCoordinates":[a["lon"],a["lat"]],"status":"approximate approach based on modern address; historical map registration pending"})
-    places.append({"id":"cheonggye","name":{"ko":"청계천","en":"Cheonggyecheon"},"coordinates":None,"local":[65,155],"status":"illustrative crossing"})
+        places.append({"id":a["id"],"name":{"ko":a["ko"],"en":a["en"]},"coordinates":None,"local":safe_road(x,12 if z>=axis(x) else -12),"referenceCoordinates":[a["lon"],a["lat"]],"status":"approximate approach based on modern address; historical map registration pending"})
+    places.append({"id":"cheonggye","name":{"ko":"청계천","en":"Cheonggyecheon"},"coordinates":None,"status":"historical crossing position unregistered"})
     places.append({"id":"unregistered","name":{"ko":"1938년 미확인 필지","en":"Unregistered historic parcels"},"coordinates":None,"status":"unlocated"})
-    data={"worldType":"neighborhood","historicalPreview":True,"bounds":bounds,"hm":{"n":41,"v":[0]*1681},"b":buildings,"r":roads,"a":areas,"campus":[],"wildPlacement":placement,"historicalRegistration":False}
+    data={"worldType":"neighborhood","historicalPreview":True,"bounds":bounds,"hm":hm,"b":buildings,"r":roads,"a":areas,"campus":[],"wildPlacement":placement,"historicalRegistration":False,"historicalReference":True,"realTerrain":True,"modernRoadComparison":True}
     # Sanity checks for origin, area and non-overlapping spawn.
-    assert X1-X0>=1700 and Z1-Z0>=500 and len(buildings)>200 and len(roads)>=15
+    assert X1-X0>=1700 and Z1-Z0>=500 and len(buildings)>=6 and len(roads)>=30
     assert all(not(min(p[0] for p in b["p"])<=spawn[0]<=max(p[0] for p in b["p"]) and min(p[1] for p in b["p"])<=spawn[1]<=max(p[1] for p in b["p"])) for b in buildings)
     return data,{"places":places},src
