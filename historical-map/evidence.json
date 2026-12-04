@@ -1,7 +1,7 @@
 {
   "world": "wild",
   "era": 1938,
-  "coordinateStatus": "unregistered; no surveyed footprints or georeferenced map yet",
+  "coordinateStatus": "Third-party registered 1936 raster acquired in Actions; no independently verified control points or surveyed footprints; no digitized 1938 road geometry.",
   "sources": [
     {
       "id": "map1930",
@@ -96,7 +96,7 @@
     {
       "id": "umigwan1937",
       "url": "https://museum.seoul.go.kr/archive/archiveNew/NR_archiveView.do?ctgryId=CTGRY889&fileId=H-TRNS-98042-889&fileSn=300&type=D&upperNodeId=CTGRY889",
-      "status": "1937 original theatre at Gwancheol 89, source book 大京城都市大觀. Commons copy: https://commons.wikimedia.org/wiki/File:Umigwan_(1937).gif ; image bytes not inspected.",
+      "status": "1937 original theatre at Gwancheol 89, source book 大京城都市大觀. Commons copy: https://commons.wikimedia.org/wiki/File:Umigwan_(1937).gif ; image bytes not inspected. Commons catalogue lists 1445 × 1194 GIF; photo not visually inspected.",
       "rights": "KOGL Type 1, Seoul Museum of History; no image redistributed"
     },
     {
@@ -114,7 +114,7 @@
     {
       "id": "parcel1936Warper",
       "url": "https://mapwarper.h-gis.jp/maps/3898/metadata?locale=en",
-      "status": "1936 sheet 5 third-party raster registration with 3 control points. Public CSV https://mapwarper.h-gis.jp/maps/3898/gcps.csv?locale=en inaccessible to research tool; no independent control points or residuals.",
+      "status": "Third-party registered 1936 sheet 5 tiles successfully acquired in Actions run 47404773734 (coverage 1.0). Three control points, no independently validated residuals; raw original scan not obtained. No road digitization claimed.",
       "rights": "Underlying museum source KOGL Type 1; attribution"
     }
   ],
@@ -222,7 +222,7 @@
         "parcel1936",
         "tramLate1930"
       ],
-      "status": "historical corridor documented; no alignment or width verified"
+      "status": "Historical corridor documented; current runtime uses 592 acquired modern comparison road segments (whole map, run 47404773734); tram gauge, alignment and track appearance illustrative; no 1938 alignment or width verified."
     },
     {
       "id": "cheonggyecheon",

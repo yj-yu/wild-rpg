@@ -101,7 +101,7 @@ def build(out,geo):
     patch(test,'before.b>0&&before.h>100','before.b>=6&&before.h===6561')
     patch(test,'const after=await page.evaluate(()=>window.__g.player.pos.toArray());','const content=await page.evaluate(()=>window.__g.wildContent);assert(content?.characters===3&&content.facadeParts===259&&content.tramParts===92&&content.bosingak?.frontBays===3&&content.bosingak?.sideBays===2&&content.pagoda?.standingTiers===7&&content.pagoda?.batches<=3&&content.danseongsa?.documentedEarlierStoreys===3&&content.danseongsa?.batches<=8,JSON.stringify(content));\n const after=await page.evaluate(()=>window.__g.player.pos.toArray());')
     patch(test,'".json":"application/json"','".json":"application/json",".png":"image/png"')
-    patch(test,'const after=await page.evaluate(()=>window.__g.player.pos.toArray());','const geo=await page.evaluate(()=>{const k=window.__g;return {real:k.D.realTerrain,roads:k.D.r.length,range:Math.max(...k.D.hm.v)-Math.min(...k.D.hm.v),history:k.wildHistoricMap?.naturalWidth||0};});assert(geo.real&&geo.roads>=30&&geo.range>.5&&geo.history>0,JSON.stringify(geo));\\n const after=await page.evaluate(()=>window.__g.player.pos.toArray());')
+    patch(test,'const after=await page.evaluate(()=>window.__g.player.pos.toArray());','const geo=await page.evaluate(()=>{const k=window.__g;return {real:k.D.realTerrain,roads:k.D.r.length,range:Math.max(...k.D.hm.v)-Math.min(...k.D.hm.v),history:k.wildHistoricMap?.naturalWidth||0};});assert(geo.real&&geo.roads>=30&&geo.range>.5&&geo.history>0,JSON.stringify(geo));\n const after=await page.evaluate(()=>window.__g.player.pos.toArray());')
     # Exercise actual input and rival cart state via the copied WORLD smoke harness.
     check = """const rick=await page.evaluate(()=>window.__g.wildRickshaw.carts);assert.equal(rick.length,2);
  const interact=async()=>{if(name==="desktop")await page.keyboard.press("e");else await page.locator("#b-act").tap();};
@@ -118,5 +118,5 @@ def build(out,geo):
  assert(await page.evaluate(()=>!window.__g.player.blocked(window.__g.player.pos.x,window.__g.player.pos.z)));
  """
     patch(test,'await page.screenshot({path:path.join(out,name+".png")});',check+'await page.screenshot({path:path.join(out,name+".png")});')
-    print("WORLD template source blobs verified:",len(FILES),"; WILD schematic buildings:",len(buildings))
+    print("WORLD template source blobs verified:",len(FILES),"; WILD illustrative buildings:",len(buildings))
 if __name__=="__main__":build(sys.argv[1],sys.argv[2])
