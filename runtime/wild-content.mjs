@@ -1,0 +1,44 @@
+// WILD adapters only. Renderer, movement, collision, camera, UI and input are the copied WORLD engine.
+import {buildHwashinComplex} from './graphics/hwashin.mjs';
+import {buildTram381} from './graphics/tram381.mjs';
+import {buildPartMeshes} from './graphics/part-meshes.mjs';
+const K=window.KRPG;
+K.onBuilt(()=>{
+ const THREE=K.T,scene=K.scene,materials=new Map(),player={position:K.player.pos};
+ const goal=document.createElement('div');goal.id='wild-dialogue';goal.setAttribute('aria-live','polite');
+ goal.style.cssText='position:absolute;left:50%;transform:translateX(-50%);bottom:16%;max-width:min(80vw,420px);padding:10px 16px;border-radius:8px;background:#201b16de;color:#ffe4ae;white-space:pre-line;pointer-events:none;font-size:13px;z-index:5;text-align:center';
+ document.getElementById('hud').append(goal);
+ let time=0,coins=0;
+ const profiles=[
+ {id:'duhan',name:'김두한 / Kim Du-han',role:'종로의 젊은 인물 / Young Jongno figure',x:-24,z:8,scale:1.03,width:1.08,coat:0x333c43,shirt:0xe3d7be,pants:0x36393d,hat:'fedora',style:'leader',line:'골목의 소문을 먼저 들어 보시오. 말보다 약속을 지키는 게 중요하오. / Listen before you promise.',task:'시라소니를 찾아 인사하기 / Meet Sirasoni',next:'sirasoni'},
+ {id:'sirasoni',name:'시라소니 / Sirasoni',role:'과묵한 여행자 / Reserved traveler',x:0,z:-8,scale:1.05,width:.85,coat:0x6e6049,shirt:0xc8c1a7,pants:0x393b37,hat:'cap',style:'traveler',line:'서두를 것 없소. 길을 익히고 사람을 살피시오. / Learn the streets and watch the people.',task:'구마적에게 인사하기 / Meet Guma-jeok',next:'gumajeok'},
+ {id:'gumajeok',name:'구마적 / Guma-jeok',role:'골목의 강인한 인물 / Formidable neighborhood figure',x:24,z:8,scale:1.13,width:1.28,coat:0x513b32,shirt:0xcbb49a,pants:0x342c29,hat:'none',style:'rival',line:'자, 실력은 말이 아니라 약속으로 보여 주게. 국밥 네 그릇이면 어떻겠나? / Show your resolve by keeping a promise. Four bowls of soup?',task:'세 인물 인사 완료 / Introductions complete',next:null}
+ ];
+ const figureGeo={sphere:new THREE.SphereGeometry(1,16,12),cylinder:new THREE.CylinderGeometry(1,1,1,16),box:new THREE.BoxGeometry(1,1,1),torso:new THREE.CylinderGeometry(.35,.26,.62,12),hat:new THREE.CylinderGeometry(.85,1,.5,20)};
+ function figurePart(parent,shape,color,pos,scale){let m=materials.get(color);if(!m){m=new THREE.MeshStandardMaterial({color,roughness:.88});materials.set(color,m)}const o=new THREE.Mesh(figureGeo[shape],m);o.position.set(...pos);o.scale.set(...scale);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
+ function createPeriodFigure(p){const g=new THREE.Group();g.position.set(p.x,.25,p.z);g.scale.setScalar(p.scale);scene.add(g);const W=p.width,skin=0xc19a76,shoe=0x292725;
+ figurePart(g,'torso',p.coat,[0,1.16,0],[W,1,.8]);figurePart(g,'sphere',p.coat,[0,1.42,0],[.35*W,.15,.22]);figurePart(g,'box',p.shirt,[0,1.33,.235],[.16,.31,.025]);figurePart(g,'box',0x4a342b,[0,1.29,.254],[.045,.25,.015]);
+ for(const side of [-1,1]){const lapel=figurePart(g,'box',p.coat,[side*.105,1.36,.245],[.105,.3,.035]);lapel.rotation.z=side*.24;}
+ figurePart(g,'cylinder',skin,[0,1.52,0],[.095,.16,.095]);const head=figurePart(g,'sphere',skin,[0,1.73,.005],[.19,.245,.18]);figurePart(g,'sphere',0x292624,[0,1.85,-.015],[.195,.13,.178]);for(const side of [-1,1]){figurePart(g,'sphere',skin,[side*.188,1.73,0],[.037,.07,.042]);figurePart(g,'sphere',0x302b25,[side*.074,1.77,.163],[.024,.013,.012]);}figurePart(g,'sphere',skin,[0,1.72,.18],[.043,.062,.045]);
+ if(p.hat==='fedora'){figurePart(g,'cylinder',0x39342d,[0,1.95,0],[.29,.033,.24]);figurePart(g,'hat',0x49423a,[0,2.005,0],[.21,.27,.19]);figurePart(g,'cylinder',0x272625,[0,1.955,0],[.21,.055,.195]);}if(p.hat==='cap'){figurePart(g,'sphere',p.coat,[0,1.91,-.015],[.23,.095,.19]);figurePart(g,'box',p.coat,[0,1.887,.155],[.29,.035,.20]);}
+ const arms=[],legs=[];for(const side of [-1,1]){const arm=new THREE.Group();arm.position.set(side*.33*W,1.39,0);g.add(arm);figurePart(arm,'sphere',p.coat,[0,-.11,0],[.105,.18,.105]);figurePart(arm,'cylinder',p.coat,[0,-.26,0],[.085,.30,.09]);figurePart(arm,'sphere',skin,[0,-.43,0],[.075,.095,.065]);arm.rotation.z=side*.12;arms.push(arm);const leg=new THREE.Group();leg.position.set(side*.14*W,.89,0);g.add(leg);figurePart(leg,'cylinder',p.pants,[0,-.36,0],[.115,.75,.115]);figurePart(leg,'box',shoe,[0,-.81,.055],[.23,.12,.34]);legs.push(leg);}
+ return {p,g,head,arms,legs};}
+ const people=profiles.map(createPeriodFigure);let activeMeet='duhan';const met=new Set();let dialogueUntil=0;
+
+ function closestPerson(){let nearest=null,d=Infinity;for(const person of people){const q=Math.hypot(player.position.x-person.g.position.x,player.position.z-person.g.position.z);if(q<d){d=q;nearest=person}}return {nearest,d}}
+ function updatePeople(t){for(const [i,n] of people.entries()){const dx=player.position.x-n.g.position.x,dz=player.position.z-n.g.position.z,d=Math.hypot(dx,dz);if(d<12)n.g.rotation.y=Math.atan2(dx,dz);else n.g.rotation.y=i===1?0:Math.PI;const sway=Math.sin(t*1.65+i*1.9);n.head.rotation.z=sway*.025;n.arms[0].rotation.x=sway*.045;n.arms[1].rotation.x=-sway*.045;n.g.position.y=.25+sway*.009;}
+ if(t>dialogueUntil){const {nearest,d}=closestPerson(),target=profiles.find(p=>p.id===activeMeet);goal.textContent=d<4?nearest.p.name+' — E 대화 / Talk':target?'다음 인물 / Next: '+target.name+' ('+Math.round(Math.hypot(player.position.x-target.x,player.position.z-target.z))+'m)':'세 인물 인사 완료 / Explore Jongno';}}
+
+
+ function talk(){const {nearest,d}=closestPerson();if(d>4)return false;const p=nearest.p;goal.textContent=p.name+'\n'+p.role+'\n'+p.line+'\n[창작 대사 / Fictional dialogue]';goal.style.whiteSpace='pre-line';if(activeMeet===p.id&&!met.has(p.id)){met.add(p.id);coins+=p.id==='gumajeok'?4:1;activeMeet=p.next;goal.textContent+='\n'+p.task;}dialogueUntil=time+9;return true;}
+ K.wildTalk=talk;
+ // Keep collision in the template's building footprints; add only facade details, not a second shell.
+ const source=buildHwashinComplex(),facade=buildPartMeshes(THREE,{...source,parts:source.parts.filter(p=>!['shell','east-shell'].includes(p.id))});
+ facade.position.set(-20,K.hAt(-20,-18),-18);scene.add(facade);
+ const tram=buildPartMeshes(THREE,buildTram381());tram.rotation.y=Math.PI/2;scene.add(tram);
+ const railGeo=new THREE.BoxGeometry(196,.035,.07),railMat=new THREE.MeshStandardMaterial({color:0x565452,metalness:.7,roughness:.55});
+ for(const z of [-.75,.75]){const rail=new THREE.Mesh(railGeo,railMat);rail.position.set(0,K.hAt(0,z)+.04,z);scene.add(rail);}
+ K.wildContent={characters:people.length,facadeParts:facade.userData.partCount,tramParts:tram.userData.partCount,layout:'illustrative'};
+ K.onFrame(dt=>{time+=Math.min(dt,.1);updatePeople(time);const x=82*Math.sin(time*.05);tram.position.set(x,K.hAt(x,0)+.035,0);tram.rotation.y=Math.cos(time*.05)>=0?Math.PI/2:-Math.PI/2;});
+});
+await import('./city-main.js');

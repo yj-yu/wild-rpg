@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>WORLD RPG</title><link rel="icon" href="data:,"><link rel="stylesheet" href="city.css"></head>
+<body><canvas id="view"></canvas>
+<div id="loading"><strong>WORLD RPG</strong><p id="loadmsg">Loading world…</p><progress id="loadbar"></progress></div>
+<div id="hud" hidden><header><strong id="world-name"></strong><small id="quality-note"></small><span id="position"></span></header><canvas id="mini" width="176" height="176"></canvas><nav id="menu"><button id="b-places"></button><button id="b-clear" hidden></button><button id="b-lang"></button><a href="https://yj-yu.github.io/univ-rpg/" id="b-hub"></a></nav>
+<div id="toasts" aria-live="polite"></div><div id="hint"></div><div id="card" hidden></div><div id="stick" hidden><i></i></div><button id="b-act" hidden>E</button><button id="b-punch" hidden tabindex="-1" aria-hidden="true"></button><button id="b-jump" hidden></button></div>
+<dialog id="places"><h2 id="places-title"></h2><input id="place-search" type="search"><div id="place-list"></div><button id="places-close"></button></dialog>
+<a id="attr" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors (ODbL)</a>
+<script src="three.min.js"></script><script src="school.js"></script><script src="i18n.js"></script><script src="world.js"></script><script src="campus-perf.js"></script><script src="school-routes.js"></script><script src="city-compat.js"></script><script src="player.js"></script><script src="city-runtime.js"></script><script src="campus-clock.js"></script><script src="campus-weather.js"></script><script src="campus-sky.js"></script><script src="campus-nature.js"></script><script src="campus-wind.js"></script><script src="campus-lamps.js"></script><script src="city-main.js"></script></body></html>
