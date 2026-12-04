@@ -9,6 +9,7 @@ import {buildDanseongsa1938} from './graphics/danseongsa1938.mjs';
 import {buildPartMeshes} from './graphics/part-meshes.mjs';
 import {installRickshaws} from './rickshaw.mjs';
 import {buildRailMeshes} from './graphics/tram-rails.mjs';
+import {buildOverheadWire} from './graphics/tram-overhead.mjs';
 const K=window.KRPG;
 const historicalMap=new Image();historicalMap.src='./historical-reference.png';try{await historicalMap.decode();}catch(e){document.getElementById('loadmsg').textContent='1936 지도 로딩 실패 / Historical map failed to load';throw e;}K.wildHistoricMap=historicalMap;K.wildHistoricEnabled=true;
 K.onBuilt(()=>{
@@ -62,9 +63,14 @@ K.onBuilt(()=>{
  const dcv=document.createElement('canvas');dcv.width=512;dcv.height=128;const dc=dcv.getContext('2d');dc.fillStyle='#392a24';dc.fillRect(0,0,512,128);dc.strokeStyle='#cfb48d';dc.lineWidth=5;dc.strokeRect(7,7,498,114);dc.fillStyle='#f3dcb2';dc.font='bold 62px serif';dc.textAlign='center';dc.textBaseline='middle';dc.fillText(dsSource.periodName,256,64);const dtex=new THREE.CanvasTexture(dcv);dtex.colorSpace=THREE.SRGBColorSpace;const dsign=new THREE.Mesh(new THREE.PlaneGeometry(6,1.5),new THREE.MeshBasicMaterial({map:dtex,side:THREE.DoubleSide}));dsign.rotation.y=Math.PI;dsign.position.set(ds.c[0],K.hAt(...ds.c)+4.95,ds.c[1]-15.58);scene.add(dsign);
  const tram=buildPartMeshes(THREE,buildTram381());tram.rotation.y=Math.PI/2;scene.add(tram);
  const path=placement.tramPath,rails=buildRailMeshes(THREE,path,(x,z)=>K.hAt(x,z));scene.add(rails);
+ const roadWidths={primary:11,secondary:9,tertiary:8,residential:6,unclassified:6,service:4.5,living_street:5,pedestrian:5,footway:2.4,path:1.8,cycleway:2.2,steps:2.2,track:3,waterway:12};
+ const clearPole=(x,z)=>{if(x<K.bounds[0]+2||x>K.bounds[2]-2||z<K.bounds[1]+2||z>K.bounds[3]-2)return false;
+ if(K.D.b.some(b=>x>=Math.min(...b.p.map(p=>p[0]))-1&&x<=Math.max(...b.p.map(p=>p[0]))+1&&z>=Math.min(...b.p.map(p=>p[1]))-1&&z<=Math.max(...b.p.map(p=>p[1]))+1))return false;
+ return !K.D.r.some(r=>r.p.slice(1).some((b,i)=>{const a=r.p[i],dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1)));return Math.hypot(x-a[0]-t*dx,z-a[1]-t*dz)<(roadWidths[r.t]||5)/2+1;}));};
+ const overhead=buildOverheadWire(THREE,path,(x,z)=>K.hAt(x,z),clearPole);scene.add(overhead);
  const lengths=[0];for(let i=1;i<path.length;i++)lengths.push(lengths[i-1]+Math.hypot(path[i][0]-path[i-1][0],path[i][1]-path[i-1][1]));
  const total=lengths.at(-1);function tramPose(t){const phase=(t*5)%(2*total),d=phase<=total?phase:2*total-phase;let i=1;while(i<lengths.length-1&&lengths[i]<d)i++;const a=path[i-1],b=path[i],f=(d-lengths[i-1])/(lengths[i]-lengths[i-1]),x=a[0]+(b[0]-a[0])*f,z=a[1]+(b[1]-a[1])*f;tram.position.set(x,K.hAt(x,z)+.035,z);tram.rotation.y=Math.atan2(b[0]-a[0],b[1]-a[1])+(phase>total?Math.PI:0);}
- K.wildContent={characters:people.length,facadeParts:facade.userData.partCount,tramParts:tram.userData.partCount,bosingak:pavilion.userData.verified,pagoda:{standingTiers:pagodaSource.standingTiers,batches:pagoda.userData.batchCount},danseongsa:{parts:dsModel.userData.partCount,batches:dsModel.userData.batchCount,documentedEarlierStoreys:dsSource.documentedEarlierStoreys},umigwan:{parts:umigwanModel.userData.partCount,batches:umigwanModel.userData.batchCount,documentedEarlierStoreys:umigwanSource.documentedEarlierStoreys},tapgolPavilion:parkPavilion.userData,rails:rails.userData,layout:'site-anchored historical preview'};
+ K.wildContent={characters:people.length,facadeParts:facade.userData.partCount,tramParts:tram.userData.partCount,bosingak:pavilion.userData.verified,pagoda:{standingTiers:pagodaSource.standingTiers,batches:pagoda.userData.batchCount},danseongsa:{parts:dsModel.userData.partCount,batches:dsModel.userData.batchCount,documentedEarlierStoreys:dsSource.documentedEarlierStoreys},umigwan:{parts:umigwanModel.userData.partCount,batches:umigwanModel.userData.batchCount,documentedEarlierStoreys:umigwanSource.documentedEarlierStoreys},tapgolPavilion:parkPavilion.userData,rails:rails.userData,overhead:overhead.userData,layout:'site-anchored historical preview'};
  K.onFrame(dt=>{time+=Math.min(dt,.1);updatePeople(time);tramPose(time);});
 });
 await import('./city-main.js');

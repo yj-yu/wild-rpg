@@ -152,6 +152,18 @@
       "url": "https://mapwarper.h-gis.jp/maps/3898/gcps.csv",
       "status": "Public CSV export linked by catalogue. Optional acquisition records hash; third-party points not independently verified.",
       "rights": "Reference only"
+    },
+    {
+      "id": "tramOverheadContext",
+      "url": "https://mediahub.seoul.go.kr/archives/1262485",
+      "status": "Seoul city article explains electric streetcars receive power from overhead wire; exact 1938 pole layout and contact wire height unverified.",
+      "rights": "Text facts only; no photo reused"
+    },
+    {
+      "id": "tramBusGuide031895",
+      "url": "https://museum.seoul.go.kr/archive/archiveNew/NR_relicView.do?cdLanguage=KOR&mcseqno1=031895&mcseqno2=00000&mcsjgbnc=PS01003026001",
+      "status": "Museum catalog classifies as 1930s, but description includes Donam terminus documented elsewhere as 1941 extension; do not date its route geometry to 1938 without independent chronology.",
+      "rights": "KOGL Type 1; Seoul Museum of History; no scan imported"
     }
   ],
   "landmarks": [
@@ -283,9 +295,11 @@
         "map1930",
         "city",
         "parcel1936",
-        "tramLate1930"
+        "tramLate1930",
+        "tramOverheadContext",
+        "tramBusGuide031895"
       ],
-      "status": "Historical corridor documented; current runtime uses 592 acquired modern comparison road segments (whole map, run 47404773734); tram gauge, alignment and track appearance illustrative; no 1938 alignment or width verified."
+      "status": "Historical corridor documented; current runtime uses 592 acquired modern comparison road segments (whole map, run 47404773734); tram gauge, alignment and track appearance illustrative; no 1938 alignment or width verified. Original overhead wire and roadside supports added as estimates, not registered infrastructure."
     },
     {
       "id": "cheonggyecheon",
@@ -305,7 +319,8 @@
     "Georeference 1930s street map using stable control points",
     "Record rights before image redistribution",
     "Inventory all storefronts, roads and frontage views; no measured geometry yet",
-    "Use public Map Warper upload metadata (2834 x 1943; source archive arcvNo 67489) to locate original scan, compare independent surveyed control points, and separate planned streets from actual streets."
+    "Use public Map Warper upload metadata (2834 x 1943; source archive arcvNo 67489) to locate original scan, compare independent surveyed control points, and separate planned streets from actual streets.",
+    "Use historical-map/trace-review.html on built site to digitize cropped raster; exported local-meter drafts retain source pixels and raster hash, require independent checks before game import."
   ],
   "vehicles": [
     {
