@@ -1,0 +1,40 @@
+name: Deploy WILD RPG preview
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: wild-pages
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate preview sources
+        run: |
+          node --check graphics/hwashin.mjs
+          node --input-type=module -e "import {buildHwashin} from './graphics/hwashin.mjs'; const b=buildHwashin(); if(b.parts.length!==190 || b.verifiedFloors!==6) process.exit(1);"
+          python -c "from pathlib import Path; s=Path('index.html').read_text(); Path('/tmp/wild-runtime.mjs').write_text(s.split('<script type=\"module\">',1)[1].split('</script>',1)[0])"
+          node --check /tmp/wild-runtime.mjs
+      - uses: actions/configure-pages@v5
+      - name: Prepare static preview
+        run: |
+          mkdir -p _site/graphics
+          cp index.html _site/
+          cp graphics/hwashin.mjs _site/graphics/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - uses: actions/deploy-pages@v4
+        id: deployment
