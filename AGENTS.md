@@ -1,0 +1,7 @@
+# WILD RPG — contributor scope
+
+Read HANDOFF.md and the WORLD template's pinned reconstruction skill before making changes. Four nonoverlapping tracks: `historical-map/` (sources and registered geometry); `graphics/` and `assets/period/` (original historical models and rights); `gameplay/` and `content/` (original stories and NPCs); `runtime/`, `review/`, `tests/` and entry/deployment (integration). Only integration changes the entry and deployment. Verify main and relevant PRs first, and commit tested scoped changes without force. The university repositories are read-only, and KAIST protected work must not change.
+
+Use historical source dates, distinguish observed facts, estimates and fiction, record asset licences and original authors. Contemporary OSM is for comparison, not proof of 1938 layout. Do not claim georeferenced map, rendered scene, playability or deployment without separate evidence. Keep Korean/English user-facing labels. No copied drama performances or unauthorized media; optional original comedy, no ethnic insults or harassment. Unique saves under `etaverse.wild-rpg.v1`. Do not enter the live hub until a reviewed real-place runtime and independent Pages are verified. Avoid unnecessary CI notifications.
+
+Run `node tests/assets.test.mjs` and `node --check review/viewer.mjs`; local review via `python3 -m http.server 8080` then `/review/`. This is not the game. Read https://github.com/yj-yu/world-rpg-template/tree/077886439023aafb6fc55bdee3a28ff9886edc13/skills/real-world-reconstruction for source and matching-view procedures.
