@@ -32,7 +32,8 @@ def build_layout(root):
     hx,hz=anchors["hwasin"]["local"]
     add("hwasin-main",hx,hz,22,13,21.6,"화신백화점","Hwashin",6,"#cdbd9e",reserve=True)
     add("hwasin-east",hx+17.68,hz+1,13,11,18,"화신 동관","Hwashin east wing",5,"#cdbd9e",reserve=True)
-    site("bosingak",12,9,5,1,"#98704e","other")
+    site("bosingak",12,9,5.8,1,"#98704e","other")
+    buildings[-1]["periodModel"]="bosingak"
     site("danseongsa",23,30,10,2,"#a28773")
     site("market",40,25,5,1,"#a59172")
     tx,tz=anchors["tapgol"]["local"]
