@@ -1,6 +1,7 @@
 // WILD adapters only. Renderer, movement, collision, camera, UI and input are the copied WORLD engine.
 import {buildHwashinComplex} from './graphics/hwashin.mjs';
 import {buildTram381} from './graphics/tram381.mjs';
+import {buildBosingak} from './graphics/bosingak.mjs';
 import {buildPartMeshes} from './graphics/part-meshes.mjs';
 import {installRickshaws} from './rickshaw.mjs';
 const K=window.KRPG;
@@ -40,6 +41,8 @@ K.onBuilt(()=>{
  // Keep collision in the template's building footprints; add only facade details, not a second shell.
  const source=buildHwashinComplex(),facade=buildPartMeshes(THREE,{...source,parts:source.parts.filter(p=>!['shell','east-shell'].includes(p.id))});
  const [hx,hz]=placement.hwasin;facade.position.set(hx,K.hAt(hx,hz),hz);scene.add(facade);
+ const bellSite=K.D.b.find(b=>b.id==='bosingak'),pavilion=buildBosingak(THREE);
+ pavilion.position.set(bellSite.c[0],K.hAt(...bellSite.c),bellSite.c[1]);scene.add(pavilion);
  // Original illustrative brick theatre frontage. Documented two storeys; exact 1937 elevation not measured.
  const [ux,uz]=placement.umigwan,front=uz-14;
  const brickTrim=new THREE.MeshStandardMaterial({color:0xc5a381,roughness:.92}),glass=new THREE.MeshStandardMaterial({color:0x292d2e,roughness:.48}),wood=new THREE.MeshStandardMaterial({color:0x49352b,roughness:.88});
@@ -54,7 +57,7 @@ K.onBuilt(()=>{
  const path=placement.tramPath,railMat=new THREE.MeshStandardMaterial({color:0x565452,metalness:.7,roughness:.55});
  const lengths=[0];for(let i=1;i<path.length;i++){const [ax,az]=path[i-1],[bx,bz]=path[i],dx=bx-ax,dz=bz-az,len=Math.hypot(dx,dz);lengths.push(lengths[i-1]+len);for(const side of [-.75,.75]){const x=(ax+bx)/2-dz/len*side,z=(az+bz)/2+dx/len*side;const rail=new THREE.Mesh(new THREE.BoxGeometry(.07,.035,len+.02),railMat);rail.rotation.y=Math.atan2(dx,dz);rail.position.set(x,K.hAt(x,z)+.04,z);scene.add(rail);}}
  const total=lengths.at(-1);function tramPose(t){const phase=(t*5)%(2*total),d=phase<=total?phase:2*total-phase;let i=1;while(i<lengths.length-1&&lengths[i]<d)i++;const a=path[i-1],b=path[i],f=(d-lengths[i-1])/(lengths[i]-lengths[i-1]),x=a[0]+(b[0]-a[0])*f,z=a[1]+(b[1]-a[1])*f;tram.position.set(x,K.hAt(x,z)+.035,z);tram.rotation.y=Math.atan2(b[0]-a[0],b[1]-a[1])+(phase>total?Math.PI:0);}
- K.wildContent={characters:people.length,facadeParts:facade.userData.partCount,tramParts:tram.userData.partCount,layout:'site-anchored historical preview'};
+ K.wildContent={characters:people.length,facadeParts:facade.userData.partCount,tramParts:tram.userData.partCount,bosingak:pavilion.userData.verified,layout:'site-anchored historical preview'};
  K.onFrame(dt=>{time+=Math.min(dt,.1);updatePeople(time);tramPose(time);});
 });
 await import('./city-main.js');
