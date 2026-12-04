@@ -38,7 +38,11 @@ def dump(p,obj):
     p.write_text(json.dumps(obj,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
 def rect(x,z,w,d):
     return [[x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x-w/2,z+d/2]]
-def build(out):
+def build(out,geo):
+    geo=Path(geo)
+    geography=json.loads((geo/"geography.json").read_text(encoding="utf-8"))
+    p=geography["provenance"]
+    if hashlib.sha256((geo/"historical-reference.png").read_bytes()).hexdigest()!=p["historic"]["sha256"]:raise ValueError("Historic map hash mismatch")
     out=Path(out)
     if out.exists():raise FileExistsError(out)
     for name,sha in FILES.items():
@@ -50,6 +54,7 @@ def build(out):
     shutil.copy2(ROOT/"vendor/three.min.js",out/"three.min.js")
     shutil.copy2(ROOT/"runtime/wild-content.mjs",out/"wild-content.mjs")
     shutil.copy2(ROOT/"runtime/rickshaw.mjs",out/"rickshaw.mjs")
+    shutil.copy2(geo/"historical-reference.png",out/"historical-reference.png")
     for folder in ("graphics","review","vendor","historical-map"):
         shutil.copytree(ROOT/folder,out/folder)
     legacy=out/"legacy";legacy.mkdir()
@@ -58,37 +63,45 @@ def build(out):
     # Original WORLD jump adapter, plus an isolated WILD save namespace.
     patch(out/"player.js","const resetJump = () => { jumpHeight = 0; jumpVelocity = 0; };","const resetJump = () => { jumpHeight = 0; jumpVelocity = 0; };\n    P.cityJump=()=>{if(!P.jumping)jumpVelocity=5.2;};")
     patch(out/"world.js","(top - y0) / 3.8 * ws","(b.fl > 0 ? b.fl : (top - y0) / 3.8) * ws")
-    # A WILD landmark keeps its footprint/collision but uses its period-specific visual model.
     patch(out/"world.js", "      let run = 0;\n", "      if (!b.periodModel) {\n      let run = 0;\n")
     patch(out/"world.js", "      let cx = 0, cz = 0;", "      } // custom visual only; retain collision registry\n      let cx = 0, cz = 0;")
+    # Match WORLD's terrain triangle interpolation; omit unsupported synthetic ridges.
+    patch(out/"world.js","HV[k] * (1 - fu) * (1 - fv) + HV[k + 1] * fu * (1 - fv) + HV[k + GN] * (1 - fu) * fv + HV[k + GN + 1] * fu * fv - BASE","(fu+fv<=1?HV[k]+(HV[k+1]-HV[k])*fu+(HV[k+GN]-HV[k])*fv:HV[k+GN+1]+(HV[k+GN]-HV[k+GN+1])*(1-fu)+(HV[k+1]-HV[k+GN+1])*(1-fv))-BASE")
+    patch(out/"campus-nature.js","let mtn = null;\\n    {".replace("\\n","\n"),"let mtn = null;\\n    if (!K.D.realTerrain) {".replace("\\n","\n"))
     # Suppress the modern road centerline pass for the historical blockout.
     patch(out/"world.js","for (const r of D.r) if (/primary|secondary|tertiary/.test(r.t) && !r.tu)","for (const r of D.r) if (!D.historicalPreview && /primary|secondary|tertiary/.test(r.t) && !r.tu)")
     patch(out/"index.html","<strong>WORLD RPG</strong>","<strong>WILD RPG — 종로 1938</strong>")
     patch(out/"index.html","<title>WORLD RPG</title>","<title>WILD RPG — 종로 1938</title>")
     patch(out/"index.html",'<script src="city-main.js"></script>','<script src="vehicle-pose.js"></script><script type="module" src="wild-content.mjs"></script>')
-    patch(out/"index.html",'<a id="attr" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors (ODbL)</a>','<a id="attr" href="historical-map/evidence.json">Historical sources / 역사 자료 (illustrative layout)</a>')
-    patch(out/"city-main.js",'L("실제 지형을 불러오는 중","Loading real terrain")','L("종로 1938 개발 지도 불러오는 중","Loading Jongno 1938 blockout")')
-    patch(out/"city-runtime.js",'L("실제 지도 및 고도 / 건물 높이 대부분 추정","Real map and terrain / mostly estimated building heights")','L("우미관 중심 종로 / 역사 지형·외곽선 추정","Jongno site-reference preview / historical geometry estimated")')
-    patch(out/"city-runtime.js",'L("표고 ","Elevation ")','L("로컬 높이 ","Local height ")')
+    patch(out/"index.html",'<a id="attr" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors (ODbL)</a>','<a id="attr" href="map-provenance.json">서울역사박물관 소장 / Map Warper / © OpenStreetMap contributors (ODbL) / Mapzen DEM</a>')
+    patch(out/"city-main.js",'L("실제 지형을 불러오는 중","Loading real terrain")','L("실제 고도와 종로 지도 불러오는 중","Loading Jongno map and real DEM")')
+    patch(out/"city-runtime.js",'L("실제 지도 및 고도 / 건물 높이 대부분 추정","Real map and terrain / mostly estimated building heights")','L("1936 지도 / 현대 DEM·도로 참고 / 건물 추정","1936 map / modern DEM and roads / estimated buildings")')
+    patch(out/"city-runtime.js",'L("표고 ","Elevation ")','L("현대 DEM 고도 ","Modern DEM elevation ")')
     patch(out/"city-runtime.js",'L("OSM 자료 기반","OSM-based")','L("표현값","illustrative")')
     patch(out/"city-runtime.js",'K.on("act",nearCard);','K.on("act",()=>{if(!K.wildTalk?.())nearCard();});')
-    patch(out/"city-runtime.js",'p.coordinates?L("목적지 표시","Mark destination"):L("위치 확인 중","Location unverified");b.disabled=!p.coordinates;','p.local?L("개발 지도 위치","Blockout location"):L("위치 확인 중","Location unverified");b.disabled=!p.local;')
+    patch(out/"city-runtime.js",'p.coordinates?L("목적지 표시","Mark destination"):L("위치 확인 중","Location unverified");b.disabled=!p.coordinates;','p.local?L("참고 위치","Reference location"):L("위치 확인 중","Location unverified");b.disabled=!p.local;')
     from jongno_layout import build_layout
-    data,places,source=build_layout(ROOT)
+    data,places,source=build_layout(ROOT,geography)
     buildings=data["b"]
     dump(out/"campus.json",data)
     dump(out/"places.json",places)
-    dump(out/"map-provenance.json",{"origin":source["origin"],"bounds":source["bounds"],"registration":False,"landmarks":len(source["landmarks"]),"buildings":len(buildings),"roads":len(data["r"]),"terrainMeasured":False,"note":source["coordinateStatus"]})
+    dump(out/"map-provenance.json",{**p,"historicalRegistrationIndependentlyVerified":False,"landmarks":len(source["landmarks"]),"illustrativeBuildings":len(buildings),"roads":len(data["r"]),"terrainSource":"modern DEM proxy","historicalRoadGeometryVerified":False})
     name=["종로 1938","Jongno 1938"]
-    school={"id":"etaverse.wild-rpg.v2","short":name,"full":name,"campus":name,"start":data["wildPlacement"]["spawn"],"yaw":1.57,"colors":{"main":"#624f3d"},"worldType":"neighborhood"}
+    school={"id":"etaverse.wild-rpg.v3","short":name,"full":name,"campus":name,"start":data["wildPlacement"]["spawn"],"yaw":1.57,"colors":{"main":"#624f3d"},"worldType":"neighborhood"}
     (out/"school.js").write_text("window.SCHOOL="+json.dumps(school,ensure_ascii=False)+";\n",encoding="utf-8")
-    dump(out/"city-build.json",{"source":"yj-yu/world-rpg-template","revision":PIN,"status":"site-anchored-historical-preview-unverified","historicalMapRegistered":False,"terrainMeasured":False,"templateBlobs":FILES,"features":{"vehicles":True,"rickshaw":True,"multiplayer":False,"combat":False}})
+    dump(out/"city-build.json",{"source":"yj-yu/world-rpg-template","revision":PIN,"status":"actual-source-historical-preview-unverified","historicalMapRegistered":False,"terrainMeasured":False,"realDem":True,"historicalRaster":True,"modernReferenceRoads":True,"templateBlobs":FILES,"features":{"vehicles":True,"rickshaw":True,"multiplayer":False,"combat":False}})
+    # Actual historical raster on the existing minimap, not a new renderer.
+    patch(out/"city-runtime.js",'    for(const r of K.D.r){','    const map=K.wildHistoricMap;if(map?.complete&&K.wildHistoricEnabled!==false){const [a,b,c,d]=K.bounds;g.drawImage(map,(a-x)*scale+w/2,(b-z)*scale+h/2,(c-a)*scale,(d-b)*scale);}else{\\n    for(const r of K.D.r){'.replace("\\n","\n"))
+    patch(out/"city-runtime.js",'    if(destination){const [u,v]=xy(destination.local);','    }\\n    if(destination){const [u,v]=xy(destination.local);'.replace("\\n","\n"))
+    patch(out/"city-runtime.js",'    const P=K.player;\\n    document.title='.replace("\\n","\n"),'    const P=K.player;\\n    K.addButton("b-history","1936",L("1936년 지도 / 현대 도로 미니맵 전환","Switch 1936 map / modern road minimap"),()=>{K.wildHistoricEnabled=K.wildHistoricEnabled===false;K.toast(K.wildHistoricEnabled?L("1936 지도 (보정 오차 미검증)","1936 map (registration unverified)"):L("현대 도로 참고","Modern road reference"));});\\n    document.title='.replace("\\n","\n"))
     # Retain source-level smoke test; adapt only WILD-specific search and MIME type.
     test=out/"smoke_wild.cjs";shutil.copy2(ENGINE/"smoke_city.cjs",test)
     patch(test,'".html":"text/html",".js":"text/javascript"','".html":"text/html",".mjs":"text/javascript",".js":"text/javascript"')
     patch(test,'name==="mobile"?"Manggol":"망골"','name==="mobile"?"Umigwan":"우미관"')
-    patch(test,'before.b>0&&before.h>100','before.b>200&&before.h===1681')
+    patch(test,'before.b>0&&before.h>100','before.b>=6&&before.h===6561')
     patch(test,'const after=await page.evaluate(()=>window.__g.player.pos.toArray());','const content=await page.evaluate(()=>window.__g.wildContent);assert(content?.characters===3&&content.facadeParts===259&&content.tramParts===92&&content.bosingak?.frontBays===3&&content.bosingak?.sideBays===2,JSON.stringify(content));\n const after=await page.evaluate(()=>window.__g.player.pos.toArray());')
+    patch(test,'".json":"application/json"','".json":"application/json",".png":"image/png"')
+    patch(test,'const after=await page.evaluate(()=>window.__g.player.pos.toArray());','const geo=await page.evaluate(()=>{const k=window.__g;return {real:k.D.realTerrain,roads:k.D.r.length,range:Math.max(...k.D.hm.v)-Math.min(...k.D.hm.v),history:k.wildHistoricMap?.naturalWidth||0};});assert(geo.real&&geo.roads>=30&&geo.range>.5&&geo.history>0,JSON.stringify(geo));\\n const after=await page.evaluate(()=>window.__g.player.pos.toArray());')
     # Exercise actual input and rival cart state via the copied WORLD smoke harness.
     check = """const rick=await page.evaluate(()=>window.__g.wildRickshaw.carts);assert.equal(rick.length,2);
  const interact=async()=>{if(name==="desktop")await page.keyboard.press("e");else await page.locator("#b-act").tap();};
@@ -106,4 +119,4 @@ def build(out):
  """
     patch(test,'await page.screenshot({path:path.join(out,name+".png")});',check+'await page.screenshot({path:path.join(out,name+".png")});')
     print("WORLD template source blobs verified:",len(FILES),"; WILD schematic buildings:",len(buildings))
-if __name__=="__main__":build(sys.argv[1])
+if __name__=="__main__":build(sys.argv[1],sys.argv[2])
