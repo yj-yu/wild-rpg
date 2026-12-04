@@ -1,8 +1,17 @@
-name: Deploy WILD RPG preview
+name: Deploy WILD RPG using WORLD template
 on:
   workflow_dispatch:
   push:
     branches: [main]
+    paths:
+      - 'runtime/**'
+      - 'graphics/**'
+      - 'historical-map/**'
+      - 'vendor/**'
+      - 'review/**'
+      - 'tests/**'
+      - 'index.html'
+      - '.github/workflows/pages.yml'
 permissions:
   contents: read
   pages: write
@@ -13,6 +22,7 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -21,18 +31,35 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Validate preview sources
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify original models and assemble copied WORLD engine
         run: |
-          node --check graphics/hwashin.mjs
-          node --input-type=module -e "import {buildHwashin} from './graphics/hwashin.mjs'; const b=buildHwashin(); if(b.parts.length!==190 || b.verifiedFloors!==6) process.exit(1);"
-          python -c "from pathlib import Path; s=Path('index.html').read_text(); Path('/tmp/wild-runtime.mjs').write_text(s.split('<script type=\"module\">',1)[1].split('</script>',1)[0])"
-          node --check /tmp/wild-runtime.mjs
+          node tests/assets.test.mjs
+          python runtime/build_wild.py _site
+          for f in _site/*.js _site/*.mjs; do node --check "$f"; done
+          node --check _site/smoke_wild.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wild-world-build-unverified
+          path: _site/
+          retention-days: 7
+      - name: Install browser QA
+        run: |
+          npm install --prefix "$RUNNER_TEMP/browser-qa" playwright@1.51.1
+          "$RUNNER_TEMP/browser-qa/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Check copied player, joystick, environment and WILD content
+        run: NODE_PATH="$RUNNER_TEMP/browser-qa/node_modules" node _site/smoke_wild.cjs _site "$RUNNER_TEMP/wild-qa"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wild-browser-qa
+          path: ${{ runner.temp }}/wild-qa/
+          if-no-files-found: ignore
       - uses: actions/configure-pages@v5
-      - name: Prepare static preview
-        run: |
-          mkdir -p _site/graphics
-          cp index.html _site/
-          cp graphics/hwashin.mjs _site/graphics/
+      - name: Clean test harness from deployment
+        run: rm _site/smoke_wild.cjs
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
