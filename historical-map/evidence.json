@@ -98,6 +98,24 @@
       "url": "https://museum.seoul.go.kr/archive/archiveNew/NR_archiveView.do?ctgryId=CTGRY889&fileId=H-TRNS-98042-889&fileSn=300&type=D&upperNodeId=CTGRY889",
       "status": "1937 original theatre at Gwancheol 89, source book 大京城都市大觀. Commons copy: https://commons.wikimedia.org/wiki/File:Umigwan_(1937).gif ; image bytes not inspected.",
       "rights": "KOGL Type 1, Seoul Museum of History; no image redistributed"
+    },
+    {
+      "id": "danseongsaAKS",
+      "url": "https://encykorea.aks.ac.kr/Article/E0013595",
+      "status": "Three-storey brick conversion before 1919; foreign films in 1930s; renamed in 1940. 1938 facade unknown.",
+      "rights": "text facts only"
+    },
+    {
+      "id": "danseongsa1934",
+      "url": "https://v.daum.net/v/20100315214910281?s=print_news",
+      "status": "Historical reporting mentions red bricks from 1934 renovation; no post-renovation elevation measured.",
+      "rights": "text facts only"
+    },
+    {
+      "id": "parcel1936Warper",
+      "url": "https://mapwarper.h-gis.jp/maps/3898/metadata?locale=en",
+      "status": "1936 sheet 5 third-party raster registration with 3 control points. Public CSV https://mapwarper.h-gis.jp/maps/3898/gcps.csv?locale=en inaccessible to research tool; no independent control points or residuals.",
+      "rights": "Underlying museum source KOGL Type 1; attribution"
     }
   ],
   "landmarks": [
@@ -162,9 +180,16 @@
       "en": "Danseongsa",
       "footprint": null,
       "sourceIds": [
-        "cinemas"
+        "cinemas",
+        "danseongsaAKS",
+        "danseongsa1934"
       ],
-      "status": "historical existence; location and exterior pending"
+      "status": "Original illustrative three-storey brick model based on documented earlier conversion; exact 1934 renovation appearance, dimensions and footprint unverified. Retain name Danseongsa in 1938.",
+      "verified": {
+        "documentedEarlierStoreys": 3,
+        "renamedIn": 1940,
+        "material": "brick"
+      }
     },
     {
       "id": "wongaksa1938",
