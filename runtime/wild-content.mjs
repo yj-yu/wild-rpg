@@ -3,6 +3,7 @@ import {buildHwashinComplex} from './graphics/hwashin.mjs';
 import {buildTram381} from './graphics/tram381.mjs';
 import {buildBosingak} from './graphics/bosingak.mjs';
 import {buildWongaksa1938} from './graphics/wongaksa1938.mjs';
+import {buildDanseongsa1938} from './graphics/danseongsa1938.mjs';
 import {buildPartMeshes} from './graphics/part-meshes.mjs';
 import {installRickshaws} from './rickshaw.mjs';
 const K=window.KRPG;
@@ -57,11 +58,14 @@ K.onBuilt(()=>{
  for(const x of [-3.5,0,3.5]){theatrePart(brickTrim,x,2.25,front-.15,2.4,3.6,.24);theatrePart(wood,x,2.15,front-.3,2.08,3.25,.12);}
  theatrePart(wood,0,4.2,front-1.0,11,.24,2.0);
  const cv=document.createElement("canvas");cv.width=512;cv.height=128;const ctx=cv.getContext("2d");ctx.fillStyle="#34251d";ctx.fillRect(0,0,512,128);ctx.strokeStyle="#c5a16b";ctx.lineWidth=5;ctx.strokeRect(7,7,498,114);ctx.fillStyle="#f3dcb2";ctx.font="bold 62px serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("優美館",256,64);const tex=new THREE.CanvasTexture(cv);tex.colorSpace=THREE.SRGBColorSpace;const sign=new THREE.Mesh(new THREE.PlaneGeometry(8,2),new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide}));sign.rotation.y=Math.PI;sign.position.set(ux,K.hAt(ux,uz)+5.9,front-.35);scene.add(sign);
+ const ds=K.D.b.find(b=>b.id==='danseongsa'),dsSource=buildDanseongsa1938(),dsModel=buildPartMeshes(THREE,dsSource);
+ dsModel.position.set(ds.c[0],K.hAt(...ds.c),ds.c[1]);scene.add(dsModel);
+ const dcv=document.createElement('canvas');dcv.width=512;dcv.height=128;const dc=dcv.getContext('2d');dc.fillStyle='#392a24';dc.fillRect(0,0,512,128);dc.strokeStyle='#cfb48d';dc.lineWidth=5;dc.strokeRect(7,7,498,114);dc.fillStyle='#f3dcb2';dc.font='bold 62px serif';dc.textAlign='center';dc.textBaseline='middle';dc.fillText(dsSource.periodName,256,64);const dtex=new THREE.CanvasTexture(dcv);dtex.colorSpace=THREE.SRGBColorSpace;const dsign=new THREE.Mesh(new THREE.PlaneGeometry(6,1.5),new THREE.MeshBasicMaterial({map:dtex,side:THREE.DoubleSide}));dsign.rotation.y=Math.PI;dsign.position.set(ds.c[0],K.hAt(...ds.c)+4.95,ds.c[1]-15.58);scene.add(dsign);
  const tram=buildPartMeshes(THREE,buildTram381());tram.rotation.y=Math.PI/2;scene.add(tram);
  const path=placement.tramPath,railMat=new THREE.MeshStandardMaterial({color:0x565452,metalness:.7,roughness:.55});
  const lengths=[0];for(let i=1;i<path.length;i++){const [ax,az]=path[i-1],[bx,bz]=path[i],dx=bx-ax,dz=bz-az,len=Math.hypot(dx,dz);lengths.push(lengths[i-1]+len);for(const side of [-.75,.75]){const x=(ax+bx)/2-dz/len*side,z=(az+bz)/2+dx/len*side;const rail=new THREE.Mesh(new THREE.BoxGeometry(.07,.035,len+.02),railMat);rail.rotation.y=Math.atan2(dx,dz);rail.position.set(x,K.hAt(x,z)+.04,z);scene.add(rail);}}
  const total=lengths.at(-1);function tramPose(t){const phase=(t*5)%(2*total),d=phase<=total?phase:2*total-phase;let i=1;while(i<lengths.length-1&&lengths[i]<d)i++;const a=path[i-1],b=path[i],f=(d-lengths[i-1])/(lengths[i]-lengths[i-1]),x=a[0]+(b[0]-a[0])*f,z=a[1]+(b[1]-a[1])*f;tram.position.set(x,K.hAt(x,z)+.035,z);tram.rotation.y=Math.atan2(b[0]-a[0],b[1]-a[1])+(phase>total?Math.PI:0);}
- K.wildContent={characters:people.length,facadeParts:facade.userData.partCount,tramParts:tram.userData.partCount,bosingak:pavilion.userData.verified,pagoda:{standingTiers:pagodaSource.standingTiers,batches:pagoda.userData.batchCount},layout:'site-anchored historical preview'};
+ K.wildContent={characters:people.length,facadeParts:facade.userData.partCount,tramParts:tram.userData.partCount,bosingak:pavilion.userData.verified,pagoda:{standingTiers:pagodaSource.standingTiers,batches:pagoda.userData.batchCount},danseongsa:{parts:dsModel.userData.partCount,batches:dsModel.userData.batchCount,documentedEarlierStoreys:dsSource.documentedEarlierStoreys},layout:'site-anchored historical preview'};
  K.onFrame(dt=>{time+=Math.min(dt,.1);updatePeople(time);tramPose(time);});
 });
 await import('./city-main.js');
