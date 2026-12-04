@@ -80,6 +80,24 @@
       "url": "https://sisul.or.kr/open_content/cheonggye/intro/colonial.jsp",
       "status": "stone bank works began 1918; actual 1937 covering Taepyeong-ro to Mugyo-dong; numerous later proposals unrealized; bridge modernization recorded",
       "rights": "facts only"
+    },
+    {
+      "id": "tapgolChronology",
+      "url": "https://digital.khs.go.kr/heri/heriDetail.do?ctptNo=1331103540000&ctptUid=13898859677103300964",
+      "status": "Official chronology: top three pagoda tiers restored in 1946; 1902 pavilion; 1934 heritage designation. Do not depict postwar restoration in 1938.",
+      "rights": "text facts only; no image imported"
+    },
+    {
+      "id": "wongaksaForm",
+      "url": "https://digital.khs.go.kr/heri/heriDetail.do?ctptNo=1111100020000&ctptUid=13898859665669200003",
+      "status": "Marble; three cross-shaped base tiers, lower three cross-shaped body tiers; square plan from fourth tier; present height approx 12 m (not 1938 height).",
+      "rights": "text facts only"
+    },
+    {
+      "id": "umigwan1937",
+      "url": "https://museum.seoul.go.kr/archive/archiveNew/NR_archiveView.do?ctgryId=CTGRY889&fileId=H-TRNS-98042-889&fileSn=300&type=D&upperNodeId=CTGRY889",
+      "status": "1937 original theatre at Gwancheol 89, source book 大京城都市大觀. Commons copy: https://commons.wikimedia.org/wiki/File:Umigwan_(1937).gif ; image bytes not inspected.",
+      "rights": "KOGL Type 1, Seoul Museum of History; no image redistributed"
     }
   ],
   "landmarks": [
@@ -133,7 +151,8 @@
       "en": "Umigwan",
       "footprint": null,
       "sourceIds": [
-        "cinemas"
+        "cinemas",
+        "umigwan1937"
       ],
       "status": "historical existence; location and exterior pending"
     },
@@ -146,6 +165,23 @@
         "cinemas"
       ],
       "status": "historical existence; location and exterior pending"
+    },
+    {
+      "id": "wongaksa1938",
+      "ko": "원각사지 석탑",
+      "en": "Wongaksa pagoda",
+      "footprint": null,
+      "sourceIds": [
+        "tapgolChronology",
+        "wongaksaForm"
+      ],
+      "verified": {
+        "standingTiers": 7,
+        "upperTiersRestored": 1946,
+        "baseTiers": 3,
+        "material": "marble"
+      },
+      "status": "Period-specific silhouette; exact dimensions, detached fragment location and position unregistered; no contemporary glass cover."
     }
   ],
   "routes": [
