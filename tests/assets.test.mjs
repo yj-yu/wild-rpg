@@ -3,6 +3,7 @@ import fs from "node:fs";
 import {createRequire} from "node:module";
 import {buildHwashin,buildHwashinComplex} from "../graphics/hwashin.mjs";
 import {buildTram381} from "../graphics/tram381.mjs";
+import {buildBosingak,bosingakParts} from "../graphics/bosingak.mjs";
 import {buildPartMeshes} from "../graphics/part-meshes.mjs";
 const T=createRequire(import.meta.url)("../vendor/three.min.js");
 assert.equal(T.REVISION,"160");
@@ -24,4 +25,10 @@ for(const model of [complex,tram]){
  console.log(model.id,model.parts.length+" parts",group.children.length+" batches");
 }
 assert.throws(()=>buildPartMeshes(T,{id:"invalid",parts:[{id:"x",center:[0,0,0],size:[1,0,1],material:"stone"}]}));
+const pavilion=buildBosingak(T),pb=new T.Box3().setFromObject(pavilion);
+assert.deepEqual(pavilion.userData.verified,{storeys:1,frontBays:3,sideBays:2,roof:"hip-and-gable"});
+assert.equal(bosingakParts().parts.filter(p=>p.id.startsWith("post-")).length,10);
+assert([...pb.min.toArray(),...pb.max.toArray()].every(Number.isFinite));
+assert(pb.max.y>5&&pb.max.y<6&&Math.abs(pb.min.y)<1e-5);
+assert(pavilion.children.length<=10);
 console.log("WILD asset/data tests passed");
