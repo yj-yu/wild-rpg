@@ -44,6 +44,7 @@ def build_layout(root,geography):
         a=anchors[id];x,z=a["local"]
         add(id,x,z,w,d,h,a["ko"],a["en"],floors,color,kind,True)
     site("umigwan",24,28,10,2,"#91674f")
+    buildings[-1]["periodModel"]="umigwan1938"
     hx,hz=anchors["hwasin"]["local"]
     add("hwasin-main",hx,hz,22,13,21.6,"화신백화점","Hwashin",6,"#cdbd9e",reserve=True)
     add("hwasin-east",hx+17.68,hz+1,13,11,18,"화신 동관","Hwashin east wing",5,"#cdbd9e",reserve=True)

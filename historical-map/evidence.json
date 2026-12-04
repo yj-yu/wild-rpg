@@ -116,6 +116,18 @@
       "url": "https://mapwarper.h-gis.jp/maps/3898/metadata?locale=en",
       "status": "Third-party registered 1936 sheet 5 tiles successfully acquired in Actions run 47404773734 (coverage 1.0). Three control points, no independently validated residuals; raw original scan not obtained. No road digitization claimed.",
       "rights": "Underlying museum source KOGL Type 1; attribution"
+    },
+    {
+      "id": "umigwanAKS",
+      "url": "https://encykorea.aks.ac.kr/Article/E0039890",
+      "status": "Established December 1912 at Gwancheol-dong 89 in a two-storey brick building, about 1,000 seats; later 1959 relocation. Earlier form documented, exact 1938 facade unresolved.",
+      "rights": "Facts only, no image imported"
+    },
+    {
+      "id": "parcel1936WarperUpload",
+      "url": "https://mapwarper.h-gis.jp/activity/35222",
+      "status": "Public downloadable upload metadata dated 2019-08-29, 2834 × 1943 JPEG, source archive record arcvNo 67489, 1:6000. Dimensions and availability are catalogue metadata only; original bytes not inspected. Existing registration uses three GCPs and no independently checked residuals.",
+      "rights": "Underlying Seoul Museum of History KOGL Type 1; no new image redistributed"
     }
   ],
   "landmarks": [
@@ -170,9 +182,16 @@
       "footprint": null,
       "sourceIds": [
         "cinemas",
-        "umigwan1937"
+        "umigwan1937",
+        "umigwanAKS"
       ],
-      "status": "historical existence; location and exterior pending"
+      "status": "Original two-storey brick interpretive model based on documented 1912 building at Gwancheol 89. Modern address proxy retained; exact 1938 facade, orientation, footprint and dimensions unverified.",
+      "verified": {
+        "documentedEarlierStoreys": 2,
+        "material": "brick",
+        "originalAddress": "Gwancheol-dong 89",
+        "established": 1912
+      }
     },
     {
       "id": "danseongsa",
@@ -241,7 +260,8 @@
     "Obtain central-city sheet 5 scan under KOGL Type 1 and register ground control points; distinguish planned from built roads; check changes between 1936 and 1938.",
     "Georeference 1930s street map using stable control points",
     "Record rights before image redistribution",
-    "Inventory all storefronts, roads and frontage views; no measured geometry yet"
+    "Inventory all storefronts, roads and frontage views; no measured geometry yet",
+    "Use public Map Warper upload metadata (2834 x 1943; source archive arcvNo 67489) to locate original scan, compare independent surveyed control points, and separate planned streets from actual streets."
   ],
   "vehicles": [
     {
