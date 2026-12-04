@@ -19,6 +19,7 @@ FILES={
 "campus-nature.js":"512b4d3ba0fc122280fcce41f5dc499d62a6fbb4",
 "campus-wind.js":"4bbe431adf100413a00bdc46d31e11122bf6460f",
 "campus-lamps.js":"c3d8157328a06008e9b219a769a960c3168ef3ce",
+"vehicle-pose.js":"0741aa7470ec1513f5ae5356ba19095ef6b72170",
 "index.html":"b4079ccfe4769dee2337881e2a5582d9aa694f6d",
 "city.css":"d3953c3406b4d5967febbe7d0397af881944c9d0",
 "city-runtime.js":"82c87a14dd6c673fce6ab7b382ce018e1c531cd3",
@@ -48,6 +49,7 @@ def build(out):
         if name!="smoke_city.cjs":shutil.copy2(ENGINE/name,out/name)
     shutil.copy2(ROOT/"vendor/three.min.js",out/"three.min.js")
     shutil.copy2(ROOT/"runtime/wild-content.mjs",out/"wild-content.mjs")
+    shutil.copy2(ROOT/"runtime/rickshaw.mjs",out/"rickshaw.mjs")
     for folder in ("graphics","review","vendor","historical-map"):
         shutil.copytree(ROOT/folder,out/folder)
     legacy=out/"legacy";legacy.mkdir()
@@ -60,7 +62,7 @@ def build(out):
     patch(out/"world.js","for (const r of D.r) if (/primary|secondary|tertiary/.test(r.t) && !r.tu)","for (const r of D.r) if (!D.historicalPreview && /primary|secondary|tertiary/.test(r.t) && !r.tu)")
     patch(out/"index.html","<strong>WORLD RPG</strong>","<strong>WILD RPG — 종로 1938</strong>")
     patch(out/"index.html","<title>WORLD RPG</title>","<title>WILD RPG — 종로 1938</title>")
-    patch(out/"index.html",'<script src="city-main.js"></script>','<script type="module" src="wild-content.mjs"></script>')
+    patch(out/"index.html",'<script src="city-main.js"></script>','<script src="vehicle-pose.js"></script><script type="module" src="wild-content.mjs"></script>')
     patch(out/"index.html",'<a id="attr" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors (ODbL)</a>','<a id="attr" href="historical-map/evidence.json">Historical sources / 역사 자료 (illustrative layout)</a>')
     patch(out/"city-main.js",'L("실제 지형을 불러오는 중","Loading real terrain")','L("종로 1938 개발 지도 불러오는 중","Loading Jongno 1938 blockout")')
     patch(out/"city-runtime.js",'L("실제 지도 및 고도 / 건물 높이 대부분 추정","Real map and terrain / mostly estimated building heights")','L("역사 재현 개발판 / 위치·지형 추정","Historical development blockout / illustrative layout and terrain")')
@@ -82,12 +84,28 @@ def build(out):
     name=["종로 1938","Jongno 1938"]
     school={"id":"etaverse.wild-rpg.v1","short":name,"full":name,"campus":name,"start":[-30,3],"yaw":1.57,"colors":{"main":"#624f3d"},"worldType":"neighborhood"}
     (out/"school.js").write_text("window.SCHOOL="+json.dumps(school,ensure_ascii=False)+";\n",encoding="utf-8")
-    dump(out/"city-build.json",{"source":"yj-yu/world-rpg-template","revision":PIN,"status":"illustrative-blockout-unverified","historicalMapRegistered":False,"terrainMeasured":False,"templateBlobs":FILES,"features":{"vehicles":False,"multiplayer":False,"combat":False}})
+    dump(out/"city-build.json",{"source":"yj-yu/world-rpg-template","revision":PIN,"status":"illustrative-blockout-unverified","historicalMapRegistered":False,"terrainMeasured":False,"templateBlobs":FILES,"features":{"vehicles":True,"rickshaw":True,"multiplayer":False,"combat":False}})
     # Retain source-level smoke test; adapt only WILD-specific search and MIME type.
     test=out/"smoke_wild.cjs";shutil.copy2(ENGINE/"smoke_city.cjs",test)
     patch(test,'".html":"text/html",".js":"text/javascript"','".html":"text/html",".mjs":"text/javascript",".js":"text/javascript"')
     patch(test,'name==="mobile"?"Manggol":"망골"','name==="mobile"?"Hwashin":"화신"')
     patch(test,'before.b>0&&before.h>100','before.b===24&&before.h===441')
     patch(test,'const after=await page.evaluate(()=>window.__g.player.pos.toArray());','const content=await page.evaluate(()=>window.__g.wildContent);assert(content?.characters===3&&content.facadeParts===259&&content.tramParts===92,JSON.stringify(content));\n const after=await page.evaluate(()=>window.__g.player.pos.toArray());')
+    # Exercise actual input and rival cart state via the copied WORLD smoke harness.
+    check = """const rick=await page.evaluate(()=>window.__g.wildRickshaw.carts);assert.equal(rick.length,2);
+ const interact=async()=>{if(name==="desktop")await page.keyboard.press("e");else await page.locator("#b-act").tap();};
+ const approach=async(id)=>page.evaluate(id=>{const k=window.__g,c=k.wildRickshaw.carts.find(c=>c.id===id);k.player.pos.set(c.x,k.hAt(c.x,c.z+2.6),c.z+2.6);k.player.clearInput();},id);
+ await approach("rival");await interact();await page.waitForFunction(()=>window.__g.wildRickshaw.active==="rival");
+ assert.equal(await page.evaluate(()=>window.__g.wildRickshaw.reputation),-1);
+ await interact();await page.waitForFunction(()=>window.__g.wildRickshaw.active===null);
+ await approach("practice");await interact();await page.waitForFunction(()=>window.__g.wildRickshaw.active==="practice");
+ const cartStart=await page.evaluate(()=>window.__g.wildRickshaw.carts.find(c=>c.id==="practice"));
+ const cartMoved=()=>page.waitForFunction(p=>{const c=window.__g.wildRickshaw.carts.find(c=>c.id==="practice");return Math.hypot(c.x-p.x,c.z-p.z)>.3;},cartStart,{timeout:45000});
+ if(name==="desktop"){await page.keyboard.down("w");try{await cartMoved();}finally{await page.keyboard.up("w");}}
+ else {const b=await page.locator("#stick").boundingBox(),cdp=await page.context().newCDPSession(page);await cdp.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{x:Math.round(b.x+b.width/2),y:Math.round(b.y+b.height*.17),id:1}]});try{await cartMoved();}finally{await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});await cdp.detach();}}
+ await interact();await page.waitForFunction(()=>window.__g.wildRickshaw.active===null);
+ assert(await page.evaluate(()=>!window.__g.player.blocked(window.__g.player.pos.x,window.__g.player.pos.z)));
+ """
+    patch(test,'await page.screenshot({path:path.join(out,name+".png")});',check+'await page.screenshot({path:path.join(out,name+".png")});')
     print("WORLD template source blobs verified:",len(FILES),"; WILD schematic buildings:",len(buildings))
 if __name__=="__main__":build(sys.argv[1])
