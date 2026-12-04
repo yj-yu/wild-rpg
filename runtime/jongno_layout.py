@@ -56,6 +56,9 @@ def build_layout(root,geography):
     parkZ=min(tz,axis(tx)-55)
     areas.append({"id":"tapgol","t":"park","p":rect(tx,parkZ,78,72),"historicalEvidence":"illustrative boundary"})
     reserved.append((tx,parkZ,47,44))
+    # Unregistered placement inside the illustrative park; not a measured monument centroid.
+    add("wongaksa1938",tx+13,parkZ-12,4.7,4.7,9.17,"원각사지 석탑","Wongaksa pagoda",1,"#c9c5b7","other")
+    buildings[-1]["periodModel"]="wongaksa1938"
     # Use the actual contemporary mapped stream centerline; the period banks,
     # bridge decks and covered segments remain unverified. Do not invent polygons.
     # Street-front blocks: intentionally anonymous artistic infill; no historic parcel claimed.

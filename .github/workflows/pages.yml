@@ -37,6 +37,8 @@ jobs:
       - name: Acquire actual Jongno map and terrain sources
         run: |
           python -m pip install Pillow==11.3.0
+          python tests/geography.test.py
+          node tests/assets.test.mjs
           python runtime/acquire_geography.py "$RUNNER_TEMP/wild-geography"
       - uses: actions/upload-artifact@v4
         if: always()
@@ -47,7 +49,6 @@ jobs:
           retention-days: 14
       - name: Verify original models and assemble copied WORLD engine
         run: |
-          node tests/assets.test.mjs
           python runtime/build_wild.py _site "$RUNNER_TEMP/wild-geography"
           for f in _site/*.js _site/*.mjs; do node --check "$f"; done
           node --check _site/smoke_wild.cjs
