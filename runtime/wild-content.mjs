@@ -4,6 +4,7 @@ import {buildTram381} from './graphics/tram381.mjs';
 import {buildPartMeshes} from './graphics/part-meshes.mjs';
 import {installRickshaws} from './rickshaw.mjs';
 const K=window.KRPG;
+const historicalMap=new Image();historicalMap.src='./historical-reference.png';try{await historicalMap.decode();}catch(e){document.getElementById('loadmsg').textContent='1936 지도 로딩 실패 / Historical map failed to load';throw e;}K.wildHistoricMap=historicalMap;K.wildHistoricEnabled=true;
 K.onBuilt(()=>{
  const THREE=K.T,scene=K.scene,materials=new Map(),player={position:K.player.pos},placement=K.D.wildPlacement;
  const goal=document.createElement('div');goal.id='wild-dialogue';goal.setAttribute('aria-live','polite');
@@ -17,7 +18,7 @@ K.onBuilt(()=>{
  ];
  const figureGeo={sphere:new THREE.SphereGeometry(1,16,12),cylinder:new THREE.CylinderGeometry(1,1,1,16),box:new THREE.BoxGeometry(1,1,1),torso:new THREE.CylinderGeometry(.35,.26,.62,12),hat:new THREE.CylinderGeometry(.85,1,.5,20)};
  function figurePart(parent,shape,color,pos,scale){let m=materials.get(color);if(!m){m=new THREE.MeshStandardMaterial({color,roughness:.88});materials.set(color,m)}const o=new THREE.Mesh(figureGeo[shape],m);o.position.set(...pos);o.scale.set(...scale);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
- function createPeriodFigure(p){const g=new THREE.Group();g.position.set(p.x,.25,p.z);g.scale.setScalar(p.scale);scene.add(g);const W=p.width,skin=0xc19a76,shoe=0x292725;
+ function createPeriodFigure(p){const g=new THREE.Group();g.position.set(p.x,K.hAt(p.x,p.z)+.05,p.z);g.scale.setScalar(p.scale);scene.add(g);const W=p.width,skin=0xc19a76,shoe=0x292725;
  figurePart(g,'torso',p.coat,[0,1.16,0],[W,1,.8]);figurePart(g,'sphere',p.coat,[0,1.42,0],[.35*W,.15,.22]);figurePart(g,'box',p.shirt,[0,1.33,.235],[.16,.31,.025]);figurePart(g,'box',0x4a342b,[0,1.29,.254],[.045,.25,.015]);
  for(const side of [-1,1]){const lapel=figurePart(g,'box',p.coat,[side*.105,1.36,.245],[.105,.3,.035]);lapel.rotation.z=side*.24;}
  figurePart(g,'cylinder',skin,[0,1.52,0],[.095,.16,.095]);const head=figurePart(g,'sphere',skin,[0,1.73,.005],[.19,.245,.18]);figurePart(g,'sphere',0x292624,[0,1.85,-.015],[.195,.13,.178]);for(const side of [-1,1]){figurePart(g,'sphere',skin,[side*.188,1.73,0],[.037,.07,.042]);figurePart(g,'sphere',0x302b25,[side*.074,1.77,.163],[.024,.013,.012]);}figurePart(g,'sphere',skin,[0,1.72,.18],[.043,.062,.045]);
@@ -28,7 +29,7 @@ K.onBuilt(()=>{
  const people=profiles.map(createPeriodFigure);let activeMeet='duhan';const met=new Set();let dialogueUntil=0;
 
  function closestPerson(){let nearest=null,d=Infinity;for(const person of people){const q=Math.hypot(player.position.x-person.g.position.x,player.position.z-person.g.position.z);if(q<d){d=q;nearest=person}}return {nearest,d}}
- function updatePeople(t){for(const [i,n] of people.entries()){const dx=player.position.x-n.g.position.x,dz=player.position.z-n.g.position.z,d=Math.hypot(dx,dz);if(d<12)n.g.rotation.y=Math.atan2(dx,dz);else n.g.rotation.y=i===1?0:Math.PI;const sway=Math.sin(t*1.65+i*1.9);n.head.rotation.z=sway*.025;n.arms[0].rotation.x=sway*.045;n.arms[1].rotation.x=-sway*.045;n.g.position.y=.25+sway*.009;}
+ function updatePeople(t){for(const [i,n] of people.entries()){const dx=player.position.x-n.g.position.x,dz=player.position.z-n.g.position.z,d=Math.hypot(dx,dz);if(d<12)n.g.rotation.y=Math.atan2(dx,dz);else n.g.rotation.y=i===1?0:Math.PI;const sway=Math.sin(t*1.65+i*1.9);n.head.rotation.z=sway*.025;n.arms[0].rotation.x=sway*.045;n.arms[1].rotation.x=-sway*.045;n.g.position.y=K.hAt(n.p.x,n.p.z)+.05+sway*.009;}
  if(K.wildRickshaw?.active){goal.textContent='인력거 운행 / Rickshaw — WASD / E 내리기 Exit';return;}
  if(K.wildRickshaw?.nearest?.distance<3.6){goal.textContent=K.wildRickshaw.nearest.id==='rival'?'E 라이벌 인력거 인수 / Take rival cart (fictional)':'E 인력거 운행 / Drive rickshaw';return;}
  if(t>dialogueUntil){const {nearest,d}=closestPerson(),target=profiles.find(p=>p.id===activeMeet);goal.textContent=d<4?nearest.p.name+' — E 대화 / Talk':target?'다음 인물 / Next: '+target.name+' ('+Math.round(Math.hypot(player.position.x-target.x,player.position.z-target.z))+'m)':'세 인물 인사 완료 / Explore Jongno';}}
