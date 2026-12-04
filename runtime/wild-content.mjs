@@ -40,6 +40,16 @@ K.onBuilt(()=>{
  // Keep collision in the template's building footprints; add only facade details, not a second shell.
  const source=buildHwashinComplex(),facade=buildPartMeshes(THREE,{...source,parts:source.parts.filter(p=>!['shell','east-shell'].includes(p.id))});
  const [hx,hz]=placement.hwasin;facade.position.set(hx,K.hAt(hx,hz),hz);scene.add(facade);
+ // Original illustrative brick theatre frontage. Documented two storeys; exact 1937 elevation not measured.
+ const [ux,uz]=placement.umigwan,front=uz-14;
+ const brickTrim=new THREE.MeshStandardMaterial({color:0xc5a381,roughness:.92}),glass=new THREE.MeshStandardMaterial({color:0x292d2e,roughness:.48}),wood=new THREE.MeshStandardMaterial({color:0x49352b,roughness:.88});
+ function theatrePart(mat,x,y,z,w,h,d){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(ux+x,K.hAt(ux,uz)+y,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);}
+ theatrePart(brickTrim,0,4.8,front-.12,24.3,.23,.28);
+ theatrePart(brickTrim,0,9.9,front-.14,24.4,.28,.4);
+ for(const x of [-9,-6,-3,3,6,9]){theatrePart(brickTrim,x,7.2,front-.15,1.65,2.5,.24);theatrePart(glass,x,7.2,front-.29,1.34,2.17,.12);}
+ for(const x of [-3.5,0,3.5]){theatrePart(brickTrim,x,2.25,front-.15,2.4,3.6,.24);theatrePart(wood,x,2.15,front-.3,2.08,3.25,.12);}
+ theatrePart(wood,0,4.2,front-1.0,11,.24,2.0);
+ const cv=document.createElement("canvas");cv.width=512;cv.height=128;const ctx=cv.getContext("2d");ctx.fillStyle="#34251d";ctx.fillRect(0,0,512,128);ctx.strokeStyle="#c5a16b";ctx.lineWidth=5;ctx.strokeRect(7,7,498,114);ctx.fillStyle="#f3dcb2";ctx.font="bold 62px serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("優美館",256,64);const tex=new THREE.CanvasTexture(cv);tex.colorSpace=THREE.SRGBColorSpace;const sign=new THREE.Mesh(new THREE.PlaneGeometry(8,2),new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide}));sign.rotation.y=Math.PI;sign.position.set(ux,K.hAt(ux,uz)+5.9,front-.35);scene.add(sign);
  const tram=buildPartMeshes(THREE,buildTram381());tram.rotation.y=Math.PI/2;scene.add(tram);
  const path=placement.tramPath,railMat=new THREE.MeshStandardMaterial({color:0x565452,metalness:.7,roughness:.55});
  const lengths=[0];for(let i=1;i<path.length;i++){const [ax,az]=path[i-1],[bx,bz]=path[i],dx=bx-ax,dz=bz-az,len=Math.hypot(dx,dz);lengths.push(lengths[i-1]+len);for(const side of [-.75,.75]){const x=(ax+bx)/2-dz/len*side,z=(az+bz)/2+dx/len*side;const rail=new THREE.Mesh(new THREE.BoxGeometry(.07,.035,len+.02),railMat);rail.rotation.y=Math.atan2(dx,dz);rail.position.set(x,K.hAt(x,z)+.04,z);scene.add(rail);}}
