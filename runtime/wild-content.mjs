@@ -5,7 +5,7 @@ import {buildPartMeshes} from './graphics/part-meshes.mjs';
 import {installRickshaws} from './rickshaw.mjs';
 const K=window.KRPG;
 K.onBuilt(()=>{
- const THREE=K.T,scene=K.scene,materials=new Map(),player={position:K.player.pos};
+ const THREE=K.T,scene=K.scene,materials=new Map(),player={position:K.player.pos},placement=K.D.wildPlacement;
  const goal=document.createElement('div');goal.id='wild-dialogue';goal.setAttribute('aria-live','polite');
  goal.style.cssText='position:absolute;left:50%;transform:translateX(-50%);bottom:16%;max-width:min(80vw,420px);padding:10px 16px;border-radius:8px;background:#201b16de;color:#ffe4ae;white-space:pre-line;pointer-events:none;font-size:13px;z-index:5;text-align:center';
  document.getElementById('hud').append(goal);
@@ -24,6 +24,7 @@ K.onBuilt(()=>{
  if(p.hat==='fedora'){figurePart(g,'cylinder',0x39342d,[0,1.95,0],[.29,.033,.24]);figurePart(g,'hat',0x49423a,[0,2.005,0],[.21,.27,.19]);figurePart(g,'cylinder',0x272625,[0,1.955,0],[.21,.055,.195]);}if(p.hat==='cap'){figurePart(g,'sphere',p.coat,[0,1.91,-.015],[.23,.095,.19]);figurePart(g,'box',p.coat,[0,1.887,.155],[.29,.035,.20]);}
  const arms=[],legs=[];for(const side of [-1,1]){const arm=new THREE.Group();arm.position.set(side*.33*W,1.39,0);g.add(arm);figurePart(arm,'sphere',p.coat,[0,-.11,0],[.105,.18,.105]);figurePart(arm,'cylinder',p.coat,[0,-.26,0],[.085,.30,.09]);figurePart(arm,'sphere',skin,[0,-.43,0],[.075,.095,.065]);arm.rotation.z=side*.12;arms.push(arm);const leg=new THREE.Group();leg.position.set(side*.14*W,.89,0);g.add(leg);figurePart(leg,'cylinder',p.pants,[0,-.36,0],[.115,.75,.115]);figurePart(leg,'box',shoe,[0,-.81,.055],[.23,.12,.34]);legs.push(leg);}
  return {p,g,head,arms,legs};}
+ for(const p of profiles){[p.x,p.z]=placement.npc[p.id];}
  const people=profiles.map(createPeriodFigure);let activeMeet='duhan';const met=new Set();let dialogueUntil=0;
 
  function closestPerson(){let nearest=null,d=Infinity;for(const person of people){const q=Math.hypot(player.position.x-person.g.position.x,player.position.z-person.g.position.z);if(q<d){d=q;nearest=person}}return {nearest,d}}
@@ -38,11 +39,12 @@ K.onBuilt(()=>{
  K.wildTalk=()=>rickshaws.interact()||talk();
  // Keep collision in the template's building footprints; add only facade details, not a second shell.
  const source=buildHwashinComplex(),facade=buildPartMeshes(THREE,{...source,parts:source.parts.filter(p=>!['shell','east-shell'].includes(p.id))});
- facade.position.set(-20,K.hAt(-20,-18),-18);scene.add(facade);
+ const [hx,hz]=placement.hwasin;facade.position.set(hx,K.hAt(hx,hz),hz);scene.add(facade);
  const tram=buildPartMeshes(THREE,buildTram381());tram.rotation.y=Math.PI/2;scene.add(tram);
- const railGeo=new THREE.BoxGeometry(196,.035,.07),railMat=new THREE.MeshStandardMaterial({color:0x565452,metalness:.7,roughness:.55});
- for(const z of [-.75,.75]){const rail=new THREE.Mesh(railGeo,railMat);rail.position.set(0,K.hAt(0,z)+.04,z);scene.add(rail);}
- K.wildContent={characters:people.length,facadeParts:facade.userData.partCount,tramParts:tram.userData.partCount,layout:'illustrative'};
- K.onFrame(dt=>{time+=Math.min(dt,.1);updatePeople(time);const x=82*Math.sin(time*.05);tram.position.set(x,K.hAt(x,0)+.035,0);tram.rotation.y=Math.cos(time*.05)>=0?Math.PI/2:-Math.PI/2;});
+ const path=placement.tramPath,railMat=new THREE.MeshStandardMaterial({color:0x565452,metalness:.7,roughness:.55});
+ const lengths=[0];for(let i=1;i<path.length;i++){const [ax,az]=path[i-1],[bx,bz]=path[i],dx=bx-ax,dz=bz-az,len=Math.hypot(dx,dz);lengths.push(lengths[i-1]+len);for(const side of [-.75,.75]){const x=(ax+bx)/2-dz/len*side,z=(az+bz)/2+dx/len*side;const rail=new THREE.Mesh(new THREE.BoxGeometry(.07,.035,len+.02),railMat);rail.rotation.y=Math.atan2(dx,dz);rail.position.set(x,K.hAt(x,z)+.04,z);scene.add(rail);}}
+ const total=lengths.at(-1);function tramPose(t){const phase=(t*5)%(2*total),d=phase<=total?phase:2*total-phase;let i=1;while(i<lengths.length-1&&lengths[i]<d)i++;const a=path[i-1],b=path[i],f=(d-lengths[i-1])/(lengths[i]-lengths[i-1]),x=a[0]+(b[0]-a[0])*f,z=a[1]+(b[1]-a[1])*f;tram.position.set(x,K.hAt(x,z)+.035,z);tram.rotation.y=Math.atan2(b[0]-a[0],b[1]-a[1])+(phase>total?Math.PI:0);}
+ K.wildContent={characters:people.length,facadeParts:facade.userData.partCount,tramParts:tram.userData.partCount,layout:'site-anchored historical preview'};
+ K.onFrame(dt=>{time+=Math.min(dt,.1);updatePeople(time);tramPose(time);});
 });
 await import('./city-main.js');
