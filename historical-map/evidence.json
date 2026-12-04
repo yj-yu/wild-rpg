@@ -62,6 +62,24 @@
       "url": "https://museum.seoul.go.kr/www/board/NR_boardView.do?bbsCd=1182&seq=20221212144117271&sso=ok",
       "status": "Umigwan and Danseongsa documented in Bukchon cinema culture; exact 1938 facade and footprint not established",
       "rights": "text facts only"
+    },
+    {
+      "id": "bosingakAKS",
+      "url": "https://encykorea.aks.ac.kr/Article/E0023446",
+      "status": "1869 reconstruction was single-storey, 3 front by 2 side bays, hip-and-gable roof; moved in 1915 and again in 1953 and 1979; modern site is not exact historical footprint",
+      "rights": "facts only; no images imported"
+    },
+    {
+      "id": "stream1936plan",
+      "url": "https://museum.seoul.go.kr/archive/archiveNew/NR_archiveView.do?ctgryId=CTGRY788&fileId=H-TRNS-67563-788&fileSn=300&type=C&upperNodeId=CTGRY788",
+      "status": "1936 plan/profile, 1:3000 plan and 1:200 longitudinal profile, 17 survey locations; proposed cuts are not as-built; raster not obtained",
+      "rights": "catalogue reference only until scan rights confirmed"
+    },
+    {
+      "id": "streamColonial",
+      "url": "https://sisul.or.kr/open_content/cheonggye/intro/colonial.jsp",
+      "status": "stone bank works began 1918; actual 1937 covering Taepyeong-ro to Mugyo-dong; numerous later proposals unrealized; bridge modernization recorded",
+      "rights": "facts only"
     }
   ],
   "landmarks": [
@@ -98,9 +116,16 @@
       "footprint": null,
       "sourceIds": [
         "hwasin",
-        "street"
+        "street",
+        "bosingakAKS"
       ],
-      "status": "location relationship only"
+      "status": "documented period form; historical footprint and dimensions unresolved; 1915/1953/1979 relocations",
+      "verified": {
+        "storeys": 1,
+        "frontBays": 3,
+        "sideBays": 2,
+        "roof": "hip-and-gable"
+      }
     },
     {
       "id": "umigwan",
@@ -137,6 +162,18 @@
         "tramLate1930"
       ],
       "status": "historical corridor documented; no alignment or width verified"
+    },
+    {
+      "id": "cheonggyecheon",
+      "ko": "청계천",
+      "en": "Cheonggyecheon",
+      "geometry": null,
+      "width": null,
+      "sourceIds": [
+        "stream1936plan",
+        "streamColonial"
+      ],
+      "status": "historical stone banks and partial 1937 covering documented; exact game segment alignment and water elevations unregistered"
     }
   ],
   "pending": [

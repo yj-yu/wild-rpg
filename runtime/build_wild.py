@@ -58,6 +58,9 @@ def build(out):
     # Original WORLD jump adapter, plus an isolated WILD save namespace.
     patch(out/"player.js","const resetJump = () => { jumpHeight = 0; jumpVelocity = 0; };","const resetJump = () => { jumpHeight = 0; jumpVelocity = 0; };\n    P.cityJump=()=>{if(!P.jumping)jumpVelocity=5.2;};")
     patch(out/"world.js","(top - y0) / 3.8 * ws","(b.fl > 0 ? b.fl : (top - y0) / 3.8) * ws")
+    # A WILD landmark keeps its footprint/collision but uses its period-specific visual model.
+    patch(out/"world.js", "      let run = 0;\n", "      if (!b.periodModel) {\n      let run = 0;\n")
+    patch(out/"world.js", "      let cx = 0, cz = 0;", "      } // custom visual only; retain collision registry\n      let cx = 0, cz = 0;")
     # Suppress the modern road centerline pass for the historical blockout.
     patch(out/"world.js","for (const r of D.r) if (/primary|secondary|tertiary/.test(r.t) && !r.tu)","for (const r of D.r) if (!D.historicalPreview && /primary|secondary|tertiary/.test(r.t) && !r.tu)")
     patch(out/"index.html","<strong>WORLD RPG</strong>","<strong>WILD RPG — 종로 1938</strong>")
@@ -85,7 +88,7 @@ def build(out):
     patch(test,'".html":"text/html",".js":"text/javascript"','".html":"text/html",".mjs":"text/javascript",".js":"text/javascript"')
     patch(test,'name==="mobile"?"Manggol":"망골"','name==="mobile"?"Umigwan":"우미관"')
     patch(test,'before.b>0&&before.h>100','before.b>200&&before.h===1681')
-    patch(test,'const after=await page.evaluate(()=>window.__g.player.pos.toArray());','const content=await page.evaluate(()=>window.__g.wildContent);assert(content?.characters===3&&content.facadeParts===259&&content.tramParts===92,JSON.stringify(content));\n const after=await page.evaluate(()=>window.__g.player.pos.toArray());')
+    patch(test,'const after=await page.evaluate(()=>window.__g.player.pos.toArray());','const content=await page.evaluate(()=>window.__g.wildContent);assert(content?.characters===3&&content.facadeParts===259&&content.tramParts===92&&content.bosingak?.frontBays===3&&content.bosingak?.sideBays===2,JSON.stringify(content));\n const after=await page.evaluate(()=>window.__g.player.pos.toArray());')
     # Exercise actual input and rival cart state via the copied WORLD smoke harness.
     check = """const rick=await page.evaluate(()=>window.__g.wildRickshaw.carts);assert.equal(rick.length,2);
  const interact=async()=>{if(name==="desktop")await page.keyboard.press("e");else await page.locator("#b-act").tap();};
