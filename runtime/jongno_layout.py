@@ -49,7 +49,8 @@ def build_layout(root,geography):
     add("hwasin-east",hx+17.68,hz+1,13,11,18,"화신 동관","Hwashin east wing",5,"#cdbd9e",reserve=True)
     site("bosingak",12,9,5.8,1,"#98704e","other")
     buildings[-1]["periodModel"]="bosingak"
-    site("danseongsa",23,30,10,2,"#a28773")
+    site("danseongsa",23,30,13.22,3,"#895c4b")
+    buildings[-1]["periodModel"]="danseongsa1938"
     site("market",40,25,5,1,"#a59172")
     tx,tz=anchors["tapgol"]["local"]
     # Current park point is only a comparison anchor; 1938 perimeter unverified.

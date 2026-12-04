@@ -100,18 +100,23 @@ def map_xml_to_overpass(raw):
         if len(refs)<2 or any(r not in nodes for r in refs):raise ValueError("incomplete source way "+w.get("id","?"))
         elements.append({"type":"way","id":int(w.get("id")),"tags":tags,"geometry":[nodes[r] for r in refs]})
     return {"elements":elements}
+def may_fallback(exc):
+    # Only transport or upstream gateway failures, never permission/quota responses.
+    if isinstance(exc,HTTPError):return exc.code in (502,503,504)
+    return isinstance(exc,(URLError,TimeoutError))
 def osm_roads(stage,origin,bounds):
     w,n=ll(origin,bounds[0],bounds[1]);e,s=ll(origin,bounds[2],bounds[3])
     bbox=",".join(f"{v:.7f}" for v in (s,w,n,e))
     query=f'[out:json][timeout:45];(way["highway"]({bbox});way["waterway"]["name"="청계천"]({bbox}););out geom;'
     endpoint=OSM;request=query;rawfile="osm-reference.json"
+    fallback_reason=None
     try:
         raw=get(OSM,urllib.parse.urlencode({"data":query}).encode())
-    except HTTPError:
-        # Do not route around HTTP permission or quota responses.
-        raise
-    except (URLError,TimeoutError):
-        # One ordinary public read from the official OSM API if Overpass is unreachable.
+    except (HTTPError,URLError,TimeoutError) as exc:
+        if not may_fallback(exc):raise
+        fallback_reason=f"HTTP {exc.code}" if isinstance(exc,HTTPError) else type(exc).__name__
+        print("Overpass unavailable:",fallback_reason,flush=True)
+        # One bounded ordinary public read from the official OSM API.
         if (e-w)*(n-s)>.002:raise ValueError("official API fallback bbox too large")
         endpoint=OSM_MAP;request=",".join(f"{v:.7f}" for v in (w,s,e,n))
         raw=get(endpoint+"?bbox="+request,limit=12_000_000);rawfile="osm-reference.osm"
@@ -138,7 +143,7 @@ def osm_roads(stage,origin,bounds):
             roads.append({"id":f"osm-{e['id']}-{i}","osm":e["id"],"t":kind,"p":p,"referenceName":tags.get("name",""),"referenceBridge":tags.get("bridge") not in (None,"no"),"historicalEvidence":"modern OSM comparison geometry, historical alignment unverified"})
     named=[r for r in roads if r["referenceName"]=="종로" and r["t"]!="waterway"]
     if len(roads)<30 or not named:raise ValueError("insufficient real road geometry or Jongno missing")
-    return roads,{"source":"OpenStreetMap contributors","license":"ODbL 1.0","url":"https://www.openstreetmap.org/copyright","endpoint":endpoint,"query":request,"rawFile":rawfile,"snapshot":data.get("osm3s",{}).get("timestamp_osm_base"),"retrievedAt":datetime.now(timezone.utc).isoformat(),"rawSha256":sha(raw),"roads":len(roads),"namedJongno":len(named),"excludedWays":excluded,"limitation":"Contemporary centerlines only; modern construction and historical alignment are not equivalent."}
+    return roads,{"source":"OpenStreetMap contributors","license":"ODbL 1.0","url":"https://www.openstreetmap.org/copyright","endpoint":endpoint,"fallbackReason":fallback_reason,"query":request,"rawFile":rawfile,"snapshot":data.get("osm3s",{}).get("timestamp_osm_base"),"retrievedAt":datetime.now(timezone.utc).isoformat(),"rawSha256":sha(raw),"roads":len(roads),"namedJongno":len(named),"excludedWays":excluded,"limitation":"Contemporary centerlines only; modern construction and historical alignment are not equivalent."}
 def run(stage):
     stage=Path(stage);stage.mkdir(parents=True,exist_ok=False)
     src=json.loads((ROOT/"historical-map/jongno-anchors.json").read_text(encoding="utf-8"))
