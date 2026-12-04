@@ -1,0 +1,95 @@
+{
+  "world": "wild",
+  "era": 1938,
+  "coordinateStatus": "unregistered; no surveyed footprints or georeferenced map yet",
+  "sources": [
+    {
+      "id": "map1930",
+      "url": "https://museum.seoul.go.kr/www/board/NR_boardView.do?bbsCd=1012&seq=00000000000021342&sso=ok",
+      "status": "catalog confirms 1930s Jongno reconstructed street map; geometry not digitized",
+      "rights": "reference only; reuse permission unverified"
+    },
+    {
+      "id": "hwasin",
+      "url": "https://museum.seoul.go.kr/www/board/NR_boardView.do?bbsCd=1002&q_exhSttus=next&seq=20210713161951407&sso=ok",
+      "status": "verified text",
+      "rights": "reference only"
+    },
+    {
+      "id": "hwasin1937",
+      "url": "https://museum.seoul.go.kr/archive/archiveNew/NR_relicView.do?cdLanguage=KOR&mcseqno1=056752&mcseqno2=00000&mcsjgbnc=PS01003026001",
+      "status": "1937 opening postcard catalog; image not traced",
+      "rights": "reference only"
+    },
+    {
+      "id": "street",
+      "url": "https://museum.seoul.go.kr/archive/archiveNew/NR_archiveView.do?ctgryId=CTGRY798&fileId=H-TRNS-103112-798&fileSn=300&type=D&upperNodeId=CTGRY798",
+      "status": "later photo description identifies 1941 billboard; exclude from 1938",
+      "rights": "reference only"
+    },
+    {
+      "id": "city",
+      "url": "https://museum.seoul.go.kr/www/board/NR_boardView.do?bbsCd=1182&seq=20221212111358396&sso=ok",
+      "status": "tram and colonial discrimination context",
+      "rights": "reference only"
+    }
+  ],
+  "landmarks": [
+    {
+      "id": "hwasin",
+      "ko": "화신백화점",
+      "en": "Hwashin Department Store",
+      "year": 1937,
+      "verified": {
+        "floors": 6,
+        "basements": 1,
+        "facade": "cream",
+        "location": "Jongno intersection opposite Bosingak; present Jongno Tower site",
+        "eastWingFloors": 5
+      },
+      "exclude": [
+        {
+          "item": "wartime rooftop propaganda display",
+          "installed": 1941
+        }
+      ],
+      "footprint": null,
+      "measuredHeight": null,
+      "sourceIds": [
+        "hwasin",
+        "hwasin1937",
+        "street"
+      ]
+    },
+    {
+      "id": "bosingak",
+      "ko": "보신각",
+      "en": "Bosingak",
+      "footprint": null,
+      "sourceIds": [
+        "hwasin",
+        "street"
+      ],
+      "status": "location relationship only"
+    }
+  ],
+  "routes": [
+    {
+      "id": "jongno",
+      "ko": "종로",
+      "en": "Jongno",
+      "geometry": null,
+      "width": null,
+      "sourceIds": [
+        "map1930",
+        "city"
+      ],
+      "status": "historical corridor documented; no alignment or width verified"
+    }
+  ],
+  "pending": [
+    "Georeference 1930s street map using stable control points",
+    "Record rights before image redistribution",
+    "Inventory all storefronts, roads and frontage views; no measured geometry yet"
+  ]
+}
