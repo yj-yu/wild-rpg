@@ -7,3 +7,9 @@
 Source: [WORLD RPG staging](https://github.com/yj-yu/world-rpg-template/tree/main/examples/wild). See HANDOFF.md for scope and verification.
 
 Target: cinematic Mafia-style original stories, GTA-style exploration, historical streets and optional comedic events. No unauthorized drama clips, music or likenesses.
+
+## 모델 검토실 / Asset review
+
+Run `python3 -m http.server 8080` from a checkout, then open `http://localhost:8080/review/`. Select Hwashin or the streetcar and drag to orbit. This is a 3D asset inspector, not a game or historical map. The six-storey main building and five-storey east wing, plus a six-door prewar streetcar variant, are original approximate models. The real WORLD template's MIT Three.js r160 renderer is vendored with attribution; full WORLD player/runtime integration is pending.
+
+Run `node tests/assets.test.mjs` for reproducible geometry/data tests. The assertion body has passed with actual Three.js in a JS isolate; browser rendering and Pages remain unverified. Source and limitations: historical-map/evidence.json and HANDOFF.md.
