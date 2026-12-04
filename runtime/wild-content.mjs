@@ -5,7 +5,7 @@ import {buildPartMeshes} from './graphics/part-meshes.mjs';
 import {installRickshaws} from './rickshaw.mjs';
 const K=window.KRPG;
 K.onBuilt(()=>{
- const THREE=K.T,scene=K.scene,materials=new Map(),player={position:K.player.pos};
+ const THREE=K.T,scene=K.scene,materials=new Map(),player={position:K.player.pos},placement=K.D.wildPlacement;
  const goal=document.createElement('div');goal.id='wild-dialogue';goal.setAttribute('aria-live','polite');
  goal.style.cssText='position:absolute;left:50%;transform:translateX(-50%);bottom:16%;max-width:min(80vw,420px);padding:10px 16px;border-radius:8px;background:#201b16de;color:#ffe4ae;white-space:pre-line;pointer-events:none;font-size:13px;z-index:5;text-align:center';
  document.getElementById('hud').append(goal);
@@ -24,6 +24,7 @@ K.onBuilt(()=>{
  if(p.hat==='fedora'){figurePart(g,'cylinder',0x39342d,[0,1.95,0],[.29,.033,.24]);figurePart(g,'hat',0x49423a,[0,2.005,0],[.21,.27,.19]);figurePart(g,'cylinder',0x272625,[0,1.955,0],[.21,.055,.195]);}if(p.hat==='cap'){figurePart(g,'sphere',p.coat,[0,1.91,-.015],[.23,.095,.19]);figurePart(g,'box',p.coat,[0,1.887,.155],[.29,.035,.20]);}
  const arms=[],legs=[];for(const side of [-1,1]){const arm=new THREE.Group();arm.position.set(side*.33*W,1.39,0);g.add(arm);figurePart(arm,'sphere',p.coat,[0,-.11,0],[.105,.18,.105]);figurePart(arm,'cylinder',p.coat,[0,-.26,0],[.085,.30,.09]);figurePart(arm,'sphere',skin,[0,-.43,0],[.075,.095,.065]);arm.rotation.z=side*.12;arms.push(arm);const leg=new THREE.Group();leg.position.set(side*.14*W,.89,0);g.add(leg);figurePart(leg,'cylinder',p.pants,[0,-.36,0],[.115,.75,.115]);figurePart(leg,'box',shoe,[0,-.81,.055],[.23,.12,.34]);legs.push(leg);}
  return {p,g,head,arms,legs};}
+ for(const p of profiles){[p.x,p.z]=placement.npc[p.id];}
  const people=profiles.map(createPeriodFigure);let activeMeet='duhan';const met=new Set();let dialogueUntil=0;
 
  function closestPerson(){let nearest=null,d=Infinity;for(const person of people){const q=Math.hypot(player.position.x-person.g.position.x,player.position.z-person.g.position.z);if(q<d){d=q;nearest=person}}return {nearest,d}}
@@ -38,11 +39,22 @@ K.onBuilt(()=>{
  K.wildTalk=()=>rickshaws.interact()||talk();
  // Keep collision in the template's building footprints; add only facade details, not a second shell.
  const source=buildHwashinComplex(),facade=buildPartMeshes(THREE,{...source,parts:source.parts.filter(p=>!['shell','east-shell'].includes(p.id))});
- facade.position.set(-20,K.hAt(-20,-18),-18);scene.add(facade);
+ const [hx,hz]=placement.hwasin;facade.position.set(hx,K.hAt(hx,hz),hz);scene.add(facade);
+ // Original illustrative brick theatre frontage. Documented two storeys; exact 1937 elevation not measured.
+ const [ux,uz]=placement.umigwan,front=uz-14;
+ const brickTrim=new THREE.MeshStandardMaterial({color:0xc5a381,roughness:.92}),glass=new THREE.MeshStandardMaterial({color:0x292d2e,roughness:.48}),wood=new THREE.MeshStandardMaterial({color:0x49352b,roughness:.88});
+ function theatrePart(mat,x,y,z,w,h,d){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(ux+x,K.hAt(ux,uz)+y,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);}
+ theatrePart(brickTrim,0,4.8,front-.12,24.3,.23,.28);
+ theatrePart(brickTrim,0,9.9,front-.14,24.4,.28,.4);
+ for(const x of [-9,-6,-3,3,6,9]){theatrePart(brickTrim,x,7.2,front-.15,1.65,2.5,.24);theatrePart(glass,x,7.2,front-.29,1.34,2.17,.12);}
+ for(const x of [-3.5,0,3.5]){theatrePart(brickTrim,x,2.25,front-.15,2.4,3.6,.24);theatrePart(wood,x,2.15,front-.3,2.08,3.25,.12);}
+ theatrePart(wood,0,4.2,front-1.0,11,.24,2.0);
+ const cv=document.createElement("canvas");cv.width=512;cv.height=128;const ctx=cv.getContext("2d");ctx.fillStyle="#34251d";ctx.fillRect(0,0,512,128);ctx.strokeStyle="#c5a16b";ctx.lineWidth=5;ctx.strokeRect(7,7,498,114);ctx.fillStyle="#f3dcb2";ctx.font="bold 62px serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("優美館",256,64);const tex=new THREE.CanvasTexture(cv);tex.colorSpace=THREE.SRGBColorSpace;const sign=new THREE.Mesh(new THREE.PlaneGeometry(8,2),new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide}));sign.rotation.y=Math.PI;sign.position.set(ux,K.hAt(ux,uz)+5.9,front-.35);scene.add(sign);
  const tram=buildPartMeshes(THREE,buildTram381());tram.rotation.y=Math.PI/2;scene.add(tram);
- const railGeo=new THREE.BoxGeometry(196,.035,.07),railMat=new THREE.MeshStandardMaterial({color:0x565452,metalness:.7,roughness:.55});
- for(const z of [-.75,.75]){const rail=new THREE.Mesh(railGeo,railMat);rail.position.set(0,K.hAt(0,z)+.04,z);scene.add(rail);}
- K.wildContent={characters:people.length,facadeParts:facade.userData.partCount,tramParts:tram.userData.partCount,layout:'illustrative'};
- K.onFrame(dt=>{time+=Math.min(dt,.1);updatePeople(time);const x=82*Math.sin(time*.05);tram.position.set(x,K.hAt(x,0)+.035,0);tram.rotation.y=Math.cos(time*.05)>=0?Math.PI/2:-Math.PI/2;});
+ const path=placement.tramPath,railMat=new THREE.MeshStandardMaterial({color:0x565452,metalness:.7,roughness:.55});
+ const lengths=[0];for(let i=1;i<path.length;i++){const [ax,az]=path[i-1],[bx,bz]=path[i],dx=bx-ax,dz=bz-az,len=Math.hypot(dx,dz);lengths.push(lengths[i-1]+len);for(const side of [-.75,.75]){const x=(ax+bx)/2-dz/len*side,z=(az+bz)/2+dx/len*side;const rail=new THREE.Mesh(new THREE.BoxGeometry(.07,.035,len+.02),railMat);rail.rotation.y=Math.atan2(dx,dz);rail.position.set(x,K.hAt(x,z)+.04,z);scene.add(rail);}}
+ const total=lengths.at(-1);function tramPose(t){const phase=(t*5)%(2*total),d=phase<=total?phase:2*total-phase;let i=1;while(i<lengths.length-1&&lengths[i]<d)i++;const a=path[i-1],b=path[i],f=(d-lengths[i-1])/(lengths[i]-lengths[i-1]),x=a[0]+(b[0]-a[0])*f,z=a[1]+(b[1]-a[1])*f;tram.position.set(x,K.hAt(x,z)+.035,z);tram.rotation.y=Math.atan2(b[0]-a[0],b[1]-a[1])+(phase>total?Math.PI:0);}
+ K.wildContent={characters:people.length,facadeParts:facade.userData.partCount,tramParts:tram.userData.partCount,layout:'site-anchored historical preview'};
+ K.onFrame(dt=>{time+=Math.min(dt,.1);updatePeople(time);tramPose(time);});
 });
 await import('./city-main.js');

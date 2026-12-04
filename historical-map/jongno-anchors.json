@@ -1,0 +1,92 @@
+{
+  "schema": 1,
+  "era": 1938,
+  "origin": {
+    "lon": 126.986807,
+    "lat": 37.569948,
+    "kind": "modern address comparison anchor, not registered historical theatre center",
+    "address": "종로 84 (종로2가 75-2), former 관철동 89 vicinity",
+    "sources": [
+      "https://love.seoul.go.kr/articles/5525",
+      "https://encykorea.aks.ac.kr/Article/E0039890",
+      "https://xn--hq1bk10a0wb12g.kr/facility/motel-inn-t9t2o/"
+    ]
+  },
+  "bounds": [
+    -540,
+    -250,
+    1240,
+    330
+  ],
+  "coordinateStatus": "modern-address anchor distances; historic map registration pending; all scene footprints, road widths and alignment illustrative",
+  "landmarks": [
+    {
+      "id": "umigwan",
+      "ko": "우미관",
+      "en": "Umigwan",
+      "lon": 126.986807,
+      "lat": 37.569948,
+      "source": "https://love.seoul.go.kr/articles/5525",
+      "coordinateSource": "https://xn--hq1bk10a0wb12g.kr/facility/motel-inn-t9t2o/",
+      "fact": "original theatre site vicinity; two-storey brick theater per AKS",
+      "historicalPhoto": "https://commons.wikimedia.org/wiki/File:Umigwan_(1937).gif",
+      "photoRights": "KOGL Type 1, Seoul Museum of History; no image redistributed"
+    },
+    {
+      "id": "hwasin",
+      "ko": "화신백화점",
+      "en": "Hwashin",
+      "lon": 126.9836385,
+      "lat": 37.5707534,
+      "source": "https://museum.seoul.go.kr/www/board/NR_boardView.do?bbsCd=1002&q_exhSttus=next&seq=20210713161951407&sso=ok",
+      "coordinateSource": "https://findby.co.kr/details/03161-111103100013-st-652c0c1ef27008be2c553c21",
+      "fact": "current Jongno Tower site proxy"
+    },
+    {
+      "id": "bosingak",
+      "ko": "보신각",
+      "en": "Bosingak",
+      "lon": 126.9836938,
+      "lat": 37.5698071,
+      "source": "https://encykorea.aks.ac.kr/Article/E0023446",
+      "coordinateSource": "https://findby.co.kr/details/03189-111103100013-st-652c0bb7f27008be2c540b71",
+      "fact": "modern address proxy; moved since 1938; then one-storey pavilion"
+    },
+    {
+      "id": "tapgol",
+      "ko": "탑골공원",
+      "en": "Tapgol Park",
+      "lon": 126.9880601,
+      "lat": 37.570612,
+      "source": "https://kor.clubrichtour.co.kr/bbs/board.php?bo_table=public_cty_park_info&wr_id=12886",
+      "fact": "modern public park data, not historical boundary"
+    },
+    {
+      "id": "danseongsa",
+      "ko": "단성사",
+      "en": "Danseongsa",
+      "lon": 126.992207,
+      "lat": 37.571061,
+      "source": "https://www.hisgeo.info/wiki/표석_좌포도청",
+      "fact": "near former theatre entrance marker, not exact footprint"
+    },
+    {
+      "id": "market",
+      "ko": "광장시장",
+      "en": "Gwangjang Market",
+      "lon": 126.999707,
+      "lat": 37.570113,
+      "source": "https://boim.io/markets/m/m-b734d52f26/",
+      "fact": "modern market coordinate, 1905 foundation, historical bounds unknown"
+    }
+  ],
+  "archive": {
+    "url": "https://museum.seoul.go.kr/archive/archiveNew/NR_archiveView.do?ctgryId=CTGRY785&fileId=H-TRNS-67497-785&fileSn=300&type=C&upperNodeId=CTGRY785",
+    "date": 1936,
+    "sheet": 5,
+    "scale": 6000,
+    "rights": "KOGL Type 1, 서울역사박물관 소장",
+    "registered": false
+  },
+  "note": "No actual map raster or traced historical vector used. Corridor sketch uses site reference positions and approximate road centerlines; no contemporary building copied."
+}

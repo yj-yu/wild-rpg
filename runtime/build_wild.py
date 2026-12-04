@@ -65,31 +65,26 @@ def build(out):
     patch(out/"index.html",'<script src="city-main.js"></script>','<script src="vehicle-pose.js"></script><script type="module" src="wild-content.mjs"></script>')
     patch(out/"index.html",'<a id="attr" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors (ODbL)</a>','<a id="attr" href="historical-map/evidence.json">Historical sources / 역사 자료 (illustrative layout)</a>')
     patch(out/"city-main.js",'L("실제 지형을 불러오는 중","Loading real terrain")','L("종로 1938 개발 지도 불러오는 중","Loading Jongno 1938 blockout")')
-    patch(out/"city-runtime.js",'L("실제 지도 및 고도 / 건물 높이 대부분 추정","Real map and terrain / mostly estimated building heights")','L("역사 재현 개발판 / 위치·지형 추정","Historical development blockout / illustrative layout and terrain")')
+    patch(out/"city-runtime.js",'L("실제 지도 및 고도 / 건물 높이 대부분 추정","Real map and terrain / mostly estimated building heights")','L("우미관 중심 종로 / 역사 지형·외곽선 추정","Jongno site-reference preview / historical geometry estimated")')
     patch(out/"city-runtime.js",'L("표고 ","Elevation ")','L("로컬 높이 ","Local height ")')
     patch(out/"city-runtime.js",'L("OSM 자료 기반","OSM-based")','L("표현값","illustrative")')
     patch(out/"city-runtime.js",'K.on("act",nearCard);','K.on("act",()=>{if(!K.wildTalk?.())nearCard();});')
     patch(out/"city-runtime.js",'p.coordinates?L("목적지 표시","Mark destination"):L("위치 확인 중","Location unverified");b.disabled=!p.coordinates;','p.local?L("개발 지도 위치","Blockout location"):L("위치 확인 중","Location unverified");b.disabled=!p.local;')
-    buildings=[]
-    def add(id,x,z,w,d,h,ko="",en="",floors=2,color="#baa68a"):
-        buildings.append({"id":id,"p":rect(x,z,w,d),"c":[x,z],"h":h,"fl":floors,"n":ko,"en":en,"k":"commercial","col":color,"in":True,"hs":"default","historicalEvidence":"illustrative"})
-    add("hwasin-main",-20,-18,22,13,21.6,"화신백화점","Hwashin",6,"#cdbd9e")
-    add("hwasin-east",-20+(22+13)/2+.18,-17,13,11,18,"화신 동관","Hwashin east wing",5,"#cdbd9e")
-    for i,x in enumerate(range(-90,91,18)):
-        for side,z in (("north",-36),("south",25)):
-            add(f"{side}-{i}",x,z,14,12,4+abs(x)%7)
-    data={"worldType":"neighborhood","historicalPreview":True,"bounds":[-110,-50,110,50],"hm":{"n":21,"v":[0]*441},"b":buildings,"r":[{"t":"primary","p":[[-105,0],[0,0],[105,0]]},{"t":"residential","p":[[0,-48],[0,0],[0,48]]}],"a":[],"campus":[]}
+    from jongno_layout import build_layout
+    data,places,source=build_layout(ROOT)
+    buildings=data["b"]
     dump(out/"campus.json",data)
-    dump(out/"places.json",{"places":[{"id":"hwasin","name":{"ko":"화신백화점","en":"Hwashin"},"coordinates":None,"local":[-20,-8],"status":"illustrative blockout position"},{"id":"umigwan","name":{"ko":"우미관","en":"Umigwan"},"coordinates":None,"status":"unregistered historical location"}]})
+    dump(out/"places.json",places)
+    dump(out/"map-provenance.json",{"origin":source["origin"],"bounds":source["bounds"],"registration":False,"landmarks":len(source["landmarks"]),"buildings":len(buildings),"roads":len(data["r"]),"terrainMeasured":False,"note":source["coordinateStatus"]})
     name=["종로 1938","Jongno 1938"]
-    school={"id":"etaverse.wild-rpg.v1","short":name,"full":name,"campus":name,"start":[-30,3],"yaw":1.57,"colors":{"main":"#624f3d"},"worldType":"neighborhood"}
+    school={"id":"etaverse.wild-rpg.v2","short":name,"full":name,"campus":name,"start":data["wildPlacement"]["spawn"],"yaw":1.57,"colors":{"main":"#624f3d"},"worldType":"neighborhood"}
     (out/"school.js").write_text("window.SCHOOL="+json.dumps(school,ensure_ascii=False)+";\n",encoding="utf-8")
-    dump(out/"city-build.json",{"source":"yj-yu/world-rpg-template","revision":PIN,"status":"illustrative-blockout-unverified","historicalMapRegistered":False,"terrainMeasured":False,"templateBlobs":FILES,"features":{"vehicles":True,"rickshaw":True,"multiplayer":False,"combat":False}})
+    dump(out/"city-build.json",{"source":"yj-yu/world-rpg-template","revision":PIN,"status":"site-anchored-historical-preview-unverified","historicalMapRegistered":False,"terrainMeasured":False,"templateBlobs":FILES,"features":{"vehicles":True,"rickshaw":True,"multiplayer":False,"combat":False}})
     # Retain source-level smoke test; adapt only WILD-specific search and MIME type.
     test=out/"smoke_wild.cjs";shutil.copy2(ENGINE/"smoke_city.cjs",test)
     patch(test,'".html":"text/html",".js":"text/javascript"','".html":"text/html",".mjs":"text/javascript",".js":"text/javascript"')
-    patch(test,'name==="mobile"?"Manggol":"망골"','name==="mobile"?"Hwashin":"화신"')
-    patch(test,'before.b>0&&before.h>100','before.b===24&&before.h===441')
+    patch(test,'name==="mobile"?"Manggol":"망골"','name==="mobile"?"Umigwan":"우미관"')
+    patch(test,'before.b>0&&before.h>100','before.b>200&&before.h===1681')
     patch(test,'const after=await page.evaluate(()=>window.__g.player.pos.toArray());','const content=await page.evaluate(()=>window.__g.wildContent);assert(content?.characters===3&&content.facadeParts===259&&content.tramParts===92,JSON.stringify(content));\n const after=await page.evaluate(()=>window.__g.player.pos.toArray());')
     # Exercise actual input and rival cart state via the copied WORLD smoke harness.
     check = """const rick=await page.evaluate(()=>window.__g.wildRickshaw.carts);assert.equal(rick.length,2);
