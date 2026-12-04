@@ -63,18 +63,21 @@ def build(out,geo):
     # Original WORLD jump adapter, plus an isolated WILD save namespace.
     patch(out/"player.js","const resetJump = () => { jumpHeight = 0; jumpVelocity = 0; };","const resetJump = () => { jumpHeight = 0; jumpVelocity = 0; };\n    P.cityJump=()=>{if(!P.jumping)jumpVelocity=5.2;};")
     patch(out/"world.js","(top - y0) / 3.8 * ws","(b.fl > 0 ? b.fl : (top - y0) / 3.8) * ws")
+    # Match WORLD's terrain triangle interpolation; omit unsupported synthetic ridges.
+    patch(out/"world.js","HV[k] * (1 - fu) * (1 - fv) + HV[k + 1] * fu * (1 - fv) + HV[k + GN] * (1 - fu) * fv + HV[k + GN + 1] * fu * fv - BASE","(fu+fv<=1?HV[k]+(HV[k+1]-HV[k])*fu+(HV[k+GN]-HV[k])*fv:HV[k+GN+1]+(HV[k+GN]-HV[k+GN+1])*(1-fu)+(HV[k+1]-HV[k+GN+1])*(1-fv))-BASE")
+    patch(out/"campus-nature.js","let mtn = null;\\n    {".replace("\\n","\n"),"let mtn = null;\\n    if (!K.D.realTerrain) {".replace("\\n","\n"))
     # Suppress the modern road centerline pass for the historical blockout.
     patch(out/"world.js","for (const r of D.r) if (/primary|secondary|tertiary/.test(r.t) && !r.tu)","for (const r of D.r) if (!D.historicalPreview && /primary|secondary|tertiary/.test(r.t) && !r.tu)")
     patch(out/"index.html","<strong>WORLD RPG</strong>","<strong>WILD RPG — 종로 1938</strong>")
     patch(out/"index.html","<title>WORLD RPG</title>","<title>WILD RPG — 종로 1938</title>")
     patch(out/"index.html",'<script src="city-main.js"></script>','<script src="vehicle-pose.js"></script><script type="module" src="wild-content.mjs"></script>')
-    patch(out/"index.html",'<a id="attr" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors (ODbL)</a>','<a id="attr" href="map-provenance.json">Historical sources / 역사 자료 (1936 map; 현대 지형 및 도로 참고)</a>')
-    patch(out/"city-main.js",'L("실제 지형을 불러오는 중","Loading real terrain")','L("종로 1938 개발 지도 불러오는 중","Loading Jongno 1938 blockout")')
+    patch(out/"index.html",'<a id="attr" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors (ODbL)</a>','<a id="attr" href="map-provenance.json">서울역사박물관 소장 / Map Warper / © OpenStreetMap contributors (ODbL) / Mapzen DEM</a>')
+    patch(out/"city-main.js",'L("실제 지형을 불러오는 중","Loading real terrain")','L("실제 고도와 종로 지도 불러오는 중","Loading Jongno map and real DEM")')
     patch(out/"city-runtime.js",'L("실제 지도 및 고도 / 건물 높이 대부분 추정","Real map and terrain / mostly estimated building heights")','L("1936 지도 / 현대 DEM·도로 참고 / 건물 추정","1936 map / modern DEM and roads / estimated buildings")')
     patch(out/"city-runtime.js",'L("표고 ","Elevation ")','L("현대 DEM 고도 ","Modern DEM elevation ")')
     patch(out/"city-runtime.js",'L("OSM 자료 기반","OSM-based")','L("표현값","illustrative")')
     patch(out/"city-runtime.js",'K.on("act",nearCard);','K.on("act",()=>{if(!K.wildTalk?.())nearCard();});')
-    patch(out/"city-runtime.js",'p.coordinates?L("목적지 표시","Mark destination"):L("위치 확인 중","Location unverified");b.disabled=!p.coordinates;','p.local?L("개발 지도 위치","Blockout location"):L("위치 확인 중","Location unverified");b.disabled=!p.local;')
+    patch(out/"city-runtime.js",'p.coordinates?L("목적지 표시","Mark destination"):L("위치 확인 중","Location unverified");b.disabled=!p.coordinates;','p.local?L("참고 위치","Reference location"):L("위치 확인 중","Location unverified");b.disabled=!p.local;')
     from jongno_layout import build_layout
     data,places,source=build_layout(ROOT,geography)
     buildings=data["b"]
