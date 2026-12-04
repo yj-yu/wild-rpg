@@ -6,6 +6,7 @@ import {buildTram381} from "../graphics/tram381.mjs";
 import {buildBosingak,bosingakParts} from "../graphics/bosingak.mjs";
 import {buildPartMeshes} from "../graphics/part-meshes.mjs";
 import {buildWongaksa1938} from "../graphics/wongaksa1938.mjs";
+import {buildDanseongsa1938} from "../graphics/danseongsa1938.mjs";
 const T=createRequire(import.meta.url)("../vendor/three.min.js");
 assert.equal(T.REVISION,"160");
 const evidence=JSON.parse(fs.readFileSync(new URL("../historical-map/evidence.json",import.meta.url),"utf8"));
@@ -40,4 +41,10 @@ assert.equal(periodPagoda.parts.length,new Set(periodPagoda.parts.map(p=>p.id)).
 assert(!periodPagoda.parts.some(p=>/^tier-(8|9|10)-/.test(p.id)));
 assert.equal(pg.children.length,2);
 assert(Math.abs(pbb.min.y)<1e-5&&Math.abs(pbb.max.y-periodPagoda.height)<1e-5);
+const cinema=buildDanseongsa1938(),cg=buildPartMeshes(T,cinema),cb=new T.Box3().setFromObject(cg);
+assert.equal(cinema.documentedEarlierStoreys,3);assert.equal(cinema.periodName,"團成社");
+assert.equal(cinema.parts.length,new Set(cinema.parts.map(p=>p.id)).size);
+assert(cinema.sourceIds.every(id=>ids.has(id)));assert(cg.children.length<=8);
+assert([...cb.min.toArray(),...cb.max.toArray()].every(Number.isFinite));
+assert(Math.abs(cb.min.y)<1e-5&&cb.max.y<=13.23&&cb.max.y>12);
 console.log("WILD asset/data tests passed");
