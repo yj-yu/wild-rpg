@@ -1,0 +1,122 @@
+"""Acquire historical raster reference, contemporary OSM comparison roads and actual DEM.
+Never claim contemporary roads or sampled terrain are 1938 survey geometry.
+Network acquisition is limited to the configured world bounds. No flat or schematic fallback.
+"""
+import hashlib, io, json, math, sys, urllib.request, urllib.parse
+from pathlib import Path
+from datetime import datetime, timezone
+from PIL import Image
+from fetch_dem import acquire as acquire_dem, ZOOM as DEM_ZOOM
+
+ROOT=Path(__file__).resolve().parents[1]
+HIST_ZOOM=16
+HIST_BASE="https://mapwarper.h-gis.jp/maps/tile/3898"
+OSM="https://overpass-api.de/api/interpreter"
+def dump(p,x): p.write_text(json.dumps(x,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+def sha(b):return hashlib.sha256(b).hexdigest()
+def get(url,data=None,limit=12_000_000):
+    req=urllib.request.Request(url,data=data,headers={"User-Agent":"ETAVERSE-WILD-RPG/1.0 (https://github.com/yj-yu/wild-rpg)","Accept":"*/*"})
+    with urllib.request.urlopen(req,timeout=55) as r:
+        b=r.read(limit+1)
+    if not b or len(b)>limit:raise ValueError("empty or oversized source "+url)
+    return b
+def merc(lon,lat,z):
+    n=256*2**z
+    return ((lon+180)/360*n,(1-math.asinh(math.tan(math.radians(lat)))/math.pi)/2*n)
+def ll(origin,x,z):
+    return (origin["lon"]+x/(111320*math.cos(math.radians(origin["lat"]))),origin["lat"]-z/110574)
+def assemble_dem(stage,origin,bounds):
+    x0,z0,x1,z1=bounds
+    # Padding for bilinear interpolation of border pixels.
+    w,s=ll(origin,x0-12,z1+12);e,n=ll(origin,x1+12,z0-12)
+    (stage/"tools").mkdir(parents=True,exist_ok=True)
+    dump(stage/"tools/site.json",{"bbox":[w,s,e,n]})
+    report=acquire_dem(stage)
+    tiles={}
+    for t in report["tiles"]:
+        _,x,y=map(int,Path(t["file"]).stem.split("-"))
+        with Image.open(stage/"data/raw/dem"/t["file"]) as im:tiles[x,y]=im.convert("RGB").copy()
+    def value(i,j):
+        r,g,b=tiles[i//256,j//256].getpixel((i%256,j%256));return r*256+g+b/256-32768
+    def sample(lon,lat):
+        u,v=merc(lon,lat,DEM_ZOOM);u-=.5;v-=.5
+        i,j=math.floor(u),math.floor(v);a,b=u-i,v-j
+        return (value(i,j)*(1-a)+value(i+1,j)*a)*(1-b)+(value(i,j+1)*(1-a)+value(i+1,j+1)*a)*b
+    N=81;values=[round(sample(*ll(origin,x0+(x1-x0)*i/(N-1),z0+(z1-z0)*j/(N-1))),3) for j in range(N) for i in range(N)]
+    if min(values)<-50 or max(values)>500 or max(values)-min(values)<.5:raise ValueError("invalid or flat DEM")
+    report.update({"grid":N,"sampleCount":len(values),"min_m":min(values),"max_m":max(values),"world_bounds_m":bounds,"sampleSpacing_m":[(x1-x0)/(N-1),(z1-z0)/(N-1)],"citation":"https://registry.opendata.aws/terrain-tiles/","attribution":"https://github.com/tilezen/joerd/blob/master/docs/attribution.md","limitation":"Modern sampled bare-earth terrain proxy, not a 1938 surface survey or surveyed riverbed."})
+    return {"n":N,"v":values},report
+def historic(stage,origin,bounds):
+    w,n=ll(origin,bounds[0],bounds[1]);e,s=ll(origin,bounds[2],bounds[3])
+    u0,v0=merc(w,n,HIST_ZOOM);u1,v1=merc(e,s,HIST_ZOOM)
+    x0,x1=math.floor(u0/256),math.floor(u1/256);y0,y1=math.floor(v0/256),math.floor(v1/256)
+    if (x1-x0+1)*(y1-y0+1)>20:raise ValueError("historical tile budget exceeded")
+    raw=stage/"historical-tiles";raw.mkdir(exist_ok=True)
+    mosaic=Image.new("RGBA",((x1-x0+1)*256,(y1-y0+1)*256));records=[]
+    for x in range(x0,x1+1):
+        for y in range(y0,y1+1):
+            url=f"{HIST_BASE}/{HIST_ZOOM}/{x}/{y}.png";b=get(url,limit=2_000_000)
+            with Image.open(io.BytesIO(b)) as im:
+                if im.format!="PNG" or im.size!=(256,256):raise ValueError("invalid historical map tile")
+                mosaic.paste(im.convert("RGBA"),((x-x0)*256,(y-y0)*256))
+            f=raw/f"{HIST_ZOOM}-{x}-{y}.png";f.write_bytes(b);records.append({"url":url,"sha256":sha(b),"file":f.name})
+    width,height=max(1,round(u1-u0)),max(1,round(v1-v0))
+    # Resample in the local equirectangular frame. At this scale, use one strip per row
+    # so nonlinear Web Mercator y does not introduce an extra affine distortion.
+    img=Image.new("RGBA",(width,height))
+    for j in range(height):
+        lat=ll(origin,bounds[0],bounds[1]+(bounds[3]-bounds[1])*(j+.5)/height)[1]
+        vv=merc(w,lat,HIST_ZOOM)[1]-y0*256
+        row=mosaic.transform((width,1),Image.Transform.AFFINE,((u1-u0)/width,0,u0-x0*256,0,1,vv-.5),resample=Image.Resampling.BILINEAR)
+        img.paste(row,(0,j))
+    coverage=sum(img.getchannel("A").histogram()[1:])/(width*height)
+    if coverage<.80:raise ValueError("Historical raster coverage below 80%")
+    img.save(stage/"historical-reference.png")
+    return {"source":"서울역사박물관 소장, 대경성정도 제5호 (1936), 1:6000","license":"KOGL Type 1 (attribution)","mapwarper":"https://mapwarper.h-gis.jp/maps/3898/metadata?locale=en","export":"https://mapwarper.h-gis.jp/maps/3898/export?locale=en","registration":"third-party georeference, 3 control points, independently unvalidated residuals; not surveyed","width":width,"height":height,"coverage":round(coverage,4),"sha256":sha((stage/"historical-reference.png").read_bytes()),"tiles":records,"bounds":bounds}
+def clip(a,b,bounds):
+    x0,z0,x1,z1=bounds;dx=b[0]-a[0];dz=b[1]-a[1];lo,hi=0.,1.
+    for p,q in ((-dx,a[0]-x0),(dx,x1-a[0]),(-dz,a[1]-z0),(dz,z1-a[1])):
+        if p==0:
+            if q<0:return None
+            continue
+        t=q/p
+        if p<0:lo=max(lo,t)
+        else:hi=min(hi,t)
+        if lo>hi:return None
+    return [[round(a[0]+t*dx,2),round(a[1]+t*dz,2)] for t in (lo,hi)]
+def osm_roads(stage,origin,bounds):
+    w,n=ll(origin,bounds[0],bounds[1]);e,s=ll(origin,bounds[2],bounds[3])
+    bbox=",".join(f"{v:.7f}" for v in (s,w,n,e))
+    query=f'[out:json][timeout:45];(way["highway"]({bbox});way["waterway"]["name"="청계천"]({bbox}););out geom;'
+    raw=get(OSM,urllib.parse.urlencode({"data":query}).encode());(stage/"osm-reference.json").write_bytes(raw)
+    data=json.loads(raw)
+    if data.get("remark") or not data.get("elements"):raise ValueError("incomplete Overpass response")
+    types={"primary","secondary","tertiary","residential","unclassified","service","living_street","pedestrian","footway","path","track","cycleway","steps"}
+    def project(p):return [(p["lon"]-origin["lon"])*111320*math.cos(math.radians(origin["lat"])),(origin["lat"]-p["lat"])*110574]
+    roads=[];excluded=0
+    for e in data["elements"]:
+        tags=e.get("tags",{});kind=tags.get("highway")
+        water=tags.get("waterway") and tags.get("name")=="청계천"
+        if water:kind="waterway"
+        if (kind not in types and kind!="waterway") or tags.get("access") in {"no","private","customers","permit"} or tags.get("foot")=="no" or tags.get("service") in {"driveway","parking_aisle"} or tags.get("tunnel") not in (None,"no") or tags.get("covered")=="yes":
+            excluded+=1;continue
+        # Retain source geometry and IDs. A current bridge is not a measured 1938 deck.
+        geo=[project(p) for p in e.get("geometry",[])];parts=[]
+        for a,b in zip(geo,geo[1:]):
+            seg=clip(a,b,bounds)
+            if not seg or seg[0]==seg[1]:continue
+            if parts and parts[-1][-1]==seg[0]:parts[-1].append(seg[1])
+            else:parts.append(seg)
+        for i,p in enumerate(parts):
+            roads.append({"id":f"osm-{e['id']}-{i}","osm":e["id"],"t":kind,"p":p,"referenceName":tags.get("name",""),"referenceBridge":tags.get("bridge") not in (None,"no"),"historicalEvidence":"modern OSM comparison geometry, historical alignment unverified"})
+    named=[r for r in roads if r["referenceName"]=="종로" and r["t"]!="waterway"]
+    if len(roads)<30 or not named:raise ValueError("insufficient real road geometry or Jongno missing")
+    return roads,{"source":"OpenStreetMap contributors","license":"ODbL 1.0","url":"https://www.openstreetmap.org/copyright","endpoint":OSM,"query":query,"snapshot":data.get("osm3s",{}).get("timestamp_osm_base"),"rawSha256":sha(raw),"roads":len(roads),"namedJongno":len(named),"excludedWays":excluded,"limitation":"Contemporary centerlines only; modern construction and historical alignment are not equivalent."}
+def run(stage):
+    stage=Path(stage);stage.mkdir(parents=True,exist_ok=False)
+    src=json.loads((ROOT/"historical-map/jongno-anchors.json").read_text(encoding="utf-8"))
+    origin,bounds=src["origin"],src["bounds"]
+    hm,dem=assemble_dem(stage,origin,bounds);history=historic(stage,origin,bounds);roads,osm=osm_roads(stage,origin,bounds)
+    dump(stage/"geography.json",{"hm":hm,"roads":roads,"provenance":{"acquiredAt":datetime.now(timezone.utc).isoformat(),"dem":dem,"historic":history,"osm":osm,"origin":origin,"bounds":bounds}})
+    print("actual DEM",dem["sampleCount"],dem["min_m"],dem["max_m"],"historical coverage",history["coverage"],"OSM roads",osm["roads"])
+if __name__=="__main__":run(sys.argv[1])
