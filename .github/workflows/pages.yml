@@ -6,6 +6,7 @@ on:
     paths:
       - 'runtime/**'
       - 'graphics/**'
+      - 'gameplay/**'
       - 'historical-map/**'
       - 'vendor/**'
       - 'review/**'
@@ -40,6 +41,7 @@ jobs:
           python -m pip install Pillow==11.3.0
           python tests/geography.test.py
           node tests/assets.test.mjs
+          node tests/guild.test.mjs
           python runtime/acquire_geography.py "$RUNNER_TEMP/wild-geography"
       - uses: actions/upload-artifact@v4
         if: always()
