@@ -17,3 +17,8 @@ const timed=fighter(),other=fighter();other.hp=40;assert.equal(roundWinner(timed
 let score={round:0,player:0,rival:0,outcome:null};score=scoreRound(score,"won");assert.equal(score.outcome,null);score=scoreRound(score,"lost");score=scoreRound(score,"won");assert.equal(score.outcome,"won");assert.equal(score.round,3);
 let draw={round:0,player:0,rival:0,outcome:null};for(let i=0;i<3;i++)draw=scoreRound(draw,"draw");assert.equal(draw.outcome,"draw");
 console.log("arcade confirmed chain, buffer, perfect guard, super meter and round tests passed");
+
+// A perfect guard interrupts the attacker and discards a queued follow-up.
+const punish=fighter(), defender=fighter();assert(start(punish,"jab"));tick(punish,.1);tick(punish,.03);assert.equal(input(punish,"heavy"),"buffered");defender.guard=true;assert.equal(strike(punish,defender,1),"perfect");assert.equal(punish.move,null);assert.equal(punish.buffer,null);assert.equal(phase(punish),"stun");assert.equal(defender.hp,100);assert(!start(punish,"jab"));assert(!consumeBuffer(punish));for(let i=0;i<4;i++)tick(punish,.1);assert.equal(phase(punish),"idle");assert(start(punish,"jab"));
+// Normal hit also interrupts an existing move and clears stale guard/queue state.
+const first=fighter(), interrupted=fighter();assert(start(first,"jab"));assert(start(interrupted,"heavy"));assert.equal(input(interrupted,"jab"),"buffered");tick(first,.1);tick(first,.03);assert.equal(strike(first,interrupted,1),"hit");assert.equal(interrupted.move,null);assert.equal(interrupted.buffer,null);assert.equal(interrupted.guardAge,0);assert.equal(phase(interrupted),"stun");assert(!consumeBuffer(interrupted));console.log("interrupt, punish window and stale input regressions passed");

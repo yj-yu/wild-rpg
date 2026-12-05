@@ -8,7 +8,7 @@ export function installFight(K,story){
  const title=document.createElement("strong"),info=document.createElement("div"),cue=document.createElement("div");panel.append(title,info,cue);hud.append(panel);
  const bars={};for(const [id,color] of [['player','#d6ae58'],['rival','#b66e57'],['meter','#6fb0bc']]){const outer=document.createElement('div'),fill=document.createElement('div');outer.style.cssText='height:6px;margin-top:4px;background:#49382e;border-radius:3px;overflow:hidden';fill.style.cssText='height:100%;background:'+color;outer.append(fill);panel.append(outer);bars[id]=fill;}
  const bar=(id,v)=>bars[id].style.width=(Math.max(0,Math.min(1,v))*100)+'%';
- const controls=document.createElement("div");controls.id="wild-fight-controls";controls.hidden=true;controls.style.cssText="position:absolute;right:12px;bottom:185px;display:grid;grid-template-columns:repeat(2,minmax(48px,auto));gap:5px;pointer-events:auto";
+ const controls=document.createElement("div");controls.id="wild-fight-controls";controls.hidden=true;controls.style.cssText="position:absolute;right:12px;bottom:185px;display:none;grid-template-columns:repeat(2,minmax(48px,auto));gap:5px;pointer-events:auto";
  const button=(id,label,fn)=>{const b=document.createElement("button");b.id=id;b.type="button";b.textContent=label;b.style.cssText="padding:9px 10px;background:#493325ee;color:#fff0d0;border:1px solid #aa8d61;touch-action:none";b.onclick=fn;controls.append(b);return b;};
  button("fight-jab",L("주먹 F","Jab F"),()=>action("jab"));
  button("fight-heavy",L("강타 R","Heavy R"),()=>action("heavy"));
@@ -16,7 +16,8 @@ export function installFight(K,story){
  button("fight-dodge",L("회피 Q","Dodge Q"),()=>action("dodge"));
  const superButton=button("fight-special",L("필살기 T","Special T"),()=>action("special"));
  button("fight-exit",L("기권","Forfeit"),()=>finishMatch("forfeit"));hud.append(controls);
- const setGuard=v=>{guard=!!v;if(match&&!v)match.p.guard=false;};
+ const setGuard=v=>{guard=!!v;if(match&&!v){match.p.guard=false;match.p.guardAge=0;}};
+ const showControls=v=>{panel.hidden=controls.hidden=!v;controls.style.display=v?"grid":"none";};
  gb.onpointerdown=e=>{e.preventDefault();gb.setPointerCapture(e.pointerId);setGuard(true);};
  for(const ev of ["pointerup","pointercancel","lostpointercapture"])gb.addEventListener(ev,()=>setGuard(false));
  const occupied=()=>K.wildRickshaw?.active||document.querySelector("dialog[open]");
@@ -35,13 +36,13 @@ export function installFight(K,story){
   match={p:fighter(s.hp,s.stamina,s.stats.strength),e:fighter(65+rank*22,85+rank*10,1+rank*2),center:[x,z],rank,name:L(opponent,opponentEN),dodgeX:0,dodgeZ:0,hitCount:0,score:{round:0,player:0,rival:0,outcome:null},ready:.8,initialHP:s.hp,initialSTA:s.stamina,spawn:target,priorSpeed:K.speedMul||1,roundNotice:'',lowestHP:s.hp,lowestSTA:s.stamina};
   enemy=K.makeStudent(["#57433b","#4f555b","#39312c"][rank]);enemy.userData.bag.visible=false;root.add(enemy);enemy.position.set(target[0],K.hAt(...target),target[1]);
   const geo=new T.RingGeometry(7.85,8,72),mat=new T.MeshBasicMaterial({color:0xbc9c5e,side:T.DoubleSide,transparent:true,opacity:.4,depthWrite:false});ring=new T.Mesh(geo,mat);ring.rotation.x=-Math.PI/2;ring.position.set(x,K.hAt(x,z)+.05,z);root.add(ring);ring.visible=false; // uneven terrain: use distance limit, no misleading flat ring
-  panel.hidden=controls.hidden=false;superButton.disabled=true;title.textContent=match.name;K.toast(L("친선 주먹 대결 시작! F/R/G/Q/T · 8m 이탈 시 종료","Friendly bout! F/R/G/Q/T · leave 8m to end"));
+  showControls(true);superButton.disabled=true;title.textContent=match.name;K.toast(L("친선 주먹 대결 시작! F/R/G/Q/T · 8m 이탈 시 종료","Friendly bout! F/R/G/Q/T · leave 8m to end"));
   return true;
  }
  function resetPose(m){if(!m)return;const r=m.userData;if(r?.armL){r.armL.rotation.set(0,0,.055);r.armR.rotation.set(0,0,-.055);r.elbowL.rotation.x=r.elbowR.rotation.x=0;r.torso.rotation.set(0,0,0);r.torso.position.y=0;}}
  function finishMatch(outcome){
   if(!match)return;const m=match;match=null;guard=false;K.speedMul=m.priorSpeed;hitstop=0;resetPose(P.mesh);if(enemy){root.remove(enemy);enemy=null;}if(ring){root.remove(ring);ring.geometry.dispose();ring.material.dispose();ring=null;}
-  panel.hidden=controls.hidden=true;lastResult=outcome;story.recordArena?.(outcome,outcome==='forfeit'?Math.min(m.p.hp,m.lowestHP):m.p.hp,outcome==='forfeit'?Math.min(m.p.stamina,m.lowestSTA):m.p.stamina,m.rank);
+  showControls(false);lastResult=outcome;story.recordArena?.(outcome,outcome==='forfeit'?Math.min(m.p.hp,m.lowestHP):m.p.hp,outcome==='forfeit'?Math.min(m.p.stamina,m.lowestSTA):m.p.stamina,m.rank);
   K.toast(outcome==="won"?L("승리! 연무 경험치 획득","Victory! Sparring XP earned"):outcome==="lost"?L("패배. 연락소에서 휴식하세요.","Defeat. Rest at the office."):L("대결 종료","Bout ended"));
  }
  function prepareDodge(){const dx=P.pos.x-enemy.position.x,dz=P.pos.z-enemy.position.z,n=Math.hypot(dx,dz)||1;match.dodgeX=dx/n;match.dodgeZ=dz/n;}
@@ -58,7 +59,7 @@ export function installFight(K,story){
  addEventListener("keydown",e=>{if(!match||occupied()||e.repeat||e.target.matches?.("input,textarea,select"))return;
    if(e.code==="KeyG"){e.preventDefault();setGuard(true);}else if(e.code==="KeyR"){e.preventDefault();action("heavy");}else if(e.code==="KeyQ"){e.preventDefault();action("dodge");}else if(e.code==="KeyT"){e.preventDefault();action("special");}
  });
- addEventListener("keyup",e=>{if(e.code==="KeyG")setGuard(false);});addEventListener("blur",()=>setGuard(false));
+ addEventListener("keyup",e=>{if(e.code==="KeyG")setGuard(false);});addEventListener("blur",()=>setGuard(false));document.addEventListener("visibilitychange",()=>{if(document.hidden)setGuard(false);});
  function pose(mesh,f,walk){
   const r=mesh.userData;if(!r?.armL)return;
   if(walk)K.humanGait(mesh,elapsed*9,false,false,.65);
@@ -97,7 +98,7 @@ export function installFight(K,story){
   title.textContent="R"+(m.score.round+1)+" · "+m.score.player+" : "+m.score.rival+" · "+m.name+" · "+Math.max(0,Math.ceil(60-elapsed))+"s";
   info.textContent="HP "+Math.ceil(p.hp)+"/"+Math.ceil(p.maxHP)+" · "+L("상대","Rival")+" "+Math.ceil(e.hp)+"/"+e.maxHP+" | STA "+Math.floor(p.stamina)+" | "+L("기","Meter")+" "+p.meter+"%";bar("player",p.hp/p.maxHP);bar("rival",e.hp/e.maxHP);bar("meter",p.meter/100);superButton.disabled=p.meter<100;
   cue.textContent=(e.move&&phase(e)==="windup"?L("상대 공격 예고!","Rival winding up!"):e.guard?L("상대 가드","Rival guarding"):L("거리","Distance")+" "+d.toFixed(1)+"m")+(p.combo>1?" · "+p.combo+" COMBO":"");
-  if(got==="perfect")cue.textContent=L("저스트 가드!","PERFECT GUARD!");else if(hit==="hit")cue.textContent=p.move==="special"?L("필살기 적중!","SPECIAL HIT!"):p.combo+" HIT";
+  if(got==="perfect")cue.textContent=L("저스트 가드! 반격 기회","PERFECT GUARD! Counter now");else if(hit==="perfect")cue.textContent=L("상대의 저스트 가드!","Rival perfect guard!");else if(hit==="hit")cue.textContent=p.move==="special"?L("필살기 적중!","SPECIAL HIT!"):p.combo+" HIT";
   m.lowestHP=Math.min(m.lowestHP,p.hp);m.lowestSTA=Math.min(m.lowestSTA,p.stamina);
   const out=roundWinner(p,e,60-elapsed);if(out){m.score=scoreRound(m.score,out);if(m.score.outcome){finishMatch(m.score.outcome);return;}
    const pm=p.meter,em=e.meter;m.p=fighter(m.initialHP,m.initialSTA,p.power);m.e=fighter(e.maxHP,e.maxStamina,e.power);m.p.meter=pm;m.e.meter=em;

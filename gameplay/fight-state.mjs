@@ -29,8 +29,11 @@ export function tick(f,dt){
  else{f.stamina=Math.max(0,f.stamina-dt*5);if(f.stamina===0)f.guard=false;}
 }
 export function phase(f){
- if(!f.move)return f.guard?"guard":f.stun>0?"stun":"idle";
+ if(!f.move)return f.stun>0?"stun":f.guard?"guard":"idle";
  const a=ACTIONS[f.move];return f.t<a.windup?"windup":f.t<a.windup+a.active?"active":"recovery";
+}
+function interrupt(f,stun){
+ f.stun=Math.max(f.stun,stun);f.move=null;f.t=0;f.hit=false;f.confirmed=false;f.buffer=null;f.bufferTime=0;f.guard=false;f.guardAge=0;
 }
 export function strike(a,b,distance,facing=true){
  if(!a.move||a.move==="dodge"||a.hit||phase(a)!=="active"||a.hp<=0||b.hp<=0)return null;
@@ -38,11 +41,11 @@ export function strike(a,b,distance,facing=true){
  if(!facing||!Number.isFinite(distance)||distance>spec.range){a.last="miss";return "miss";}
  if(b.move==="dodge"&&phase(b)==="active"){a.last="evaded";b.meter=Math.min(100,b.meter+14);return "evaded";}
  let damage=Math.max(1,Math.round((spec.damage+Math.floor(a.power*.7))*(1-Math.min(.36,Math.max(0,a.combo-1)*.09)))+Math.min(3,a.combo)*2);
- if(b.guard&&!b.move&&b.stun===0&&b.guardAge<=.12){b.last="perfect";b.meter=Math.min(100,b.meter+24);a.stun=.18;a.last="perfect";return "perfect";}
+ if(b.guard&&!b.move&&b.stun===0&&b.guardAge<=.12){b.last="perfect";b.meter=Math.min(100,b.meter+24);interrupt(a,.30);a.last="perfect";return "perfect";}
  if(b.guard&&!b.move&&b.stun===0){const drain=a.move==="special"?28:a.move==="heavy"?19:9;
   b.stamina=Math.max(0,b.stamina-drain);damage=Math.ceil(damage*.2);
   if(b.stamina===0){b.guard=false;b.stun=.55;b.last="break";}else b.last="block";
- }else{b.stun=a.move==="special"?.42:a.move==="heavy"?.29:.13;b.move=null;b.t=0;b.confirmed=false;b.buffer=null;b.bufferTime=0;b.last="hit";a.combo=Math.min(8,a.combo+1);a.comboTime=1.6;a.confirmed=true;}
+ }else{interrupt(b,a.move==="special"?.42:a.move==="heavy"?.29:.13);b.last="hit";a.combo=Math.min(8,a.combo+1);a.comboTime=1.6;a.confirmed=true;}
  b.hp=Math.max(0,b.hp-damage);if(a.move!=="special")a.meter=Math.min(100,a.meter+(b.last==="hit"?18:7));
  b.meter=Math.min(100,b.meter+Math.ceil(damage*.45));a.last=b.last;return b.last;
 }

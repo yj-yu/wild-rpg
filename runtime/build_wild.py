@@ -165,7 +165,9 @@ def build(out,geo):
  """
     patch(test,'await page.screenshot({path:path.join(out,name+".png")});',story_check+'await page.screenshot({path:path.join(out,name+".png")});')
     fight_check="""await page.evaluate(()=>{const k=window.__g,p=k.wildStory.sites.theater;k.player.pos.set(p[0],k.hAt(...p),p[1]);k.player.clearInput();});
+ assert(!await page.locator("#wild-fight-controls").isVisible(),"Arena controls leaked into free roam");
  await page.locator("#b-fight").click();await page.waitForFunction(()=>window.__g.wildFight.active);
+ assert(await page.locator("#wild-fight-controls").isVisible(),"Arena controls missing");
  assert(await page.locator("#wild-fight-hud").isVisible());
  await page.waitForFunction(()=>window.__g.wildFight.state?.ready===0);
  assert(await page.locator("#fight-special").isDisabled());
@@ -173,6 +175,8 @@ def build(out,geo):
  if(name==="desktop")await page.keyboard.press("f");else await page.locator("#fight-jab").click();
  await page.waitForFunction(()=>window.__g.wildFight.state.player.stamina<window.__g.wildFight.state.player.maxStamina);
  await page.locator("#fight-exit").click();assert(await page.evaluate(()=>!window.__g.wildFight.active&&window.__g.wildFight.lastResult==="forfeit"));
+ assert(!await page.locator("#wild-fight-controls").isVisible(),"Arena controls remained after forfeit");
+ console.log(name,"arena input, meter lock and control visibility passed");
  """
     patch(test,'await page.screenshot({path:path.join(out,name+".png")});',fight_check+'await page.screenshot({path:path.join(out,name+".png")});')
     # Exercise actual input and rival cart state via the copied WORLD smoke harness.
