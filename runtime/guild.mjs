@@ -45,10 +45,14 @@ export function installGuild(K){
  const wood=new T.MeshStandardMaterial({color:0x75513a,roughness:.94}),canvas=new T.MeshStandardMaterial({color:0xbca176,roughness:.98}),cloth=new T.MeshStandardMaterial({color:0x574b6a,roughness:.9}),rice=new T.MeshStandardMaterial({color:0xd1b793,roughness:.98});
  const geometry=new T.BoxGeometry(1,1,1),matrices=new Map(),dummy=new T.Object3D();
  function part(mat,x,y,z,w,h,d,angle=0){dummy.position.set(x,y,z);dummy.scale.set(w,h,d);dummy.rotation.set(0,angle,0);dummy.updateMatrix();if(!matrices.has(mat))matrices.set(mat,[]);matrices.get(mat).push(dummy.matrix.clone());}
- const [mx,mz]=sites.market;let stalls=0;
- for(let r=6;r<=27&&stalls<12;r+=4)for(let a=0;a<12&&stalls<12;a++){
+ const [mx,mz]=sites.market;let stalls=0;const occupied=[];
+ const roadDistance=(x,z,a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1)));return Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t);};
+ const roadWidths={primary:11,secondary:9,tertiary:8,residential:6,unclassified:6,service:4.5,footway:2.4,path:1.8,waterway:12};
+ const clearRoad=(x,z)=>!K.D.r.some(q=>q.p.slice(1).some((b,i)=>roadDistance(x,z,q.p[i],b)<(roadWidths[q.t]||5)/2+2.2));
+ for(let r=6;r<=45&&stalls<12;r+=4)for(let a=0;a<12&&stalls<12;a++){
   const angle=a*Math.PI/6,x=mx+r*Math.cos(angle),z=mz+r*Math.sin(angle);
-  if(P.blocked(x,z)||P.blocked(x+1.6,z)||P.blocked(x-1.6,z)||P.blocked(x,z+1.5)||P.blocked(x,z-1.5)||K.D.r.some(q=>q.t!=="waterway"&&q.p.some(p=>Math.hypot(x-p[0],z-p[1])<4)))continue;
+  if(P.blocked(x,z)||P.blocked(x+1.6,z)||P.blocked(x-1.6,z)||P.blocked(x,z+1.5)||P.blocked(x,z-1.5)||!clearRoad(x,z)||occupied.some(p=>Math.hypot(x-p[0],z-p[1])<3.4))continue;
+  occupied.push([x,z]);
   const y=K.hAt(x,z);for(const dx of [-1.15,1.15])for(const dz of [-.8,.8])part(wood,x+dx,y+1.12,z+dz,.085,2.24,.085);
   part(canvas,x,y+2.26,z,2.65,.13,2.0);part(wood,x,y+.84,z,2.15,.13,.95);part(wood,x-.7,y+.38,z,.12,.72,.12);part(wood,x+.7,y+.38,z,.12,.72,.12);
   for(let i=0;i<4;i++)part(stalls%2?cloth:rice,x-.75+i*.5,y+1.02,z,.40,.24,.62);
