@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {CHAPTERS,EVENTS,initial,restore,chooseRole,finish,visit,spend,award,xpNeed,newBout,intent,boutTurn,resolveEvent,maxHP} from "../gameplay/story-state.mjs";
+import {CHAPTERS,EVENTS,initial,restore,chooseRole,finish,visit,spend,award,xpNeed,newBout,intent,boutTurn,resolveEvent,maxHP,canStartBout,startBout,playBoutTurn} from "../gameplay/story-state.mjs";
 let s=initial();
 assert(!finish(s,"duhan",{choice:0}));
 assert(chooseRole(s,"runner",3));assert.equal(s.stats.agility,2);assert(!chooseRole(s,"fighter"));
@@ -16,3 +16,14 @@ assert.deepEqual(restore(JSON.parse(JSON.stringify(s))),s);
 assert.equal(restore({version:1,level:999,stats:{strength:-100},hp:-1}).level,50);
 assert.equal(restore({version:1,hp:-1}).hp,1);
 console.log("story progression, 6 chapters, 8 side events and sparring passed");
+
+// Persist fatigue and damage before a player can close/reload the chronicle.
+let f=initial();assert.equal(startBout(f),null);assert(chooseRole(f,"fighter"));
+f.stamina=7;assert(!canStartBout(f));assert.equal(startBout(f),null);assert.equal(f.stamina,7);
+f.stamina=8;let trial=startBout(f);assert(trial);assert.equal(f.stamina,0);
+const healthy=f.hp;trial=playBoutTurn(f,trial,"feint");assert(f.hp<healthy);
+assert.equal(restore(JSON.parse(JSON.stringify(f))).hp,f.hp);
+assert.equal(restore(JSON.parse(JSON.stringify(f))).stamina,0);
+assert.equal(startBout(f),null);const damaged=f.hp;
+assert.equal(playBoutTurn(f,trial,"bad"),trial);assert.equal(f.hp,damaged);
+console.log("sparring stamina, immediate damage and reload tests passed");

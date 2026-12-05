@@ -1,4 +1,4 @@
-import {ROLES,CHAPTERS,EVENTS,resolveEvent,STATS,MOVES,xpNeed,initial,restore,maxHP,maxStamina,chooseRole,spend,visit,finish,award,newBout,intent,boutTurn} from './gameplay/story-state.mjs';
+import {ROLES,CHAPTERS,EVENTS,resolveEvent,STATS,MOVES,xpNeed,initial,restore,maxHP,maxStamina,chooseRole,spend,visit,finish,award,canStartBout,startBout,intent,playBoutTurn} from './gameplay/story-state.mjs';
 export function installStory(K,guild,profiles){
  const T=K.T,P=K.player,L=window.I18N.L,key="etaverse.wild-rpg.story.v1",sites={...guild.sites};
  for(const p of profiles)sites[p.id]=[p.x,p.z];
@@ -14,15 +14,18 @@ export function installStory(K,guild,profiles){
  const change=(fn)=>{const old=state.level;const ok=fn();if(ok){save();if(state.level>old)announce(L("레벨 업! Lv.","Level up! Lv.")+state.level);}return ok;};
  const dialog=document.createElement("dialog");dialog.id="wild-story";dialog.style.cssText="width:min(480px,94vw);max-height:80dvh;overflow:auto;background:#211c18;color:#f4e8d3;border:1px solid #a78a58;border-radius:10px;padding:18px";
  document.body.append(dialog);
- dialog.addEventListener("close",()=>{P.clearInput();save();});
+ // The browser queues a close event; never clear new movement input from that event.
+ function closeStory(){P.clearInput();if(bout?.status==="active"){bout=null;message=L("연무를 종료했습니다. 체력과 기력은 기록됩니다.","Bout ended. Health and stamina are saved.");}save();dialog.close();}
+ dialog.addEventListener("cancel",e=>{e.preventDefault();closeStory();});
+ dialog.addEventListener("close",()=>save());
  const el=(tag,text,parent=dialog)=>{const e=document.createElement(tag);e.textContent=text;parent.append(e);return e;};
  const button=(text,fn,disabled=false,id)=>{const e=el("button",text);e.type="button";e.disabled=disabled;if(id)e.id=id;e.style.cssText="margin:4px;padding:10px;background:#57402c;color:#f9ead0;border:1px solid #a88d64;border-radius:5px";e.onclick=fn;return e;};
  function complete(site,opts={}){if(!nearby(site))return false;const c=current();if(!c)return false;
   const ok=change(()=>finish(state,site,{guildCompleted:guild.state.completed,...opts}));
   if(ok){message=L("챕터 완료! 경험치 +","Chapter complete! XP +")+c.xp;announce(message);}return ok;
  }
- function begin(chapter){if(!state.role||bout?.status==="active"||state.hp<20||!nearby("theater"))return;state.stamina=Math.max(0,state.stamina-8);bout=newBout(state);boutChapter=chapter;render();}
- function turn(move){if(!bout||bout.status!=="active"||!nearby("theater"))return;const before=bout.status;bout=boutTurn(bout,move,state.stats);
+ function begin(chapter){if(bout?.status==="active"||!nearby("theater")||K.wildRickshaw?.active)return;const next=startBout(state);if(!next)return;bout=next;boutChapter=chapter;save();render();}
+ function turn(move){if(!bout||bout.status!=="active"||!nearby("theater"))return;const before=bout.status;bout=playBoutTurn(state,bout,move);save();
   if(bout.status!==before){state.hp=Math.max(1,bout.player);if(bout.status==="won"){state.wins++;if(boutChapter)complete("theater",{won:true});else{change(()=>{award(state,25);return true;});message=L("연무 승리! 경험치 +25","Sparring win! XP +25");}}else message=L("연무 종료. 연락소에서 휴식할 수 있습니다.","Bout ended. Rest at the office.");save();}render();}
  function render(){
   dialog.replaceChildren();el("h2",L("종로 1938 · 인물 기록","Jongno 1938 · Chronicle"));
@@ -42,21 +45,21 @@ export function installStory(K,guild,profiles){
     const c=current();
     if(c){el("h3",L(...c.title));el("p",L(...c.prompt));el("p",loc(c.site)+" · "+Math.round(distance(c.site))+"m");
      if(c.type==="choice")c.options.forEach((o,i)=>button(L(...o),()=>{complete(c.site,{choice:i});render();},!nearby(c.site),"story-choice-"+i));
-     if(c.type==="guild"){el("p",L("신규 의뢰 완료: ","New contracts: ")+Math.max(0,guild.state.completed-state.guildBase)+"/1");button(L("장부 열기","Open ledger"),()=>{dialog.close();guild.open();});button(L("챕터 완료","Finish chapter"),()=>{complete(c.site);render();},!nearby(c.site)||guild.state.completed<=state.guildBase,"story-finish");}
+     if(c.type==="guild"){el("p",L("신규 의뢰 완료: ","New contracts: ")+Math.max(0,guild.state.completed-state.guildBase)+"/1");button(L("장부 열기","Open ledger"),()=>{closeStory();guild.open();});button(L("챕터 완료","Finish chapter"),()=>{complete(c.site);render();},!nearby(c.site)||guild.state.completed<=state.guildBase,"story-finish");}
      if(c.type==="ride"){el("p",Math.floor(state.ride)+" / 120 m");button(L("운행 기록 제출","Submit ride record"),()=>{complete(c.site);render();},!nearby(c.site)||state.ride<120,"story-finish");}
-     if(c.type==="spar")button(L("친선 연무 시작","Start friendly bout"),()=>begin(true),!nearby("theater")||state.hp<20,"story-bout");
+     if(c.type==="spar")button(L("친선 연무 시작","Start friendly bout"),()=>begin(true),!nearby("theater")||!canStartBout(state)||!!K.wildRickshaw?.active,"story-bout");
     }else el("h3",L("종로의 새 얼굴 — 본편 완료","A new face in Jongno — Story complete"));
     const available=EVENTS.filter(e=>!state.events.includes(e.id)&&nearby(e.site));
     for(const e of available){el("h3",L(...e.title));el("p",L(...e.scene));e.choices.forEach((c,i)=>button(L(...c.label),()=>{if(change(()=>resolveEvent(state,e.id,i,e.site))){message=L("사건 해결!","Episode resolved!");announce(message);}render();},false,"event-"+e.id+"-"+i));}
     el("p",L("골목 사건 ","Neighborhood episodes ")+state.events.length+"/"+EVENTS.length);
     const pending=EVENTS.filter(e=>!state.events.includes(e.id)&&!nearby(e.site));if(pending.length)el("p",L("다른 장소의 사건: ","Episodes elsewhere: ")+[...new Set(pending.map(e=>loc(e.site)))].join(" / "));
     el("p",L("명소 기록 ","Landmark stamps ")+state.stamps.length+"/7 · "+L("연무 승리 ","Sparring wins ")+state.wins);
-    button(L("친선 연무","Friendly sparring"),()=>begin(false),!nearby("theater")||state.hp<20,"repeat-bout");
+    button(L("친선 연무","Friendly sparring"),()=>begin(false),!nearby("theater")||!canStartBout(state)||!!K.wildRickshaw?.active,"repeat-bout");
     button(L("연락소에서 휴식","Rest at office"),()=>{state.hp=maxHP(state);state.stamina=maxStamina(state);save();render();},!nearby("hq"),"story-rest");
     const unvisited=Object.keys(sites).filter(id=>!state.stamps.includes(id));if(unvisited.length)el("p",L("미방문: ","Unvisited: ")+unvisited.map(loc).join(" / "));
    }
   }
-  if(message)el("p",message).setAttribute("role","status");button(L("닫기","Close"),()=>dialog.close(),false,"story-close");
+  if(message)el("p",message).setAttribute("role","status");button(L("닫기","Close"),closeStory,false,"story-close");
  }
  function open(){P.clearInput();render();if(!dialog.open)dialog.showModal();}
  K.addButton("b-story",L("인물","Story"),L("인물 성장·챕터","Character progression and chapters"),open);

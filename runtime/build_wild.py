@@ -138,10 +138,18 @@ def build(out,geo):
  assert(await page.evaluate(()=>{const k=window.__g,s=k.wildStory.state;return s.role==="runner"&&s.chapter===1&&s.xp>=35&&s.stats.agility===2&&JSON.parse(localStorage.getItem("etaverse.wild-rpg.story.v1")).chapter===1;}));
  await chronicle.locator("#story-close").click();
  await page.evaluate(()=>{const k=window.__g,p=k.wildStory.sites.theater;k.player.pos.set(p[0],k.hAt(...p),p[1]);k.player.clearInput();});
- await page.locator("#b-story").click();await chronicle.locator("#repeat-bout").click();
+ await page.locator("#b-story").click();
+ const staminaBefore=await page.evaluate(()=>window.__g.wildStory.state.stamina);
+ await chronicle.locator("#repeat-bout").click();
+ assert(await page.evaluate(before=>{const s=window.__g.wildStory.state,stored=JSON.parse(localStorage.getItem("etaverse.wild-rpg.story.v1"));return s.stamina===before-8&&stored.stamina===s.stamina;},staminaBefore),"Bout cost not committed immediately");
  await chronicle.locator("#move-guard").click();await chronicle.locator("#move-feint").click();await chronicle.locator("#move-strike").click();
  assert(await chronicle.locator("#move-guard").isVisible()||await chronicle.locator("#repeat-bout").isVisible());
  await chronicle.locator("#story-close").click();
+ assert(!await chronicle.isVisible(),"Chronicle did not close");
+ await page.locator("#b-story").click();
+ assert(await chronicle.locator("#repeat-bout").isVisible(),"Abandoned bout remained active");
+ await chronicle.locator("#story-close").click();
+ console.log(name,"chronicle role, choice, sparring cost and cancellation passed");
  """
     patch(test,'await page.screenshot({path:path.join(out,name+".png")});',story_check+'await page.screenshot({path:path.join(out,name+".png")});')
     # Exercise actual input and rival cart state via the copied WORLD smoke harness.
@@ -153,7 +161,13 @@ def build(out,geo):
  await interact();await page.waitForFunction(()=>window.__g.wildRickshaw.active===null);
  await approach("practice");await interact();await page.waitForFunction(()=>window.__g.wildRickshaw.active==="practice");
  const cartStart=await page.evaluate(()=>window.__g.wildRickshaw.carts.find(c=>c.id==="practice"));
- const cartMoved=()=>page.waitForFunction(p=>{const c=window.__g.wildRickshaw.carts.find(c=>c.id==="practice");return Math.hypot(c.x-p.x,c.z-p.z)>.3;},cartStart,{timeout:45000});
+ await page.evaluate(()=>{const k=window.__g,v=k.vehicles,drive=v.drive;window.__wildCartQA={frames:0,driving:0,last:null,keys:[]};const q=window.__wildCartQA;
+  v.drive=function(dt,steer,throttle,brake){q.frames++;if(Math.abs(throttle)>.05)q.driving++;const result=drive.call(this,dt,steer,throttle,brake);q.last={dt,steer,throttle,brake:!!brake,speed:k.player.speed};return result;};
+  for(const t of ["keydown","keyup"])window.addEventListener(t,e=>{if(q.keys.length<20)q.keys.push({t,code:e.code,target:e.target?.tagName});},true);
+ });
+ const cartMoved=async()=>{try{await page.waitForFunction(p=>{const c=window.__g.wildRickshaw.carts.find(c=>c.id==="practice");return Math.hypot(c.x-p.x,c.z-p.z)>.3;},cartStart,{timeout:45000});}
+  catch(e){console.error(name,"rickshaw input diagnostic",JSON.stringify(await page.evaluate(()=>({trace:window.__wildCartQA,active:window.__g.wildRickshaw.active,carts:window.__g.wildRickshaw.carts,focus:document.activeElement?.id,dialogs:[...document.querySelectorAll("dialog[open]")].map(d=>d.id)}))));throw e;}};
+
  if(name==="desktop"){await page.keyboard.down("w");try{await cartMoved();}finally{await page.keyboard.up("w");}}
  else {const b=await page.locator("#stick").boundingBox(),cdp=await page.context().newCDPSession(page);await cdp.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{x:Math.round(b.x+b.width/2),y:Math.round(b.y+b.height*.17),id:1}]});try{await cartMoved();}finally{await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});await cdp.detach();}}
  await interact();await page.waitForFunction(()=>window.__g.wildRickshaw.active===null);

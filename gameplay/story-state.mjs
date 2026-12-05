@@ -70,6 +70,14 @@ export function finish(s,site,{choice=null,guildCompleted=0,won=false}={}){
  if(c.type==="choice"){s.choices.push(choice);s.trust=Math.min(100,s.trust+(choice===0?2:1));}
  s.chapter++;award(s,c.xp);return true;
 }
+// Starting a bout costs real stamina. Commit it before any modal interaction.
+export const canStartBout=s=>!!s.role&&s.hp>=20&&s.stamina>=8;
+export function startBout(s){if(!canStartBout(s))return null;s.stamina-=8;return newBout(s);}
+export function playBoutTurn(s,b,move){
+ const next=boutTurn(b,move,s.stats);
+ if(next!==b)s.hp=Math.max(1,next.player);
+ return next;
+}
 export function newBout(s){return {round:0,player:Math.max(1,Math.round(s.hp)),rival:48+Math.min(30,s.level*4),energy:4,status:"active",last:""};}
 // Friendly turn-based sparring: guard beats strike, feint beats guard, strike beats feint.
 // Deterministic visible rival intent allows tactical decisions, not a random damage lottery.
