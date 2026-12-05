@@ -240,9 +240,14 @@ def build(out,geo):
  await page.screenshot({path:path.join(out,name+"-apprentice-render.png")});
  await page.locator("#b-story").click();
  await chronicle.locator("#event-poster-apprentice-1").click();
- assert(await page.evaluate(()=>{const s=JSON.parse(localStorage.getItem("etaverse.wild-rpg.story.v1"));return s.events.includes("poster-apprentice")&&s.trackedRoute===null&&!window.__g.wildStory.apprentice.visible;}),"Apprentice completion not saved");
+ assert(await page.evaluate(()=>{const s=JSON.parse(localStorage.getItem("etaverse.wild-rpg.story.v1"));return s.events.includes("poster-apprentice")&&s.trackedRoute==="printer"&&!window.__g.wildStory.apprentice.visible&&window.__g.wildStory.cargo.kind==="posters";}),"Apprentice completion not saved");
  assert(await chronicle.locator("#event-poster-apprentice-1").count()===0,"Apprentice reward repeated");
  await chronicle.locator("#story-close").click();
+ await page.waitForFunction(()=>{const k=window.__g;return k.wildStory.cargo.visible&&k.wildStory.cargo.variant==="posters";});
+ await page.screenshot({path:path.join(out,name+"-edition-cargo.png")});
+ await goBook("theater");await chronicle.locator("#event-poster-edition-1").click();
+ assert(await page.evaluate(()=>{const k=window.__g,s=JSON.parse(localStorage.getItem("etaverse.wild-rpg.story.v1"));return s.events.includes("poster-edition")&&s.trackedRoute===null&&k.wildStory.cargo.kind===null&&!k.wildStory.cargo.visible;}),"New edition delivery not saved or cargo remained");
+ assert(await chronicle.locator("#event-poster-edition-1").count()===0,"New edition reward repeated");await chronicle.locator("#story-close").click();
  await page.screenshot({path:path.join(out,name+"-printer-render.png")});
  console.log(name,"cinema printer actor, proof route, tracked apprentice and one-time reward passed");
  const urban=await page.evaluate(()=>window.__g.nature?.counts);

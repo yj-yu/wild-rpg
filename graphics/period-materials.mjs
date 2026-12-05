@@ -77,7 +77,9 @@ export function applyPeriodSurface(T,material,name){
    vec4 wildSample=texture2D(wildSurface,wildP.zy)*wildWeight.x+
                   texture2D(wildSurface,wildP.xz)*wildWeight.y+
                   texture2D(wildSurface,wildP.xy)*wildWeight.z;
-   diffuseColor.rgb*=wildSample.rgb*1.5;
+   // Low-frequency model-space weathering breaks the identical one-meter repeat without another texture.
+   float wildWeather=0.97+0.035*sin(wildP.x*1.37+wildP.z*0.81)*sin(wildP.y*1.19+wildP.z*0.63);
+   diffuseColor.rgb*=wildSample.rgb*1.5*wildWeather;
    float wildHeight=wildSample.a*wildRelief;`)
    .replace("#include <roughnessmap_fragment>",`#include <roughnessmap_fragment>
    roughnessFactor=clamp(roughnessFactor+(0.5-wildSample.a)*0.13,0.12,1.0);`)
@@ -87,9 +89,12 @@ export function applyPeriodSurface(T,material,name){
    float wildDet=dot(wildDx,wildR1)*faceDirection;
    vec3 wildGrad=sign(wildDet)*(dFdx(wildHeight)*wildR1+dFdy(wildHeight)*wildR2);
    vec3 wildPerturbed=abs(wildDet)*normal-wildGrad;
-   if(dot(wildPerturbed,wildPerturbed)>1e-18)normal=normalize(wildPerturbed);`);
+   if(dot(wildPerturbed,wildPerturbed)>1e-18)normal=normalize(wildPerturbed);`)
+   .replace("#include <aomap_fragment>",`#include <aomap_fragment>
+   // Relief-derived approximate micro-occlusion: ambient diffuse only, not direct light.
+   reflectedLight.indirectDiffuse*=mix(0.86,1.0,smoothstep(0.15,0.80,wildSample.a));`);
  };
- material.customProgramCacheKey=()=> "wild-period-triplanar-relief-v2";
+ material.customProgramCacheKey=()=> "wild-period-triplanar-relief-v3";
  material.needsUpdate=true;return true;
 }
 export function installPeriodSurfaces(T,scene){

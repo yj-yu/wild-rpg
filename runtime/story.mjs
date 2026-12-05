@@ -149,7 +149,7 @@ export function installStory(K,guild,profiles){
       }else button(L("교정 시작","Start proofreading"),()=>{if(eventNear(e)&&!K.wildRickshaw?.active&&change(()=>startProof(state,"theater")))message="";render();},riding||state.stamina<6,"proof-start");
       continue;
      }
-     if(e.id==="poster-return"&&activeCargo(state)?.kind!=="posters"){el("p",L("먼저 현재 운반 중인 꾸러미를 전달하세요.","Deliver the currently carried bundle first."));continue;}
+     if((e.id==="poster-return"||e.id==="poster-edition")&&activeCargo(state)?.kind!=="posters"){el("p",L("먼저 현재 운반 중인 꾸러미를 전달하세요.","Deliver the currently carried bundle first."));continue;}
      if(e.id==="paper-bout"){
       el("p",L("선택형 코미디 · 3회 중 2회 뒤집으면 승리. 시작 기력 6.","Optional comedy · Flip two of three tiles to win. Costs 6 stamina."));
       el("p",L("가벼운 딱지는 가볍게, 들린 모서리는 모서리치기, 거친 바닥은 힘차게.","Light tile: tap; raised edge: edge hit; rough ground: strong hit."));
