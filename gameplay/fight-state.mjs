@@ -1,21 +1,28 @@
-// Original WILD game balance for fictional, consensual arena bouts.
-// Abstract real-time action rules, shared deterministic step for future server validation.
+// WILD original arcade rules; fictional consensual bouts only.
+// Deterministic action state can also be reused by an independent authoritative server.
 export const ACTIONS=Object.freeze({
  jab:{windup:.12,active:.10,recovery:.24,cost:7,damage:9,range:1.65},
  heavy:{windup:.34,active:.12,recovery:.44,cost:16,damage:19,range:1.75},
- dodge:{windup:0,active:.24,recovery:.22,cost:12,damage:0,range:0}
+ dodge:{windup:0,active:.24,recovery:.22,cost:12,damage:0,range:0},
+ special:{windup:.23,active:.16,recovery:.58,cost:20,damage:30,range:2.1,meter:100}
 });
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export function fighter(hp=100,stamina=100,power=1){
- return {hp,maxHP:hp,stamina,maxStamina:stamina,power:clamp(power,1,12),move:null,t:0,hit:false,guard:false,stun:0,combo:0,comboTime:0,last:""};
+ return {hp,maxHP:hp,stamina,maxStamina:stamina,power:clamp(power,1,12),move:null,t:0,hit:false,guard:false,stun:0,combo:0,comboTime:0,last:"",meter:0,guardAge:0,confirmed:false,buffer:null,bufferTime:0};
 }
 export function start(f,action){
- const a=ACTIONS[action];if(!a||f.hp<=0||f.move||f.stun>0||f.stamina<a.cost)return false;
- f.stamina-=a.cost;f.move=action;f.t=0;f.hit=false;f.guard=false;return true;
+ const a=Object.hasOwn(ACTIONS,action)?ACTIONS[action]:null;
+ if(!a||f.hp<=0||f.stun>0||f.stamina<a.cost||f.meter<(a.meter||0))return false;
+ if(f.move){
+  const chain=(f.move==="jab"&&action==="heavy")||(f.move==="heavy"&&action==="special");
+  if(!chain||!f.confirmed||phase(f)!=="recovery")return false;
+ }
+ f.stamina-=a.cost;f.meter-=a.meter||0;f.move=action;f.t=0;f.hit=false;f.confirmed=false;f.guard=false;f.guardAge=0;f.buffer=null;f.bufferTime=0;return true;
 }
 export function tick(f,dt){
- dt=clamp(dt,0,.1);f.stun=Math.max(0,f.stun-dt);f.comboTime=Math.max(0,f.comboTime-dt);if(!f.comboTime)f.combo=0;
- if(f.move){const a=ACTIONS[f.move];f.t+=dt;if(f.t>=a.windup+a.active+a.recovery){f.move=null;f.t=0;f.hit=false;}}
+ dt=clamp(dt,0,.1);f.guardAge=f.guard?f.guardAge+dt:0;f.bufferTime=Math.max(0,f.bufferTime-dt);if(!f.bufferTime)f.buffer=null;
+ f.stun=Math.max(0,f.stun-dt);f.comboTime=Math.max(0,f.comboTime-dt);if(!f.comboTime)f.combo=0;
+ if(f.move){const a=ACTIONS[f.move];f.t+=dt;if(f.t>=a.windup+a.active+a.recovery){f.move=null;f.t=0;f.hit=false;f.confirmed=false;}}
  else if(!f.guard)f.stamina=Math.min(f.maxStamina,f.stamina+dt*13);
  else{f.stamina=Math.max(0,f.stamina-dt*5);if(f.stamina===0)f.guard=false;}
 }
@@ -26,13 +33,30 @@ export function phase(f){
 export function strike(a,b,distance,facing=true){
  if(!a.move||a.move==="dodge"||a.hit||phase(a)!=="active"||a.hp<=0||b.hp<=0)return null;
  a.hit=true;const spec=ACTIONS[a.move];
- if(!facing||!Number.isFinite(distance)||distance>spec.range)return "miss";
- if(b.move==="dodge"&&phase(b)==="active"){a.last="evaded";return "evaded";}
- let damage=spec.damage+Math.floor(a.power*.7)+Math.min(3,a.combo)*2;
- if(b.guard&&!b.move&&b.stun===0){const drain=a.move==="heavy"?19:9;
-   b.stamina=Math.max(0,b.stamina-drain);damage=Math.ceil(damage*.2);
-   if(b.stamina===0){b.guard=false;b.stun=.55;b.last="break";}else b.last="block";
- }else{b.stun=a.move==="heavy"?.29:.13;b.move=null;b.t=0;b.last="hit";a.combo=Math.min(8,a.combo+1);a.comboTime=1.6;}
- b.hp=Math.max(0,b.hp-damage);a.last=b.last;return b.last;
+ if(!facing||!Number.isFinite(distance)||distance>spec.range){a.last="miss";return "miss";}
+ if(b.move==="dodge"&&phase(b)==="active"){a.last="evaded";b.meter=Math.min(100,b.meter+14);return "evaded";}
+ let damage=Math.max(1,Math.round((spec.damage+Math.floor(a.power*.7))*(1-Math.min(.36,Math.max(0,a.combo-1)*.09)))+Math.min(3,a.combo)*2);
+ if(b.guard&&!b.move&&b.stun===0&&b.guardAge<=.12){b.last="perfect";b.meter=Math.min(100,b.meter+24);a.stun=.18;a.last="perfect";return "perfect";}
+ if(b.guard&&!b.move&&b.stun===0){const drain=a.move==="special"?28:a.move==="heavy"?19:9;
+  b.stamina=Math.max(0,b.stamina-drain);damage=Math.ceil(damage*.2);
+  if(b.stamina===0){b.guard=false;b.stun=.55;b.last="break";}else b.last="block";
+ }else{b.stun=a.move==="special"?.42:a.move==="heavy"?.29:.13;b.move=null;b.t=0;b.confirmed=false;b.buffer=null;b.bufferTime=0;b.last="hit";a.combo=Math.min(8,a.combo+1);a.comboTime=1.6;a.confirmed=true;}
+ b.hp=Math.max(0,b.hp-damage);if(a.move!=="special")a.meter=Math.min(100,a.meter+(b.last==="hit"?18:7));
+ b.meter=Math.min(100,b.meter+Math.ceil(damage*.45));a.last=b.last;return b.last;
 }
 export function result(p,e){if(p.hp===0&&e.hp===0)return "draw";return e.hp===0?"won":p.hp===0?"lost":null;}
+export function input(f,action){
+ if(start(f,action))return "started";
+ if(!Object.hasOwn(ACTIONS,action)||f.hp<=0||f.stun>0||f.stamina<ACTIONS[action].cost||f.meter<(ACTIONS[action].meter||0))return null;
+ f.buffer=action;f.bufferTime=.18;return "buffered";
+}
+export function consumeBuffer(f){if(!f.buffer||f.bufferTime<=0)return false;return start(f,f.buffer);}
+export function roundWinner(p,e,seconds){
+ const ko=result(p,e);if(ko)return ko;if(seconds>0)return null;
+ const a=p.hp/p.maxHP,b=e.hp/e.maxHP;return Math.abs(a-b)<.0001?"draw":a>b?"won":"lost";
+}
+export function scoreRound(score,winner){
+ if(!["won","lost","draw"].includes(winner))return {...score};
+ const next={...score,round:score.round+1,player:score.player+(winner==="won"?1:0),rival:score.rival+(winner==="lost"?1:0)};
+ next.outcome=next.player>=2?"won":next.rival>=2?"lost":next.round>=3?(next.player===next.rival?"draw":next.player>next.rival?"won":"lost"):null;return next;
+}
