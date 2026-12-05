@@ -38,6 +38,14 @@ export function bookCast(s){
   merchant:done.has("reading-distribute")?"market":done.has("book-paper")?"hq":"market"
  };
 }
+// Derive cargo from the existing ordered, version-1 event save; no parallel inventory.
+export function bookCargo(s){
+ const done=new Set(s.events||[]);
+ if(!s.role)return null;
+ if(done.has("reading-distribute")&&!done.has("reading-receipt"))return "notebooks";
+ if(done.has("book-paper")&&!done.has("book-return"))return "paper";
+ return null;
+}
 export function eventAvailable(s,e){
  return !!s.role&&!!e&&!s.events.includes(e.id)&&(!e.requires||s.events.includes(e.requires));
 }

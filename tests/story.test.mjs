@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {CHAPTERS,EVENTS,BOOK_ROUTE,bookCast,eventAvailable,initial,restore,chooseRole,finish,visit,spend,award,xpNeed,newBout,intent,boutTurn,resolveEvent,maxHP,canStartBout,startBout,playBoutTurn,startPaper,paperTurn,checkpointArena} from "../gameplay/story-state.mjs";
+import {CHAPTERS,EVENTS,BOOK_ROUTE,bookCast,bookCargo,eventAvailable,initial,restore,chooseRole,finish,visit,spend,award,xpNeed,newBout,intent,boutTurn,resolveEvent,maxHP,canStartBout,startBout,playBoutTurn,startPaper,paperTurn,checkpointArena} from "../gameplay/story-state.mjs";
 let s=initial();
 assert(!finish(s,"duhan",{choice:0}));
 assert(chooseRole(s,"runner",3));assert.equal(s.stats.agility,2);assert(!chooseRole(s,"fighter"));
@@ -122,3 +122,17 @@ console.log("bookshop cast stage and save restoration passed");
  assert.deepEqual(restore(reader),reader);
  assert.deepEqual(restore({...initial(),role:"runner",events:["reading-receipt"]}).events,[]);
  console.log("notebook delivery location, save and exclusive reward branches passed");
+
+// Cargo is derived from the existing save; no duplicate inventory on reload.
+{
+ const c=initial();assert.equal(bookCargo(c),null);assert(chooseRole(c,"runner"));
+ const site=id=>EVENTS.find(e=>e.id===id).site;
+ for(const id of BOOK_ROUTE){
+  assert(resolveEvent(c,id,0,site(id)));
+  const expected=id==="book-paper"?"paper":id==="reading-distribute"?"notebooks":null;
+  assert.equal(bookCargo(c),expected);
+  assert.equal(bookCargo(restore(JSON.parse(JSON.stringify(c)))),expected);
+ }
+ assert.equal(bookCargo(restore({...initial(),role:"runner",events:["reading-distribute"]})),null);
+ console.log("book cargo derivation, old save and delivery cleanup passed");
+}

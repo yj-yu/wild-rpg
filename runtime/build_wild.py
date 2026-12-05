@@ -72,6 +72,18 @@ def build(out,geo):
     # Match WORLD's terrain triangle interpolation; omit unsupported synthetic ridges.
     patch(out/"world.js","HV[k] * (1 - fu) * (1 - fv) + HV[k + 1] * fu * (1 - fv) + HV[k + GN] * (1 - fu) * fv + HV[k + GN + 1] * fu * fv - BASE","(fu+fv<=1?HV[k]+(HV[k+1]-HV[k])*fu+(HV[k+GN]-HV[k])*fv:HV[k+GN+1]+(HV[k+GN]-HV[k+GN+1])*(1-fu)+(HV[k+1]-HV[k+GN+1])*(1-fv))-BASE")
     patch(out/"campus-nature.js","let mtn = null;\\n    {".replace("\\n","\n"),"let mtn = null;\\n    if (!K.D.realTerrain) {".replace("\\n","\n"))
+    # WILD-only illustrative urban vegetation: no generic campus planting outside the park.
+    patch(out/"world.js","let n = Math.round(N * zA[zi] / tot);","let n = D.historicalPreview ? Math.min(45, Math.floor(zA[zi]/24)) : Math.round(N * zA[zi] / tot);")
+    patch(out/"world.js","if (pip(x, z, a.p) && !K.buildingAt(x, z)) { pts.push","if (pip(x, z, a.p) && !K.buildingAt(x, z) && (!D.historicalPreview || pts.every(p => Math.hypot(x-p[0],z-p[1])>=5.5))) { pts.push")
+    patch(out/"world.js","d[k] = 160 - 40 * t + sh * 26; d[k + 1] = 174 - 28 * t + sh * 24; d[k + 2] = 128 - 40 * t + sh * 18;","d[k] = (D.historicalPreview ? 161 : 160) - 40 * t + sh * 26; d[k + 1] = (D.historicalPreview ? 148 : 174) - 28 * t + sh * 24; d[k + 2] = (D.historicalPreview ? 127 : 128) - 40 * t + sh * 18;")
+    patch(out/"campus-nature.js","const MAXS = LOW ? 450 : HIGH ? 2200 : 1300;","const MAXS = D.historicalPreview ? 0 : LOW ? 450 : HIGH ? 2200 : 1300;")
+    patch(out/"campus-nature.js","const nLawn = LOW ? 150 : HIGH ? 700 : 400;","const nLawn = D.historicalPreview ? 0 : LOW ? 150 : HIGH ? 700 : 400;")
+    patch(out/"campus-nature.js","const MAXSH = LOW ? 900 : HIGH ? 4200 : 2400;","const MAXSH = D.historicalPreview ? 48 : LOW ? 900 : HIGH ? 4200 : 2400;")
+    patch(out/"campus-nature.js","for (const B of K.buildings) {","for (const B of (D.historicalPreview ? [] : K.buildings)) {")
+    patch(out/"campus-nature.js","const MAXF = LOW ? 500 : HIGH ? 3200 : 1700;","const MAXF = D.historicalPreview ? 48 : LOW ? 500 : HIGH ? 3200 : 1700;")
+    patch(out/"campus-nature.js","(lz === 0 && rnd() < .25 && inCampus(x, z))","(!D.historicalPreview && lz === 0 && rnd() < .25 && inCampus(x, z))")
+    patch(out/"campus-nature.js","const lz = landAt(cx, cz); if (lz === 3) continue;","const lz = landAt(cx, cz); if (lz === 3 || (D.historicalPreview && lz === 0)) continue;")
+    patch(out/"campus-nature.js","if (landAt(x, z) === 3 || (K.seaAt && sea(x, z))) continue;","if (landAt(x, z) === 3 || (D.historicalPreview && landAt(x,z) === 0) || (K.seaAt && sea(x, z))) continue;")
     # Suppress the modern road centerline pass for the historical blockout.
     patch(out/"world.js","for (const r of D.r) if (/primary|secondary|tertiary/.test(r.t) && !r.tu)","for (const r of D.r) if (!D.historicalPreview && /primary|secondary|tertiary/.test(r.t) && !r.tu)")
     patch(out/"index.html","<strong>WORLD RPG</strong>","<strong>WILD RPG — 종로 1938</strong>")
@@ -184,12 +196,18 @@ def build(out,geo):
  console.log(name,"reading circle actor, location, choices and save passed");
  await goBook("market");assert(await chronicle.locator("#event-reading-receipt-0").count()===0,"Notebook delivery unlocked early");await chronicle.locator("#story-close").click();
  await goBook("hq");await chronicle.locator("#event-reading-distribute-0").click();await chronicle.locator("#story-close").click();
+ await page.waitForFunction(()=>{const k=window.__g,c=k.wildStory.cargo;return c.kind==="notebooks"&&c.visible&&c.mode==="foot"&&k.wildQuestTarget().every((v,i)=>v===k.wildStory.sites.market[i]);});
+ await page.screenshot({path:path.join(out,name+"-notebook-cargo.png")});
  await goBook("market");assert(await page.evaluate(()=>{const k=window.__g,a=k.wildStory.bookActors.merchant;return a.visible&&a.site==="market"&&Math.hypot(k.player.pos.x-a.position[0],k.player.pos.z-a.position[2])<=4;}),"Notebook recipient missing");
  const deliveryTrust=await page.evaluate(()=>window.__g.wildStory.state.trust);
  await chronicle.locator("#event-reading-receipt-1").click();
+ assert(await page.evaluate(()=>{const k=window.__g;return k.wildStory.cargo.kind===null&&!k.wildStory.cargo.visible;}),"Delivered cargo remained visible");
  assert(await page.evaluate(before=>{const k=window.__g,s=JSON.parse(localStorage.getItem("etaverse.wild-rpg.story.v1"));return s.events.includes("reading-distribute")&&s.events.includes("reading-receipt")&&s.trust===Math.min(100,before+4);},deliveryTrust),"Notebook delivery reward not saved");
  assert(await chronicle.locator("#event-reading-receipt-0").count()===0,"Notebook reward repeated");await chronicle.locator("#story-close").click();
- console.log(name,"notebook delivery actor, choices and save passed");
+ console.log(name,"notebook delivery actor, visible cargo, delivery waypoint, cleanup and save passed");
+ const urban=await page.evaluate(()=>window.__g.nature?.counts);
+ assert(urban&&urban.street===0&&urban.trees<=45,JSON.stringify(urban));
+ console.log(name,"WILD urban vegetation budget",JSON.stringify(urban));
  await goBook("hq");await chronicle.locator("#story-close").click();
  const perf=await page.evaluate(async()=>{const k=window.__g;const ts=[];for(let i=0;i<10;i++)ts.push(await new Promise(requestAnimationFrame));const intervals=ts.slice(1).map((v,i)=>v-ts[i]).sort((a,b)=>a-b);return {medianFrameMs:intervals[4],drawCalls:k.renderer.info.render.calls,triangles:k.renderer.info.render.triangles,geometries:k.renderer.info.memory.geometries,textures:k.renderer.info.memory.textures,position:k.player.pos.toArray(),camera:k.camera.position.toArray()};});
  console.log(name,"office scene render sample",JSON.stringify(perf));
