@@ -1,6 +1,7 @@
 # ACTIVE-WORK — WILD RPG
 Updated: 2026-12-05
-- WILD-VEH-001 / QA-001 P1 verify. RIG-004 P0 blocked pending validated compatible WORLD rig.
-- Baseline 4d1dcb33583887cc641c14e9479be6251e500208; Pages 47492349707 succeeded; no open PR at start.
-- Change SHA: resolve via git log -1 -- ACTIVE-WORK.md. WILD rickshaw steering sign corrected relative to WORLD chase camera and joystick; mount camera alignment; shared pure yaw test and actual left/right keyboard/touch browser assertions. 35 V8 assertions passed; new native/browser/Pages pending.
-- Next: check deployment and actual directional QA, repair any regression first; improve vehicle feel, shared combat/faction NPC activity and content in later passes. Preserve existing map, other repos and validated engine. Online PvP not implemented.
+- WILD-VEH-001 done: actual PC keyboard and mobile touch forward-left/right, native tests and Pages 47494285417 passed at 966279c5f2d6342d184ba9dd0d834dd8349d97c1.
+- WILD-FIGHT-002 / QA-001 P1 verify. RIG-004 P0 blocked pending validated compatible WORLD rig (upstream player blob still 21472abe380ff9cd31e35fbc90d19d44f57a149a).
+- Baseline 966279c5f2d6342d184ba9dd0d834dd8349d97c1; public writable main, no open PR. Last verified Pages 47494285417.
+- Change SHA: resolve via git log -1 -- ACTIVE-WORK.md. Shared duel/team/faction attack heading committed when action starts; 60-degree half-angle, no homing during strike, whiff cue. 96 fight assertion calls passed in V8 with equivalent strict bindings, runtime syntax parsed. Native/browser/Pages for new change pending; existing browser gate extended to check attack input commitment.
+- Next: inspect actual native/browser/Pages for this commit and repair any regression before further combat/organization work. Preserve map, other repositories, verified engine and independent saves. Online PvP unimplemented.

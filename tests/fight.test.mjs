@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {fighter,start,tick,phase,strike,result,input,consumeBuffer,roundWinner,scoreRound,teamWinner,selectTarget} from "../gameplay/fight-state.mjs";
+import {fighter,start,tick,phase,strike,result,input,consumeBuffer,roundWinner,scoreRound,teamWinner,selectTarget,inAttackArc} from "../gameplay/fight-state.mjs";
 const p=fighter(),e=fighter();
 assert(start(p,"jab"));assert.equal(p.stamina,93);assert(!start(p,"heavy"));assert.equal(phase(p),"windup");assert.equal(strike(p,e,1),null);
 tick(p,.1);tick(p,.03);assert.equal(phase(p),"active");assert.equal(strike(p,e,1),"hit");assert.equal(e.hp,91);assert.equal(strike(p,e,1),null);assert.equal(p.combo,1);
@@ -37,3 +37,13 @@ assert.equal(selectTarget(actors,actors[0],"b",true),"a");
 actors[2].f.hp=0;assert.equal(selectTarget(actors,actors[0],"a"),"b");
 actors[3].f.hp=0;assert.equal(selectTarget(actors,actors[0]),null);
 console.log("shared team outcomes and live opposing target selection passed");
+
+// No homing through a flank or behind the original attack heading.
+assert(inAttackArc(0,0,1));assert(!inAttackArc(0,0,-1));
+assert(inAttackArc(Math.PI/2,1,0));assert(!inAttackArc(Math.PI/2,-1,0));
+assert(inAttackArc(0,Math.sqrt(3),1));assert(!inAttackArc(0,2,1));
+assert(inAttackArc(2*Math.PI,0,1));assert(inAttackArc(0,0,0));
+assert(!inAttackArc(NaN,0,1));assert(!inAttackArc(0,Infinity,1));assert(!inAttackArc(0,0,1,-1));
+const flank=fighter(),runner=fighter();assert(start(flank,"heavy"));for(let i=0;i<4;i++)tick(flank,.09);
+assert.equal(strike(flank,runner,1,inAttackArc(0,1,0)),"miss");assert.equal(runner.hp,100);assert(!flank.confirmed);
+console.log("committed attack arc and footwork whiff passed");

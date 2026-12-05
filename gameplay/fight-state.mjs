@@ -82,3 +82,11 @@ export function selectTarget(actors,source,preferred=null,cycle=false){
  const i=pool.findIndex(a=>a.id===preferred);
  return cycle?pool[(i+1)%pool.length].id:i>=0?pool[i].id:pool[0].id;
 }
+
+// Attacks commit to a heading at input time. WORLD yaw zero faces +Z.
+// A target that steps outside the forward cone during windup can evade by footwork.
+export function inAttackArc(yaw,dx,dz,halfAngle=Math.PI/3){
+ if(![yaw,dx,dz,halfAngle].every(Number.isFinite)||halfAngle<0||halfAngle>Math.PI)return false;
+ const d=Math.hypot(dx,dz);if(d<1e-6)return true;
+ return (Math.sin(yaw)*dx+Math.cos(yaw)*dz)/d>=Math.cos(halfAngle)-1e-9;
+}

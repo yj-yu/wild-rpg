@@ -1,5 +1,5 @@
 import {DISTRICTS} from './gameplay/guild-state.mjs';
-import {ACTIONS,fighter,start,tick,phase,strike,input,consumeBuffer,teamWinner,scoreRound,selectTarget} from './gameplay/fight-state.mjs';
+import {ACTIONS,fighter,start,tick,phase,strike,input,consumeBuffer,teamWinner,scoreRound,selectTarget,inAttackArc} from './gameplay/fight-state.mjs';
 // Uses WORLD player rig, camera, input and collision. A voluntary match only.
 export function installFight(K,story){
  const T=K.T,P=K.player,L=window.I18N.L;
@@ -83,6 +83,7 @@ export function installFight(K,story){
  function face(a,t){if(!t)return;const q=position(a),r=position(t),yaw=Math.atan2(r.x-q.x,r.z-q.z);a.mesh.rotation.y=yaw;if(a.id==="player")P.yaw=yaw;}
  function started(a){
   const t=target(a);a.locked=t?.id??null;if(a.f.move==="dodge")prepareDodge(a,t);else face(a,t);
+  a.attackYaw=a.id==="player"?P.yaw:a.mesh.rotation.y;
  }
  function action(id){
   if(!match||occupied()||match.ready>0||match.p.hp<=0)return false;
@@ -115,7 +116,7 @@ export function installFight(K,story){
  function ai(a,dt){
   const f=a.f;if(f.hp<=0)return false;const t=f.move?byId(a.locked):target(a);if(!t||t.f.hp<=0)return false;
   const q=position(a),r=position(t),dx=r.x-q.x,dz=r.z-q.z,d=Math.hypot(dx,dz);
-  face(a,t);let walking=false;
+  if(!f.move)face(a,t);let walking=false;
   if(d>1.32&&!f.move&&!f.guard&&f.stun<=0){const speed=1.65+match.rank*.23;walking=moveActor(a,q.x+dx/d*dt*speed,q.z+dz/d*dt*speed);}
   a.wait-=dt;
   if(a.wait<=0&&!f.move&&f.stun<=0){
@@ -124,13 +125,13 @@ export function installFight(K,story){
     const attackers=match.actors.filter(b=>b!==a&&b.team===a.team&&b.f.move&&b.locked===t.id&&b.f.move!=="dodge").length;
     if(attackers>=1){a.wait=.18;return walking;}
     const index=Math.floor(elapsed*2.7+Number(a.id.split("-").at(-1)))%5;
-    if(index===2){f.guard=true;a.wait=.6;}else if(start(f,f.meter>=100&&match.rank>0?"special":index===4?"heavy":"jab")){a.locked=t.id;a.wait=.60-match.rank*.08;}else a.wait=.18;
+    if(index===2){f.guard=true;a.wait=.6;}else if(start(f,f.meter>=100&&match.rank>0?"special":index===4?"heavy":"jab")){started(a);a.wait=.60-match.rank*.08;}else a.wait=.18;
    }else a.wait=.18;
   }
   return walking;
  }
  function resetRound(m,out){
-  for(const a of m.actors){const old=a.f, meter=old.meter;a.f=fighter(old.maxHP,old.maxStamina,old.power);a.f.meter=meter;a.locked=null;a.target=null;a.wait=.65;
+  for(const a of m.actors){const old=a.f, meter=old.meter;a.f=fighter(old.maxHP,old.maxStamina,old.power);a.f.meter=meter;a.locked=null;a.attackYaw=null;a.target=null;a.wait=.65;
    if(a.id==="player")m.p=a.f;
    if(safe(...a.spawn))position(a).set(a.spawn[0],K.hAt(...a.spawn),a.spawn[1]);a.mesh.position.copy(position(a));resetPose(a.mesh);a.mesh.rotation.z=0;
   }
@@ -157,15 +158,17 @@ export function installFight(K,story){
   for(const b of m.actors){
    const f=b.f;if(f.hp<=0||!f.move||f.move==="dodge")continue;
    const t=byId(b.locked);if(!t||t.f.hp<=0)continue;
-   const q=position(b),r=position(t);face(b,t);const d=Math.hypot(q.x-r.x,q.z-r.z);
-   const clear=safe((q.x+r.x)/2,(q.z+r.z)/2),move=f.move,hit=strike(f,t.f,d,clear);
+   const q=position(b),r=position(t),dx=r.x-q.x,dz=r.z-q.z,d=Math.hypot(dx,dz);
+   const clear=safe((q.x+r.x)/2,(q.z+r.z)/2),move=f.move,hit=strike(f,t.f,d,clear&&inAttackArc(b.attackYaw,dx,dz));
+   if(b===a&&hit==="miss")feedback=L("빗나감 · 거리와 방향을 조절하세요","Whiff · adjust range and direction");
    if(hit&&hit!=="miss"&&hit!=="evaded"&&(b===a||t===a)){
     flash=.18;hitstop=Math.max(hitstop,move==="special"?.11:move==="heavy"?.075:.045);
     if(b===a&&hit==="hit"){m.hitCount++;feedback=move==="special"?L("필살기 적중!","SPECIAL HIT!"):f.combo+" HIT";}
     if(hit==="perfect")feedback=t===a?L("저스트 가드! 반격 기회","PERFECT GUARD! Counter now"):L("상대의 저스트 가드!","Rival perfect guard!");
    }
   }
-  for(const b of m.actors){if(b.f.hp<=0){resetPose(b.mesh);b.mesh.rotation.z=.9;continue;}b.mesh.rotation.z=0;pose(b.mesh,b.f,b===a?P.speed>.4&&!p.move&&!p.guard:walking.get(b.id));}
+  for(const b of m.actors){if(b.f.hp<=0){resetPose(b.mesh);b.mesh.rotation.z=.9;continue;}b.mesh.rotation.z=0;if(b.f.move&&b.f.move!=="dodge"&&Number.isFinite(b.attackYaw))b.mesh.rotation.y=b.attackYaw;
+   pose(b.mesh,b.f,b===a?P.speed>.4&&!p.move&&!p.guard:walking.get(b.id));}
   flash=Math.max(0,flash-dt);panel.style.borderColor=flash>0?"#ffdda2":"#ab8050";
   const liveTarget=target(a);markTarget(liveTarget);const d=liveTarget?Math.hypot(P.pos.x-position(liveTarget).x,P.pos.z-position(liveTarget).z):0;
   title.textContent="R"+(m.score.round+1)+" · "+m.score.player+" : "+m.score.rival+" · "+m.name+" · "+Math.max(0,Math.ceil(60-elapsed))+"s";
@@ -179,6 +182,6 @@ export function installFight(K,story){
   }
  }
  K.onFrame(step);
- K.wildFight={begin,action,switchTarget,forfeit:()=>finishMatch("forfeit"),get active(){return !!match;},get state(){if(!match)return null;const t=byId(match.actors[0].target);return {mode:match.mode,player:{...match.p},rival:t?{...t.f}:null,target:match.actors[0].target,actors:match.actors.map(a=>({id:a.id,name:a.name,member:a.member??null,team:a.team,hp:a.f.hp,maxHP:a.f.maxHP,power:a.f.power})),distance:t?Math.hypot(P.pos.x-position(t).x,P.pos.z-position(t).z):null,hitCount:match.hitCount,score:{...match.score},ready:match.ready};},get lastResult(){return lastResult;}};
+ K.wildFight={begin,action,switchTarget,forfeit:()=>finishMatch("forfeit"),get active(){return !!match;},get state(){if(!match)return null;const t=byId(match.actors[0].target);return {mode:match.mode,player:{...match.p},rival:t?{...t.f}:null,target:match.actors[0].target,committedTarget:match.actors[0].locked,attackYaw:match.actors[0].attackYaw??null,actors:match.actors.map(a=>({id:a.id,name:a.name,member:a.member??null,team:a.team,hp:a.f.hp,maxHP:a.f.maxHP,power:a.f.power})),distance:t?Math.hypot(P.pos.x-position(t).x,P.pos.z-position(t).z):null,hitCount:match.hitCount,score:{...match.score},ready:match.ready};},get lastResult(){return lastResult;}};
  return K.wildFight;
 }

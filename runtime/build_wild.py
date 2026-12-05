@@ -175,6 +175,7 @@ def build(out,geo):
  if(name==="desktop")await page.keyboard.press("f");else await page.locator("#fight-jab").click();
  await page.waitForFunction(()=>window.__g.wildFight.state.player.stamina<window.__g.wildFight.state.player.maxStamina);
  assert(await page.evaluate(()=>{const f=window.__g.wildFight.state,s=JSON.parse(localStorage.getItem("etaverse.wild-rpg.story.v1"));return s&&s.stamina<f.player.maxStamina&&s.stamina<=f.player.stamina+0.001;}),"Arena action cost not persisted before forfeit");
+ assert(await page.evaluate(()=>{const f=window.__g.wildFight.state;return Number.isFinite(f.attackYaw)&&f.actors.some(a=>a.id===f.committedTarget&&a.team===1);}),"Actual attack input did not commit an opposing target and heading");
  await page.locator("#fight-exit").click();assert(await page.evaluate(()=>!window.__g.wildFight.active&&window.__g.wildFight.lastResult==="forfeit"));
  assert(!await page.locator("#wild-fight-controls").isVisible(),"Arena controls remained after forfeit");
  await page.locator("#b-brawl").click();await page.waitForFunction(()=>window.__g.wildFight.state?.mode==="brawl");
