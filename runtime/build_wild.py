@@ -56,6 +56,7 @@ def build(out,geo):
     shutil.copy2(ROOT/"runtime/rickshaw.mjs",out/"rickshaw.mjs")
     shutil.copy2(ROOT/"runtime/guild.mjs",out/"guild.mjs")
     shutil.copy2(ROOT/"runtime/story.mjs",out/"story.mjs")
+    shutil.copy2(ROOT/"runtime/fight.mjs",out/"fight.mjs")
     shutil.copytree(ROOT/"gameplay",out/"gameplay")
     shutil.copy2(geo/"historical-reference.png",out/"historical-reference.png")
     for folder in ("graphics","review","vendor","historical-map"):
@@ -94,7 +95,7 @@ def build(out,geo):
     name=["종로 1938","Jongno 1938"]
     school={"id":"etaverse.wild-rpg.v3","short":name,"full":name,"campus":name,"start":data["wildPlacement"]["spawn"],"yaw":1.57,"colors":{"main":"#624f3d"},"worldType":"neighborhood"}
     (out/"school.js").write_text("window.SCHOOL="+json.dumps(school,ensure_ascii=False)+";\n",encoding="utf-8")
-    dump(out/"city-build.json",{"source":"yj-yu/world-rpg-template","revision":PIN,"status":"actual-source-historical-preview-unverified","historicalMapRegistered":False,"terrainMeasured":False,"realDem":True,"historicalRaster":True,"modernReferenceRoads":True,"templateBlobs":FILES,"features":{"vehicles":True,"rickshaw":True,"multiplayer":False,"combat":False}})
+    dump(out/"city-build.json",{"source":"yj-yu/world-rpg-template","revision":PIN,"status":"actual-source-historical-preview-unverified","historicalMapRegistered":False,"terrainMeasured":False,"realDem":True,"historicalRaster":True,"modernReferenceRoads":True,"templateBlobs":FILES,"features":{"vehicles":True,"rickshaw":True,"multiplayer":False,"combat":True,"combatScope":"voluntary local arena"}})
     # Actual historical raster on the existing minimap, not a new renderer.
     patch(out/"city-runtime.js",'    for(const r of K.D.r){','    const map=K.wildHistoricMap;if(map?.complete&&K.wildHistoricEnabled!==false){const [a,b,c,d]=K.bounds;g.drawImage(map,(a-x)*scale+w/2,(b-z)*scale+h/2,(c-a)*scale,(d-b)*scale);}else{\\n    for(const r of K.D.r){'.replace("\\n","\n"))
     patch(out/"city-runtime.js",'    if(destination){const [u,v]=xy(destination.local);','    }\\n    if(destination){const [u,v]=xy(destination.local);'.replace("\\n","\n"))
@@ -163,6 +164,14 @@ def build(out,geo):
  console.log(name,"chronicle role, choice, sparring cost, cancellation and paper game passed");
  """
     patch(test,'await page.screenshot({path:path.join(out,name+".png")});',story_check+'await page.screenshot({path:path.join(out,name+".png")});')
+    fight_check="""await page.evaluate(()=>{const k=window.__g,p=k.wildStory.sites.theater;k.player.pos.set(p[0],k.hAt(...p),p[1]);k.player.clearInput();});
+ await page.locator("#b-fight").click();await page.waitForFunction(()=>window.__g.wildFight.active);
+ assert(await page.locator("#wild-fight-hud").isVisible());
+ if(name==="desktop")await page.keyboard.press("f");else await page.locator("#fight-jab").click();
+ await page.waitForFunction(()=>window.__g.wildFight.state.player.stamina<window.__g.wildFight.state.player.maxStamina);
+ await page.locator("#fight-exit").click();assert(await page.evaluate(()=>!window.__g.wildFight.active&&window.__g.wildFight.lastResult==="forfeit"));
+ """
+    patch(test,'await page.screenshot({path:path.join(out,name+".png")});',fight_check+'await page.screenshot({path:path.join(out,name+".png")});')
     # Exercise actual input and rival cart state via the copied WORLD smoke harness.
     check = """const rick=await page.evaluate(()=>window.__g.wildRickshaw.carts);assert.equal(rick.length,2);
  const interact=async()=>{if(name==="desktop")await page.keyboard.press("e");else await page.locator("#b-act").tap();};
