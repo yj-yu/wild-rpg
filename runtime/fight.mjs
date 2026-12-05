@@ -1,5 +1,5 @@
 import {DISTRICTS} from './gameplay/guild-state.mjs';
-import {ACTIONS,fighter,start,tick,phase,strike,input,consumeBuffer,teamWinner,scoreRound,selectTarget,inAttackArc} from './gameplay/fight-state.mjs';
+import {ACTIONS,fighter,start,tick,phase,strike,input,consumeBuffer,teamWinner,scoreRound,selectTarget,inAttackArc,setGuardIntent} from './gameplay/fight-state.mjs';
 // Uses WORLD player rig, camera, input and collision. A voluntary match only.
 export function installFight(K,story){
  const T=K.T,P=K.player,L=window.I18N.L;
@@ -19,7 +19,7 @@ export function installFight(K,story){
  const superButton=button("fight-special",L("필살기 T","Special T"),()=>action("special"));
  const targetButton=button("fight-target",L("대상 Tab","Target Tab"),()=>switchTarget());
  button("fight-exit",L("기권","Forfeit"),()=>finishMatch("forfeit"));hud.append(controls);
- const setGuard=v=>{guard=!!v;if(match&&!v){match.p.guard=false;match.p.guardAge=0;}};
+ const setGuard=v=>{guard=!!v;if(match&&(!guard||match.ready===0))setGuardIntent(match.p,guard);};
  const showControls=v=>{panel.hidden=controls.hidden=!v;controls.style.display=v?"grid":"none";};
  gb.onpointerdown=e=>{e.preventDefault();gb.setPointerCapture(e.pointerId);setGuard(true);};
  for(const ev of ["pointerup","pointercancel","lostpointercapture"])gb.addEventListener(ev,()=>setGuard(false));
@@ -87,7 +87,7 @@ export function installFight(K,story){
  }
  function action(id){
   if(!match||occupied()||match.ready>0||match.p.hp<=0)return false;
-  const a=match.actors[0],accepted=input(a.f,id);if(!accepted)return false;guard=false;if(accepted==="started"){trackResources(true);started(a);}return true;
+  const a=match.actors[0],accepted=input(a.f,id);if(!accepted)return false;setGuard(false);if(accepted==="started"){trackResources(true);started(a);}return true;
  }
  // F is already connected by the copied engine's punch hook.
  K.combat={get down(){return !!match&&match.p.hp<=0;},recovering:false,punch:()=>{if(match)action("jab");}};
@@ -145,7 +145,7 @@ export function installFight(K,story){
   if(m.ready>0){m.ready=Math.max(0,m.ready-dt);K.speedMul=.25;title.textContent="ROUND "+(m.score.round+1)+" · "+m.score.player+" : "+m.score.rival;cue.textContent=m.roundNotice||L("준비","READY");info.textContent=L("시작까지 ","Start in ")+Math.ceil(m.ready);bar("player",total(allies)/max(allies));bar("rival",total(rivals)/max(rivals));bar("meter",p.meter/100);superButton.disabled=true;return;}
   if(hitstop>0){hitstop=Math.max(0,hitstop-dt);K.speedMul=.05;return;}
   elapsed+=dt;K.speedMul=p.hp<=0?.05:p.move||p.guard||p.stun>0?.42:.76;
-  p.guard=guard&&!p.move&&p.stun<=0&&p.stamina>0&&p.hp>0;
+  setGuardIntent(p,guard);
   const walking=new Map();
   for(const b of m.actors){
    if(b.f.hp<=0)continue;

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {fighter,start,tick,phase,strike,result,input,consumeBuffer,roundWinner,scoreRound,teamWinner,selectTarget,inAttackArc} from "../gameplay/fight-state.mjs";
+import {fighter,start,tick,phase,strike,result,input,consumeBuffer,roundWinner,scoreRound,teamWinner,selectTarget,inAttackArc,setGuardIntent} from "../gameplay/fight-state.mjs";
 const p=fighter(),e=fighter();
 assert(start(p,"jab"));assert.equal(p.stamina,93);assert(!start(p,"heavy"));assert.equal(phase(p),"windup");assert.equal(strike(p,e,1),null);
 tick(p,.1);tick(p,.03);assert.equal(phase(p),"active");assert.equal(strike(p,e,1),"hit");assert.equal(e.hp,91);assert.equal(strike(p,e,1),null);assert.equal(p.combo,1);
@@ -47,3 +47,24 @@ assert(!inAttackArc(NaN,0,1));assert(!inAttackArc(0,Infinity,1));assert(!inAttac
 const flank=fighter(),runner=fighter();assert(start(flank,"heavy"));for(let i=0;i<4;i++)tick(flank,.09);
 assert.equal(strike(flank,runner,1,inAttackArc(0,1,0)),"miss");assert.equal(runner.hp,100);assert(!flank.confirmed);
 console.log("committed attack arc and footwork whiff passed");
+
+// Holding guard through depletion, a guard break or a blocked input must not
+// silently re-arm a fresh perfect guard. A release and new press restores it.
+const held=fighter(100,20);
+assert(setGuardIntent(held,true));tick(held,.1);tick(held,.1);
+assert(setGuardIntent(held,true));assert(held.guardAge>=.2);
+held.stamina=.1;tick(held,.1);assert(!held.guard);assert(held.guardHeld);
+tick(held,.1);assert(held.stamina>0);assert(!setGuardIntent(held,true));
+assert(!setGuardIntent(held,false));assert(setGuardIntent(held,true));assert.equal(held.guardAge,0);
+const broken=fighter(100,5),breaker=fighter();
+assert(setGuardIntent(broken,true));tick(broken,.1);tick(broken,.1);
+assert(start(breaker,"jab"));tick(breaker,.1);tick(breaker,.03);
+assert.equal(strike(breaker,broken,1),"break");assert(broken.guardHeld);
+for(let i=0;i<7;i++){tick(broken,.1);assert(!setGuardIntent(broken,true));}
+assert.equal(broken.stun,0);assert(broken.stamina>0);
+setGuardIntent(broken,false);assert(setGuardIntent(broken,true));assert.equal(broken.guardAge,0);
+const early=fighter();assert(start(early,"jab"));assert(!setGuardIntent(early,true));
+for(let i=0;i<6;i++)tick(early,.1);
+assert(!early.move);assert(!setGuardIntent(early,true));
+setGuardIntent(early,false);assert(setGuardIntent(early,true));
+console.log("held guard break, recovery and fresh input regression passed");

@@ -172,6 +172,10 @@ def build(out,geo):
  await page.waitForFunction(()=>window.__g.wildFight.state?.ready===0);
  assert(await page.locator("#fight-special").isDisabled());
  assert(await page.evaluate(()=>window.__g.wildFight.state.score.round===0));
+ const guardOn=()=>page.waitForFunction(()=>window.__g.wildFight.state?.player.guardHeld===true);
+ if(name==="desktop"){await page.keyboard.down("g");try{await guardOn();}finally{await page.keyboard.up("g");}}
+ else{const b=await page.locator("#fight-guard").boundingBox(),cdp=await page.context().newCDPSession(page);assert(b,"Guard button missing");await cdp.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{x:Math.round(b.x+b.width/2),y:Math.round(b.y+b.height/2),id:3}]});try{await guardOn();}finally{await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});await cdp.detach();}}
+ await page.waitForFunction(()=>{const p=window.__g.wildFight.state?.player;return p&&!p.guardHeld&&!p.guard;});
  if(name==="desktop")await page.keyboard.press("f");else await page.locator("#fight-jab").click();
  await page.waitForFunction(()=>window.__g.wildFight.state.player.stamina<window.__g.wildFight.state.player.maxStamina);
  assert(await page.evaluate(()=>{const f=window.__g.wildFight.state,s=JSON.parse(localStorage.getItem("etaverse.wild-rpg.story.v1"));return s&&s.stamina<f.player.maxStamina&&s.stamina<=f.player.stamina+0.001;}),"Arena action cost not persisted before forfeit");

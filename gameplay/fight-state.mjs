@@ -8,7 +8,7 @@ export const ACTIONS=Object.freeze({
 });
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export function fighter(hp=100,stamina=100,power=1){
- return {hp,maxHP:hp,stamina,maxStamina:stamina,power:clamp(power,1,12),move:null,t:0,hit:false,guard:false,stun:0,combo:0,comboTime:0,last:"",meter:0,guardAge:0,confirmed:false,buffer:null,bufferTime:0};
+ return {hp,maxHP:hp,stamina,maxStamina:stamina,power:clamp(power,1,12),move:null,t:0,hit:false,guard:false,guardHeld:false,stun:0,combo:0,comboTime:0,last:"",meter:0,guardAge:0,confirmed:false,buffer:null,bufferTime:0};
 }
 export function start(f,action){
  const a=Object.hasOwn(ACTIONS,action)?ACTIONS[action]:null;
@@ -21,12 +21,21 @@ export function start(f,action){
  }
  f.stamina-=a.cost;f.meter-=a.meter||0;f.move=action;f.t=cancel?Math.max(0,a.windup-.075):0;f.hit=false;f.confirmed=false;f.guard=false;f.guardAge=0;f.buffer=null;f.bufferTime=0;return true;
 }
+// A held input cannot create a new perfect-guard window after a break, stun or action.
+export function setGuardIntent(f,held){
+ held=!!held;
+ if(!held){f.guardHeld=false;f.guard=false;f.guardAge=0;return false;}
+ const rising=!f.guardHeld;f.guardHeld=true;
+ if(f.hp<=0||f.stun>0||f.move||f.stamina<=0){f.guard=false;f.guardAge=0;return false;}
+ if(rising){f.guard=true;f.guardAge=0;}
+ return f.guard;
+}
 export function tick(f,dt){
  dt=clamp(dt,0,.1);f.guardAge=f.guard?f.guardAge+dt:0;f.bufferTime=Math.max(0,f.bufferTime-dt);if(!f.bufferTime)f.buffer=null;
  f.stun=Math.max(0,f.stun-dt);f.comboTime=Math.max(0,f.comboTime-dt);if(!f.comboTime)f.combo=0;
  if(f.move){const a=ACTIONS[f.move];f.t+=dt;if(f.t>=a.windup+a.active+a.recovery){f.move=null;f.t=0;f.hit=false;f.confirmed=false;}}
  else if(!f.guard)f.stamina=Math.min(f.maxStamina,f.stamina+dt*13);
- else{f.stamina=Math.max(0,f.stamina-dt*5);if(f.stamina===0)f.guard=false;}
+ else{f.stamina=Math.max(0,f.stamina-dt*5);if(f.stamina===0){f.guard=false;f.guardAge=0;}}
 }
 export function phase(f){
  if(!f.move)return f.stun>0?"stun":f.guard?"guard":"idle";
