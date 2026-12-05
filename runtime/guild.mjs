@@ -1,10 +1,10 @@
-import {GOODS,JOBS,initialState,restore,act} from './gameplay/guild-state.mjs';
+import {GOODS,JOBS,initialState,restore,act,jobTarget} from './gameplay/guild-state.mjs';
 // Integrate with WORLD's existing input, camera, menu, map and terrain.
 export function installGuild(K){
  const T=K.T,P=K.player,L=window.I18N.L,key="etaverse.wild-rpg.guild.v1";
  let state=initialState();try{state=restore(JSON.parse(localStorage.getItem(key)))}catch{}
  const name={hq:["우미관 연락소","Umigwan office"],market:["동대문시장","Dongdaemun market"],theater:["단성사","Danseongsa"],park:["탑골공원","Tapgol Park"]};
- const gn={cloth:["포목","Cloth"],rice:["쌀","Rice"],paper:["전단용 종이","Poster paper"]},jn={delivery:["포목 운송","Cloth delivery"],posters:["극장 홍보","Theater posters"],soup:["국밥 네 그릇","Four bowls of soup"]};
+ const gn={cloth:["포목","Cloth"],rice:["쌀","Rice"],paper:["전단용 종이","Poster paper"]},jn={delivery:["포목 운송","Cloth delivery"],posters:["극장 홍보","Theater posters"],soup:["국밥 네 그릇","Four bowls of soup"],orders:["시장 개축 주문서","Market renovation order forms"]};
  const sites={hq:K.D.wildPlacement.spawn};
  for(const [id,source] of [["market","market"],["theater","danseongsa"],["park","tapgol"]]){
   const b=K.D.b.find(b=>b.id===source||source==="tapgol"&&b.id==="tapgol-pavilion");
@@ -28,7 +28,10 @@ export function installGuild(K){
   el("p",L("자금","Cash")+" "+state.cash+"전  /  "+L("신뢰","Trust")+" "+state.trust+"  /  "+L("동료","Crew")+" "+state.crew+"  /  Lv."+state.level);
   el("p",Object.keys(GOODS).map(g=>good(g)+" "+state.stock[g]).join(" / "));
   el("p",here?L("현재 장소: ","Location: ")+loc(here):L("연락소·시장·극장에 방문하여 거래하세요.","Visit the office, market or theater to trade."));
-  if(state.job){const j=JOBS[state.job];el("p",job(state.job)+" → "+loc(j.to)+" / "+good(j.goods)+" ×"+j.qty+" / +"+j.reward+"전");btn(dialog,L("의뢰 완료","Complete job"),()=>command({type:"complete"}),here!==j.to||state.stock[j.goods]<j.qty);}
+  if(state.job){const j=JOBS[state.job],target=jobTarget(state),[tx,tz]=sites[target.site];el("p",job(state.job)+" → "+loc(j.to)+" / "+good(j.goods)+" ×"+j.qty+" / +"+j.reward+"전");
+   el("p",(target.missing?L("물품 확보: ","Collect supplies: ")+good(j.goods)+" ×"+target.missing+" — ":L("다음 목적지: ","Next destination: "))+loc(target.site)+" · "+Math.round(Math.hypot(P.pos.x-tx,P.pos.z-tz))+"m");
+   btn(dialog,L("의뢰 완료","Complete job"),()=>command({type:"complete"}),here!==j.to||state.stock[j.goods]<j.qty);
+   btn(dialog,L("의뢰 포기 (보상 없음)","Abandon job (no reward)"),()=>command({type:"cancel"}));}
   else for(const [id,j] of Object.entries(JOBS))btn(dialog,L("수락: ","Accept: ")+job(id),()=>command({type:"accept",job:id}),here!==j.from);
   const trade=el("section","");for(const [id,g] of Object.entries(GOODS)){btn(trade,L("구매 ","Buy ")+good(id)+" "+g.buy+"전",()=>command({type:"buy",good:id}),here!=="market"||state.cash<g.buy||state.stock[id]>=30);btn(trade,L("판매 ","Sell ")+good(id)+" "+g.sell+"전",()=>command({type:"sell",good:id}),!["hq","theater"].includes(here)||!state.stock[id]);}
   btn(dialog,L("동료 영입 (15전)","Recruit (15)"),()=>command({type:"recruit"}),here!=="hq"||state.cash<15||state.trust<state.crew||state.crew>=8);
@@ -40,7 +43,7 @@ export function installGuild(K){
  function open(){P.clearInput();message="";render();if(!dialog.open)dialog.showModal();}
  // Use one compact menu button rather than permanently expanding the HUD.
  K.addButton("b-guild",L("장부","Guild"),L("조직 운영 및 시장 거래","Organization and market trade"),open);
- K.wildGuild={get state(){return restore(state)},get sites(){return structuredClone(sites)},open,near,interact(){if(!near())return false;open();return true;}};
+ K.wildGuild={get state(){return restore(state)},get target(){return jobTarget(state)},get sites(){return structuredClone(sites)},open,near,interact(){if(!near())return false;open();return true;}};
  // Small original period-style stalls: cloth awnings, crates, tables and bales.
  const wood=new T.MeshStandardMaterial({color:0x75513a,roughness:.94}),canvas=new T.MeshStandardMaterial({color:0xbca176,roughness:.98}),cloth=new T.MeshStandardMaterial({color:0x574b6a,roughness:.9}),rice=new T.MeshStandardMaterial({color:0xd1b793,roughness:.98});
  const geometry=new T.BoxGeometry(1,1,1),matrices=new Map(),dummy=new T.Object3D();
