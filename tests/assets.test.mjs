@@ -116,3 +116,9 @@ console.log("WILD asset/data tests passed");
 assert.equal(um.parts.filter(p=>p.id.startsWith("sash-stile-")).length,12);
 assert.equal(um.parts.filter(p=>p.id.startsWith("door-handle-")).length,6);
 assert(um.parts.filter(p=>p.id.startsWith("door-handle-")).every(p=>p.material==="bronze"));
+
+assert.equal(cinema.parts.length,263);
+assert.equal(cg.children.length,7);
+assert.equal(cinema.parts.filter(p=>p.id.startsWith("door-handle-")).length,12);
+assert.equal(cinema.parts.filter(p=>p.id.startsWith("sash-stile-")).length,28);
+assert(cinema.parts.filter(p=>p.id.startsWith("door-handle-")).every(p=>p.material==="bronze"));

@@ -26,7 +26,7 @@ export function installStory(K,guild,profiles){
   }
  }
  syncBookActors();
- const bookActorFor=e=>e.id==="book-paper"?bookActors.merchant:bookActors.teacher;
+ const bookActorFor=e=>["book-paper","reading-receipt"].includes(e.id)?bookActors.merchant:bookActors.teacher;
  const actorDistance=a=>Math.hypot(P.pos.x-a.mesh.position.x,P.pos.z-a.mesh.position.z);
  const eventNear=e=>nearby(e.site)&&(!BOOK_ROUTE.includes(e.id)||(bookActorFor(e).mesh.visible&&actorDistance(bookActorFor(e))<=4));
  const announce=(text)=>K.toast(text);

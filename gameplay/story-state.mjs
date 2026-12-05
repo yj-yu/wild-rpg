@@ -12,7 +12,7 @@ export const CHAPTERS=[
 // Small original neighborhood episodes, each offers a distinct choice and outcome.
 // Book route: fictional people and scenes; background only: NIKH, Third Choson Education Ordinance (1938–1942).
 // https://contents.history.go.kr/front/km/view.do?levelId=km_002_0060_0010_0030
-export const BOOK_ROUTE=Object.freeze(["book-request","book-paper","book-return","reading-plan","reading-circle"]);
+export const BOOK_ROUTE=Object.freeze(["book-request","book-paper","book-return","reading-plan","reading-circle","reading-distribute","reading-receipt"]);
 export const EVENTS=[
  {id:"lost-ticket",site:"hq",title:["사라진 극장 표","The missing ticket"],scene:["극장 앞 어린 관객이 표를 잃었다. 상영이 곧 시작된다.","A young visitor lost their ticket just before the show."],choices:[{label:["매표소에 함께 문의한다","Ask at the ticket booth"],xp:25,trust:2},{label:["자리 양보를 부탁한다","Ask someone to give up a seat"],xp:15,trust:1}]},
  {id:"ledger",site:"market",title:["장부의 천재","The ledger genius"],scene:["포목 3필이 각 5전, 쌀 2되가 각 3전이다. 총액은?","Three cloth bundles cost 5 each; two rice measures cost 3 each. Total?"],choices:[{label:["21전","21 jeon"],xp:35,trust:2},{label:["25전","25 jeon"],xp:10,trust:0}]},
@@ -26,14 +26,16 @@ export const EVENTS=[
  {id:"book-paper",site:"market",requires:"book-request",title:["한서윤의 작은 책방 2 — 종이","Han Seo-yun’s little bookshop 2 — Paper"],scene:["[창작] 최문식은 남은 종이를 내어 준다. 작은 공책에 어떤 내용을 넣을지 의견을 묻는다. 선택 후 연락소로 가져가자.","[Fiction] Choi offers spare paper and asks what the notebooks should contain. Decide, then take them to the office."],choices:[{label:["시장과 거리의 일상 낱말","Everyday words from the street and market"],xp:25,trust:2},{label:["아이들이 읽을 짧은 이야기","Short stories for children"],xp:25,trust:2}]},
  {id:"book-return",site:"hq",requires:"book-paper",title:["한서윤의 작은 책방 3 — 함께 읽기","Han Seo-yun’s little bookshop 3 — Reading together"],scene:["[창작] 연락소에서 한서윤과 최문식이 함께 공책을 정리한다. 아이들이 어렵지 않게 읽을 방법을 고른다. 이 사건과 인물은 역사 기록이 아닌 창작이다.","[Fiction] Han and Choi sort the notebooks at the office. Choose an accessible way for children to read. These characters and events are invented, not documented history."],choices:[{label:["낱말과 그림을 함께 넣는다","Pair words with pictures"],xp:45,trust:3},{label:["서로 읽어 주는 시간을 마련한다","Arrange time to read together"],xp:45,trust:3}]},
  {id:"reading-plan",site:"hq",requires:"book-return",title:["한서윤의 작은 책방 4 — 읽는 모임","Han Seo-yun’s little bookshop 4 — Reading circle"],scene:["[창작] 공책이 완성되었다. 한서윤과 탑골공원에서 작은 읽기 모임을 열기로 한다. 먼저 읽을 내용을 정하자.","[Fiction] The notebooks are ready. Han proposes a small reading circle in Tapgol Park. Decide what to read before heading there."],choices:[{label:["거리에서 만나는 낱말부터 연습","Practice words seen on the street"],xp:20,trust:2},{label:["짧은 이야기를 돌아가며 읽기","Take turns reading short stories"],xp:20,trust:2}]},
- {id:"reading-circle",site:"park",requires:"reading-plan",title:["한서윤의 작은 책방 5 — 공원에서","Han Seo-yun’s little bookshop 5 — In the park"],scene:["[창작] 공원에 먼저 와 있는 한서윤이 공책을 펼친다. 처음 배우는 이웃이 틀린 낱말을 읽었다. 어떻게 도울까?","[Fiction] Han opens a notebook in the park. A beginner misreads a word. How will you help?"],choices:[{label:["천천히 함께 읽고 다시 기회를 준다","Read together slowly and invite another try"],xp:40,trust:3},{label:["그림과 낱말을 연결해 설명한다","Explain by matching the word to a picture"],xp:40,trust:3}]}
+ {id:"reading-circle",site:"park",requires:"reading-plan",title:["한서윤의 작은 책방 5 — 공원에서","Han Seo-yun’s little bookshop 5 — In the park"],scene:["[창작] 공원에 먼저 와 있는 한서윤이 공책을 펼친다. 처음 배우는 이웃이 틀린 낱말을 읽었다. 어떻게 도울까?","[Fiction] Han opens a notebook in the park. A beginner misreads a word. How will you help?"],choices:[{label:["천천히 함께 읽고 다시 기회를 준다","Read together slowly and invite another try"],xp:40,trust:3},{label:["그림과 낱말을 연결해 설명한다","Explain by matching the word to a picture"],xp:40,trust:3}]},
+ {id:"reading-distribute",site:"hq",requires:"reading-circle",title:["한서윤의 작은 책방 6 — 남은 공책","Han Seo-yun’s little bookshop 6 — Spare notebooks"],scene:["[창작] 한서윤이 남은 공책을 묶어 준다. 시장의 최문식에게 직접 전달해 다음 모임에 쓸지, 필요한 이웃에게 나눌지 의논하자.","[Fiction] Han bundles spare notebooks. Carry them to Choi at the market and decide whether to reserve them for the next circle or share them with neighbors."],choices:[{label:["공책 꾸러미를 맡는다","Take the notebook bundle"],xp:15,trust:1},{label:["공책 수량을 확인하고 맡는다","Count and take the bundle"],xp:15,trust:1}]},
+ {id:"reading-receipt",site:"market",requires:"reading-distribute",title:["한서윤의 작은 책방 7 — 시장의 약속","Han Seo-yun’s little bookshop 7 — A market promise"],scene:["[창작] 최문식에게 공책을 전달했다. 상인은 다음 모임을 준비할지, 이웃들에게 나누어 줄지 묻는다. 직접 전달해야 일이 끝난다.","[Fiction] Deliver the notebooks to Choi. He asks whether to prepare the next gathering or give them to neighbors. The delivery completes the task."],choices:[{label:["다음 모임 준비 (경험치 +45)","Prepare the next circle (+45 base XP)"],xp:45,trust:2},{label:["이웃에게 나눔 (신뢰 +4)","Share with neighbors (+4 trust)"],xp:25,trust:4}]}
 ];
 // Fictional scene blocking, not an asserted historical itinerary. Existing saves determine the cast.
 export function bookCast(s){
  const done=new Set(s.events||[]);
  return {
   teacher:done.has("reading-circle")?"hq":done.has("reading-plan")?"park":done.has("book-paper")?"hq":done.has("book-request")?null:"theater",
-  merchant:done.has("book-paper")?"hq":"market"
+  merchant:done.has("reading-distribute")?"market":done.has("book-paper")?"hq":"market"
  };
 }
 export function eventAvailable(s,e){

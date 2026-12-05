@@ -11,11 +11,11 @@ let b=newBout(s);const counter={strike:"guard",guard:"feint",feint:"strike"};for
 assert.equal(b.status,"won");assert(finish(s,"theater",{won:true}));
 assert(!finish(s,"hq"));s.ride=120;assert(finish(s,"hq"));assert(finish(s,"gumajeok",{choice:0}));assert.equal(s.chapter,CHAPTERS.length);assert(!finish(s,"gumajeok",{choice:1}));
 assert(visit(s,"market"));assert(!visit(s,"market"));
-assert(!resolveEvent(s,"ledger",0,"hq"));assert(resolveEvent(s,"ledger",0,"market"));assert(!resolveEvent(s,"ledger",0,"market"));assert.equal(s.events.length,1);assert.equal(EVENTS.length,13);
+assert(!resolveEvent(s,"ledger",0,"hq"));assert(resolveEvent(s,"ledger",0,"market"));assert(!resolveEvent(s,"ledger",0,"market"));assert.equal(s.events.length,1);assert.equal(EVENTS.length,15);
 assert.deepEqual(restore(JSON.parse(JSON.stringify(s))),s);
 assert.equal(restore({version:1,level:999,stats:{strength:-100},hp:-1}).level,50);
 assert.equal(restore({version:1,hp:-1}).hp,1);
-console.log("story progression, 6 chapters, 13 side events and sparring passed");
+console.log("story progression, 6 chapters, 15 side events and sparring passed");
 
 // Persist fatigue and damage before a player can close/reload the chronicle.
 let f=initial();assert.equal(startBout(f),null);assert(chooseRole(f,"fighter"));
@@ -98,7 +98,27 @@ console.log("bookshop cast stage and save restoration passed");
  assert.equal(reader.level,2);
  assert.equal(reader.xp,30);
  assert(!resolveEvent(reader,"reading-circle",0,"park"));
- assert(BOOK_ROUTE.every(id=>reader.events.includes(id)));
+ assert(BOOK_ROUTE.slice(0,5).every(id=>reader.events.includes(id)));
  assert.deepEqual(restore({...initial(),role:"runner",events:["reading-circle","reading-plan"]}).events,[]);
  assert.deepEqual(restore(reader),reader);
  console.log("reading circle location, save compatibility and one-time rewards passed");
+
+ // A five-stage save can continue the notebook delivery. Both rewards are mutually exclusive.
+ assert.equal(bookCast(reader).merchant,"hq");
+ assert(!resolveEvent(reader,"reading-receipt",0,"market"));
+ assert(!resolveEvent(reader,"reading-distribute",0,"market"));
+ assert(resolveEvent(reader,"reading-distribute",0,"hq"));
+ assert.equal(bookCast(reader).merchant,"market");
+ reader=restore(JSON.parse(JSON.stringify(reader)));
+ assert(!resolveEvent(reader,"reading-receipt",1,"hq"));
+ const deliveryTrust=reader.trust,deliveryXP=reader.xp;
+ const alternate=restore(reader);
+ assert(resolveEvent(reader,"reading-receipt",1,"market"));
+ assert.equal(reader.trust,deliveryTrust+4);assert.equal(reader.xp,deliveryXP+25);
+ assert(resolveEvent(alternate,"reading-receipt",0,"market"));
+ assert.equal(alternate.trust,deliveryTrust+2);assert.equal(alternate.xp,deliveryXP+45);
+ assert(!resolveEvent(reader,"reading-receipt",0,"market"));
+ assert(BOOK_ROUTE.every(id=>reader.events.includes(id)));
+ assert.deepEqual(restore(reader),reader);
+ assert.deepEqual(restore({...initial(),role:"runner",events:["reading-receipt"]}).events,[]);
+ console.log("notebook delivery location, save and exclusive reward branches passed");

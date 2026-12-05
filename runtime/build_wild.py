@@ -182,6 +182,14 @@ def build(out,geo):
  assert(await page.evaluate(()=>{const k=window.__g,s=JSON.parse(localStorage.getItem("etaverse.wild-rpg.story.v1"));return s.events.includes("reading-plan")&&s.events.includes("reading-circle")&&k.wildStory.bookActors.teacher.site==="hq";}),"Reading circle completion not saved");
  assert(await chronicle.locator("#event-reading-circle-0").count()===0,"Reading circle reward repeated");await chronicle.locator("#story-close").click();
  console.log(name,"reading circle actor, location, choices and save passed");
+ await goBook("market");assert(await chronicle.locator("#event-reading-receipt-0").count()===0,"Notebook delivery unlocked early");await chronicle.locator("#story-close").click();
+ await goBook("hq");await chronicle.locator("#event-reading-distribute-0").click();await chronicle.locator("#story-close").click();
+ await goBook("market");assert(await page.evaluate(()=>{const k=window.__g,a=k.wildStory.bookActors.merchant;return a.visible&&a.site==="market"&&Math.hypot(k.player.pos.x-a.position[0],k.player.pos.z-a.position[2])<=4;}),"Notebook recipient missing");
+ const deliveryTrust=await page.evaluate(()=>window.__g.wildStory.state.trust);
+ await chronicle.locator("#event-reading-receipt-1").click();
+ assert(await page.evaluate(before=>{const k=window.__g,s=JSON.parse(localStorage.getItem("etaverse.wild-rpg.story.v1"));return s.events.includes("reading-distribute")&&s.events.includes("reading-receipt")&&s.trust===Math.min(100,before+4);},deliveryTrust),"Notebook delivery reward not saved");
+ assert(await chronicle.locator("#event-reading-receipt-0").count()===0,"Notebook reward repeated");await chronicle.locator("#story-close").click();
+ console.log(name,"notebook delivery actor, choices and save passed");
  await goBook("hq");await chronicle.locator("#story-close").click();
  const perf=await page.evaluate(async()=>{const k=window.__g;const ts=[];for(let i=0;i<10;i++)ts.push(await new Promise(requestAnimationFrame));const intervals=ts.slice(1).map((v,i)=>v-ts[i]).sort((a,b)=>a-b);return {medianFrameMs:intervals[4],drawCalls:k.renderer.info.render.calls,triangles:k.renderer.info.render.triangles,geometries:k.renderer.info.memory.geometries,textures:k.renderer.info.memory.textures,position:k.player.pos.toArray(),camera:k.camera.position.toArray()};});
  console.log(name,"office scene render sample",JSON.stringify(perf));
