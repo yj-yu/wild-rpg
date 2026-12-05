@@ -1,4 +1,4 @@
-import {GOODS,JOBS,initialState,restore,act,jobTarget,DISTRICTS,SPECIALTIES,roster,deployedCrew,factionRank} from './gameplay/guild-state.mjs';
+import {GOODS,JOBS,initialState,restore,act,jobTarget,DISTRICTS,SPECIALTIES,roster,deployedCrew,factionRank,ENVOYS,envoyTarget} from './gameplay/guild-state.mjs';
 // Integrate with WORLD's existing input, camera, menu, map and terrain.
 export function installGuild(K){
  const T=K.T,P=K.player,L=window.I18N.L,key="etaverse.wild-rpg.guild.v1";
@@ -51,6 +51,21 @@ export function installGuild(K){
    const support=btn(line,L("물품 지원 ","Support ")+good(d.goods)+" ×1",()=>command({type:"support"}),here!==id||state.stock[d.goods]<1||state.influence[id]>=100);support.id="guild-support-"+id;
    const fight=btn(line,L("세력 대결 3:3","Faction match 3v3"),()=>{P.clearInput();dialog.close();K.wildFight?.begin("faction",id);},here!==id||deployedCrew(state).length!==2||state.influence[id]>=100||!K.wildStory?.state.role);fight.id="guild-campaign-"+id;
   }
+  el("h3",L("지역 협약 의뢰","District accords"),section);
+  el("p",L("지역에서 협상하고 연락소로 돌아오세요. 지역별 1회 보상.","Negotiate in the district and return to the office. One reward per district."),section);
+  if(state.envoy){
+   const e=state.envoy,target=envoyTarget(state),[x,z]=sites[target];
+   el("p",L(...ENVOYS[e.site]),section);
+   el("p",L("다음 목적지: ","Next destination: ")+loc(target)+" · "+Math.round(Math.hypot(P.pos.x-x,P.pos.z-z))+"m",section);
+   if(e.stage==="outbound"){
+    el("p",L(...DISTRICTS[e.site].rival)+": "+L("서로 방해하지 않는 약속부터 합시다.","Let us agree not to obstruct one another."),section);
+    btn(section,L("상호 협력 약속 (+10 영향력)","Mutual pledge (+10 influence)"),()=>command({type:"envoy-negotiate",terms:"pledge"}),here!==e.site).id="guild-envoy-pledge";
+    btn(section,L("물품 지원 협약 (+18 영향력)","Supply accord (+18 influence)")+" · "+good(DISTRICTS[e.site].goods)+" ×1",()=>command({type:"envoy-negotiate",terms:"supplies"}),here!==e.site||state.stock[DISTRICTS[e.site].goods]<1).id="guild-envoy-supplies";
+   }else btn(section,L("협약 보고 및 보상 수령","Report accord and collect reward"),()=>command({type:"envoy-finish"}),here!=="hq").id="guild-envoy-finish";
+  }else for(const id of Object.keys(ENVOYS)){
+   const done=state.accords[id];
+   btn(section,(done?L("협약 완료: ","Accord complete: "):L("연락 의뢰: ","Liaison mission: "))+loc(id),()=>command({type:"envoy-start",site:id}),here!=="hq"||done).id="guild-envoy-"+id;
+  }
   el("h3",L("조직원 편성 · 최대 2명 출전","Roster · select up to two"),section);
   for(const m of roster(state)){
    const line=el("div","",section);el("strong",L(...m.name)+" / "+L(...SPECIALTIES[m.role].name)+" · Lv."+m.training,line);
@@ -64,7 +79,7 @@ export function installGuild(K){
  function open(){if(K.wildFight?.active)return;P.clearInput();message="";render();if(!dialog.open)dialog.showModal();}
  // Use one compact menu button rather than permanently expanding the HUD.
  K.addButton("b-guild",L("장부","Guild"),L("조직 운영 및 시장 거래","Organization and market trade"),open);
- K.wildGuild={reserveCampaign(site){if(near()!==site)return null;const r=act(state,{type:"campaign-start"},site);if(!r.ok)return null;state=r.state;save();return {...state.campaign};},settleCampaign(ticket,outcome){if(!ticket)return false;const r=act(state,{type:"campaign-end",id:ticket.id,outcome},null);if(!r.ok)return false;state=r.state;save();return true;},get squad(){return deployedCrew(state)},get state(){return restore(state)},get target(){return jobTarget(state)},get sites(){return structuredClone(sites)},open,near,interact(){if(!near())return false;open();return true;}};
+ K.wildGuild={reserveCampaign(site){if(near()!==site)return null;const r=act(state,{type:"campaign-start"},site);if(!r.ok)return null;state=r.state;save();return {...state.campaign};},settleCampaign(ticket,outcome){if(!ticket)return false;const r=act(state,{type:"campaign-end",id:ticket.id,outcome},null);if(!r.ok)return false;state=r.state;save();return true;},get squad(){return deployedCrew(state)},get state(){return restore(state)},get target(){return jobTarget(state)},get envoyTarget(){return envoyTarget(state)},get sites(){return structuredClone(sites)},open,near,interact(){if(!near())return false;open();return true;}};
  // Small original period-style stalls: cloth awnings, crates, tables and bales.
  const wood=new T.MeshStandardMaterial({color:0x75513a,roughness:.94}),canvas=new T.MeshStandardMaterial({color:0xbca176,roughness:.98}),cloth=new T.MeshStandardMaterial({color:0x574b6a,roughness:.9}),rice=new T.MeshStandardMaterial({color:0xd1b793,roughness:.98});
  const geometry=new T.BoxGeometry(1,1,1),matrices=new Map(),dummy=new T.Object3D();

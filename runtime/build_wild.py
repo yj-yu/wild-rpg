@@ -205,6 +205,25 @@ def build(out,geo):
  await page.locator("#fight-exit").click();
  assert(await page.evaluate(()=>{const g=window.__g.wildGuild;return !window.__g.wildFight.active&&g.state.campaign===null&&g.state.cash===2&&g.state.factionWins===0;}),"Faction forfeit granted reward or left active ticket");
  console.log(name,"organization recruitment, training, real squad deployment and campaign cleanup passed");
+ await page.evaluate(()=>{const k=window.__g,p=k.wildGuild.sites.hq;k.player.pos.set(p[0],k.hAt(...p),p[1]);k.player.clearInput();});
+ await page.locator("#b-guild").click();
+ await factionLedger.locator("#guild-envoy-market").click();
+ assert(await page.evaluate(()=>window.__g.wildGuild.envoyTarget==="market"));
+ assert(await factionLedger.locator("#guild-envoy-pledge").isDisabled());
+ await factionLedger.getByRole("button",{name:/닫기|Close/}).click();
+ await page.evaluate(()=>{const k=window.__g,p=k.wildGuild.sites.market;k.player.pos.set(p[0],k.hAt(...p),p[1]);k.player.clearInput();});
+ await page.locator("#b-guild").click();
+ await factionLedger.locator("#guild-envoy-pledge").click();
+ assert(await page.evaluate(()=>window.__g.wildGuild.envoyTarget==="hq"&&JSON.parse(localStorage.getItem("etaverse.wild-rpg.guild.v1")).envoy.stage==="return"));
+ assert(await factionLedger.locator("#guild-envoy-finish").isDisabled());
+ await factionLedger.getByRole("button",{name:/닫기|Close/}).click();
+ await page.evaluate(()=>{const k=window.__g,p=k.wildGuild.sites.hq;k.player.pos.set(p[0],k.hAt(...p),p[1]);k.player.clearInput();});
+ await page.locator("#b-guild").click();
+ await factionLedger.locator("#guild-envoy-finish").click();
+ assert(await page.evaluate(()=>{const s=window.__g.wildGuild.state;return s.accords.market&&s.envoy===null&&s.cash===8&&s.influence.market===10;}));
+ assert(await factionLedger.locator("#guild-envoy-market").isDisabled());
+ await factionLedger.getByRole("button",{name:/닫기|Close/}).click();
+ console.log(name,"district envoy visit, negotiation, return and one-time reward passed");
  """
     patch(test,'await page.screenshot({path:path.join(out,name+".png")});',fight_check+'await page.screenshot({path:path.join(out,name+".png")});')
     # Exercise actual input and rival cart state via the copied WORLD smoke harness.
