@@ -1,0 +1,14 @@
+import assert from "node:assert/strict";
+import {initialState,restore,act} from "../gameplay/guild-state.mjs";
+let s=initialState();
+const apply=(a,l,expected=true)=>{const r=act(s,a,l);assert.equal(r.ok,expected,JSON.stringify(r));s=r.state;};
+apply({type:"buy",good:"cloth"},"hq",false);
+apply({type:"buy",good:"cloth"},"market");apply({type:"buy",good:"cloth"},"market");
+apply({type:"accept",job:"delivery"},"market");apply({type:"complete"},"market",false);apply({type:"complete"},"hq");
+assert.equal(s.cash,40);assert.equal(s.trust,2);assert.equal(s.completed,1);assert.equal(s.stock.cloth,0);
+apply({type:"complete"},"hq",false);apply({type:"recruit"},"hq");assert.equal(s.crew,2);assert.equal(s.cash,25);
+apply({type:"shift"},"hq",false);assert.equal(restore({version:1,cash:-1,stock:{cloth:900}}).cash,30);
+assert.equal(restore({version:1,stock:{cloth:900}}).stock.cloth,0);
+apply({type:"buy",good:"rice"},"market");apply({type:"buy",good:"paper"},"market");apply({type:"buy",good:"cloth"},"market");
+apply({type:"shift"},"hq");assert.equal(s.shift,1);assert.deepEqual(s.stock,{cloth:0,rice:0,paper:0});assert.equal(s.cash,34);
+console.log("guild state tests passed");
