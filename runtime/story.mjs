@@ -1,4 +1,4 @@
-import {ROLES,CHAPTERS,EVENTS,BOOK_ROUTE,POSTER_ROUTE,posterSite,bookCast,bookCargo,eventAvailable,resolveEvent,STATS,MOVES,xpNeed,initial,restore,maxHP,maxStamina,chooseRole,spend,visit,finish,award,canStartBout,startBout,intent,playBoutTurn,PAPER_ROUNDS,PAPER_MOVES,startPaper,paperTurn,checkpointArena} from './gameplay/story-state.mjs';
+import {ROLES,CHAPTERS,EVENTS,BOOK_ROUTE,POSTER_ROUTE,posterSite,bookCast,activeCargo,eventAvailable,resolveEvent,STATS,MOVES,xpNeed,initial,restore,maxHP,maxStamina,chooseRole,spend,visit,finish,award,canStartBout,startBout,intent,playBoutTurn,PAPER_ROUNDS,PAPER_MOVES,startPaper,paperTurn,checkpointArena} from './gameplay/story-state.mjs';
 import {makeNotebookBundle} from './graphics/notebook-bundle.mjs';
 export function installStory(K,guild,profiles){
  const T=K.T,P=K.player,L=window.I18N.L,key="etaverse.wild-rpg.story.v1",sites={...guild.sites};
@@ -37,13 +37,13 @@ export function installStory(K,guild,profiles){
  }
  syncBookActors();syncPrinter();
  const cargo=new T.Group();cargo.name="wild-book-cargo";
- const bundles={paper:makeNotebookBundle(T,"paper"),notebooks:makeNotebookBundle(T,"notebooks")};
+ const bundles={paper:makeNotebookBundle(T,"paper"),notebooks:makeNotebookBundle(T,"notebooks"),posters:makeNotebookBundle(T,"posters")};
  for(const bundle of Object.values(bundles))cargo.add(bundle);
  K.scene.add(cargo);
  // Follow the authoritative WORLD position, not a limb/bone that the avatar kit may replace.
  // During a rickshaw ride, use its actual tilted body transform and seat.
  function syncCargo(){
-  const kind=bookCargo(state),cart=K.vehicles?.active?.mesh;
+  const kind=activeCargo(state)?.kind||null,cart=K.vehicles?.active?.mesh;
   const parent=cart||K.scene;
   if(cargo.parent!==parent)parent.add(cargo);
   cargo.visible=!!kind&&!K.wildFight?.active;
@@ -57,7 +57,7 @@ export function installStory(K,guild,profiles){
   }
  }
  syncCargo();
- const cargoDestination=()=>bookCargo(state)==="paper"?"hq":bookCargo(state)==="notebooks"?"market":null;
+ const cargoDestination=()=>activeCargo(state)?.site||null;
  const bookActorFor=e=>["book-paper","reading-receipt"].includes(e.id)?bookActors.merchant:bookActors.teacher;
  const actorDistance=a=>Math.hypot(P.pos.x-a.mesh.position.x,P.pos.z-a.mesh.position.z);
  const eventActor=e=>POSTER_ROUTE.includes(e.id)?printer:BOOK_ROUTE.includes(e.id)?bookActorFor(e):null;
@@ -176,7 +176,7 @@ export function installStory(K,guild,profiles){
   objective.textContent=delivery?L("꾸러미 전달 · ","Deliver bundle · ")+loc(delivery)+" · "+Math.round(distance(delivery))+"m":c?L(...c.title)+" · "+Math.round(distance(nextSite))+"m":sideEvent?L(...sideEvent.title)+" · "+Math.round(distance(nextSite))+"m":L("본편 완료 / 자유 활동","Story complete / Free activities");
   marker.visible=!!state.role&&!!nextSite&&distance(nextSite)<110;if(marker.visible){const [x,z]=sites[nextSite];marker.position.set(x,K.hAt(x,z)+3.1,z);}
  });
- K.wildStory={checkpointArena(hp,stamina){if(checkpointArena(state,hp,stamina))save();},recordArena(outcome,hp,stamina,rank,chapterEligible=true,team=false){state.hp=Math.max(1,Math.min(maxHP(state),hp));state.stamina=Math.max(0,Math.min(maxStamina(state),stamina));if(outcome==="won"){state.wins++;const c=current();if(chapterEligible&&c?.type==="spar"){change(()=>finish(state,"theater",{won:true}));announce(L("실시간 연무 챕터 완료!","Real-time sparring chapter complete!"));}else change(()=>{award(state,(team?55:35)+rank*15);return true;});}save();},get state(){return restore(state)},get cargo(){return {kind:bookCargo(state),visible:cargo.visible,mode:cargo.parent===K.scene?"foot":"cart",variant:Object.keys(bundles).find(id=>bundles[id].visible)||null}},get sites(){return structuredClone(sites)},get bookActors(){return Object.fromEntries(Object.entries(bookActors).map(([id,a])=>[id,{site:a.site,visible:a.mesh.visible,position:a.mesh.position.toArray()}]));},get printer(){return {site:printer.site,visible:printer.mesh.visible,position:printer.mesh.position.toArray()};},bookPrompt(){const e=EVENTS.find(e=>isActorEvent(e)&&eventAvailable(state,e)&&eventNear(e));return e?L(...eventActor(e).name)+" — E "+L("대화 (창작 인물)","Talk (fictional character)"):null;},open,interact(){const c=current();if(!state.role&&nearby("hq")){open();return true;}if(c&&nearby(c.site)&&c.type!=="guild"){open();return true;}if(state.role&&EVENTS.some(e=>eventNear(e)&&eventAvailable(state,e))){open();return true;}return false;}};
+ K.wildStory={checkpointArena(hp,stamina){if(checkpointArena(state,hp,stamina))save();},recordArena(outcome,hp,stamina,rank,chapterEligible=true,team=false){state.hp=Math.max(1,Math.min(maxHP(state),hp));state.stamina=Math.max(0,Math.min(maxStamina(state),stamina));if(outcome==="won"){state.wins++;const c=current();if(chapterEligible&&c?.type==="spar"){change(()=>finish(state,"theater",{won:true}));announce(L("실시간 연무 챕터 완료!","Real-time sparring chapter complete!"));}else change(()=>{award(state,(team?55:35)+rank*15);return true;});}save();},get state(){return restore(state)},get cargo(){return {kind:activeCargo(state)?.kind||null,visible:cargo.visible,mode:cargo.parent===K.scene?"foot":"cart",variant:Object.keys(bundles).find(id=>bundles[id].visible)||null}},get sites(){return structuredClone(sites)},get bookActors(){return Object.fromEntries(Object.entries(bookActors).map(([id,a])=>[id,{site:a.site,visible:a.mesh.visible,position:a.mesh.position.toArray()}]));},get printer(){return {site:printer.site,visible:printer.mesh.visible,position:printer.mesh.position.toArray()};},bookPrompt(){const e=EVENTS.find(e=>isActorEvent(e)&&eventAvailable(state,e)&&eventNear(e));return e?L(...eventActor(e).name)+" — E "+L("대화 (창작 인물)","Talk (fictional character)"):null;},open,interact(){const c=current();if(!state.role&&nearby("hq")){open();return true;}if(c&&nearby(c.site)&&c.type!=="guild"){open();return true;}if(state.role&&EVENTS.some(e=>eventNear(e)&&eventAvailable(state,e))){open();return true;}return false;}};
  // The marker is also drawn on the existing minimap (via build adapter).
  K.wildQuestTarget=()=>{const c=current();if(!state.role)return null;const side=[...BOOK_ROUTE,...POSTER_ROUTE].map(id=>EVENTS.find(e=>e.id===id)).find(e=>eventAvailable(state,e));const target=cargoDestination()||(c?.type==="guild"&&guild.target?guild.target.site:c?.site||side?.site);return sites[target]||null;};
  return K.wildStory;

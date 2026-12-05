@@ -211,8 +211,11 @@ def build(out,geo):
  await chronicle.locator("#event-posters-0").click();await chronicle.locator("#story-close").click();
  await goBook("market");assert(await page.evaluate(()=>{const k=window.__g,a=k.wildStory.printer;return a.site==="market"&&Math.hypot(k.player.pos.x-a.position[0],k.player.pos.z-a.position[2])<=4;}),"Printer did not relocate");
  await chronicle.locator("#event-poster-proof-0").click();await chronicle.locator("#story-close").click();
+ await page.waitForFunction(()=>{const k=window.__g,c=k.wildStory.cargo;return c.kind==="posters"&&c.variant==="posters"&&c.visible&&c.mode==="foot"&&k.wildQuestTarget().every((v,i)=>v===k.wildStory.sites.theater[i]);});
+ await page.screenshot({path:path.join(out,name+"-poster-cargo.png")});
  await goBook("theater");const printerTrust=await page.evaluate(()=>window.__g.wildStory.state.trust);
  await chronicle.locator("#event-poster-return-1").click();
+ assert(await page.evaluate(()=>{const c=window.__g.wildStory.cargo;return c.kind===null&&!c.visible;}),"Delivered print proofs remained visible");
  assert(await page.evaluate(before=>{const s=JSON.parse(localStorage.getItem("etaverse.wild-rpg.story.v1"));return s.events.includes("poster-return")&&s.trust===Math.min(100,before+4);},printerTrust),"Printer reward not saved");
  assert(await chronicle.locator("#event-poster-return-1").count()===0,"Printer reward repeated");await chronicle.locator("#story-close").click();
  await page.screenshot({path:path.join(out,name+"-printer-render.png")});

@@ -26,14 +26,31 @@ export function paperParts(){
  }
  return parts;
 }
+// Original illustrative proofs, not a reproduction of an archival poster.
+export function posterParts(){
+ const parts=[],add=(material,x,y,z,w,h,d)=>parts.push({material,center:[x,y,z],size:[w,h,d]});
+ add("cover",0,.004,0,.31,.008,.40);
+ for(let i=0;i<8;i++)add("paper",(i%3-1)*.0015,.009+i*.002,0,.295,.002,.382);
+ add("ink",0,.024,-.122,.15,.0008,.013);
+ add("ink",0,.024,-.086,.22,.0008,.006);
+ add("ink",0,.024,.032,.18,.0008,.009);
+ for(let i=0;i<3;i++)add("ink",0,.024,.078+i*.024,.20-i*.018,.0008,.003);
+ for(const x of [-.103,.103]){
+  add("cord",x,.027,0,.006,.004,.405);
+  add("cord",x,-.002,0,.006,.004,.405);
+  for(const z of [-.201,.201])add("cord",x,.012,z,.006,.028,.004);
+ }
+ return parts;
+}
 export function makeNotebookBundle(T,kind="notebooks"){
  const group=new T.Group();group.name="wild-book-cargo-"+kind;
  const geo=new T.BoxGeometry(1,1,1),mats={
  cover:new T.MeshStandardMaterial({color:0x927553,roughness:.94}),
  paper:new T.MeshStandardMaterial({color:0xe1d2ad,roughness:1}),
- cord:new T.MeshStandardMaterial({color:0x594737,roughness:.98})
+ cord:new T.MeshStandardMaterial({color:0x594737,roughness:.98}),
+ ink:new T.MeshStandardMaterial({color:0x362e27,roughness:.97})
  };
- const all=kind==="paper"?paperParts():notebookParts();
+ const all=kind==="paper"?paperParts():kind==="posters"?posterParts():notebookParts();
  for(const [key,mat] of Object.entries(mats)){
   const parts=all.filter(p=>p.material===key);if(!parts.length){mat.dispose();continue;}
   const mesh=new T.InstancedMesh(geo,mat,parts.length),dummy=new T.Object3D();

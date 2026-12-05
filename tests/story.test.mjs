@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import {CHAPTERS,EVENTS,BOOK_ROUTE,POSTER_ROUTE,posterSite,bookCast,bookCargo,eventAvailable,initial,restore,chooseRole,finish,visit,spend,award,xpNeed,newBout,intent,boutTurn,resolveEvent,maxHP,canStartBout,startBout,playBoutTurn,startPaper,paperTurn,checkpointArena} from "../gameplay/story-state.mjs";
+import {posterParts} from "../graphics/notebook-bundle.mjs";
+import {CHAPTERS,EVENTS,BOOK_ROUTE,POSTER_ROUTE,posterSite,bookCast,bookCargo,activeCargo,eventAvailable,initial,restore,chooseRole,finish,visit,spend,award,xpNeed,newBout,intent,boutTurn,resolveEvent,maxHP,canStartBout,startBout,playBoutTurn,startPaper,paperTurn,checkpointArena} from "../gameplay/story-state.mjs";
 let s=initial();
 assert(!finish(s,"duhan",{choice:0}));
 assert(chooseRole(s,"runner",3));assert.equal(s.stats.agility,2);assert(!chooseRole(s,"fighter"));
@@ -150,4 +151,22 @@ console.log("bookshop cast stage and save restoration passed");
  assert(POSTER_ROUTE.every(id=>p.events.includes(id)));assert.deepEqual(restore(p),p);
  assert.deepEqual(restore({...initial(),role:"runner",events:["poster-proof","poster-return"]}).events,[]);
  console.log("cinema printer location, old save, reward and duplicate prevention passed");
+}
+
+{
+ let p=initial();assert.equal(activeCargo(p),null);chooseRole(p,"runner");
+ assert(resolveEvent(p,"posters",0,"theater"));assert.equal(activeCargo(p),null);
+ assert(resolveEvent(p,"poster-proof",0,"market"));assert.deepEqual(activeCargo(p),{kind:"posters",site:"theater"});
+ p=restore(JSON.parse(JSON.stringify(p)));assert.deepEqual(activeCargo(p),{kind:"posters",site:"theater"});
+ assert(resolveEvent(p,"book-request",0,"theater"));assert(resolveEvent(p,"book-paper",0,"market"));
+ assert.deepEqual(activeCargo(p),{kind:"paper",site:"hq"});
+ assert(resolveEvent(p,"book-return",0,"hq"));assert.deepEqual(activeCargo(p),{kind:"posters",site:"theater"});
+ assert(!resolveEvent(p,"poster-return",0,"market"));
+ assert(resolveEvent(p,"poster-return",0,"theater"));assert.equal(activeCargo(p),null);
+ assert(!resolveEvent(p,"poster-return",0,"theater"));
+ assert.equal(activeCargo(restore({...initial(),role:"runner",events:["poster-proof"]})),null);
+ const parts=posterParts();assert.equal(parts.length,23);
+ assert.equal(parts.filter(x=>x.material==="ink").length,6);
+ assert(parts.every(x=>x.size.every(n=>Number.isFinite(n)&&n>0)&&x.center.every(Number.isFinite)));
+ console.log("print proof model, saved cargo priority, delivery and cleanup passed");
 }
