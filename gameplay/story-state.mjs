@@ -9,9 +9,25 @@ export const CHAPTERS=[
  {id:"cart",title:["5. 종로의 인력거 달인","5. Rickshaw master"],site:"hq",type:"ride",prompt:["인력거를 운행하여 누적 120m를 달려 보자.","Drive a rickshaw for a total of 120 meters."],xp:70},
  {id:"finale",title:["6. 종로의 새 얼굴","6. A new face in Jongno"],site:"gumajeok",type:"choice",prompt:["이제 연락소의 미래를 선택하자. 이웃의 신뢰와 조직의 명성을 쌓을 시간이다.","Choose the future of your office."],options:[["상인들과 협력한다","Cooperate with merchants"],["연무 대회를 연다","Organize a sparring tournament"]],xp:100}
 ];
+// Small original neighborhood episodes, each offers a distinct choice and outcome.
+export const EVENTS=[
+ {id:"lost-ticket",site:"hq",title:["사라진 극장 표","The missing ticket"],scene:["극장 앞 어린 관객이 표를 잃었다. 상영이 곧 시작된다.","A young visitor lost their ticket just before the show."],choices:[{label:["매표소에 함께 문의한다","Ask at the ticket booth"],xp:25,trust:2},{label:["자리 양보를 부탁한다","Ask someone to give up a seat"],xp:15,trust:1}]},
+ {id:"ledger",site:"market",title:["장부의 천재","The ledger genius"],scene:["포목 3필이 각 5전, 쌀 2되가 각 3전이다. 총액은?","Three cloth bundles cost 5 each; two rice measures cost 3 each. Total?"],choices:[{label:["21전","21 jeon"],xp:35,trust:2},{label:["25전","25 jeon"],xp:10,trust:0}]},
+ {id:"soup-table",site:"market",title:["국밥 네 그릇의 비밀","The four bowls mystery"],scene:["네 그릇이 도착했는데 숟가락이 세 개뿐이다. 과장된 협상이 시작된다.","Four bowls arrive with only three spoons. A dramatic negotiation begins."],choices:[{label:["숟가락 하나 더 부탁한다","Ask for another spoon"],xp:25,trust:2},{label:["가위바위보로 정한다","Play rock-paper-scissors"],xp:20,trust:1}]},
+ {id:"posters",site:"theater",title:["극장 간판 대작전","The poster mix-up"],scene:["허구의 공연 전단이 서로 바뀌었다. 관객이 길을 잘못 들고 있다.","Two fictional show posters have been swapped."],choices:[{label:["전단을 바르게 붙인다","Correct the posters"],xp:30,trust:2},{label:["입구에서 길을 안내한다","Guide visitors at the door"],xp:25,trust:2}]},
+ {id:"paper-bout",site:"park",title:["전설의 딱지 대결","The legendary paper game"],scene:["진지한 결투인 줄 알았더니 딱지치기 대회다.","A dramatic challenge turns out to be a paper-flipping contest."],choices:[{label:["규칙을 배우고 도전한다","Learn the rules and play"],xp:30,trust:2},{label:["관객으로 응원한다","Cheer from the crowd"],xp:15,trust:1}]},
+ {id:"silent-walk",site:"sirasoni",title:["말 없는 동행","A quiet walk"],scene:["시라소니와 종로의 오래된 거리를 둘러보는 창작 장면이다.","A fictional scene about exploring the old streets with Sirasoni."],choices:[{label:["골목 이야기를 들어본다","Listen to stories of the alleys"],xp:30,trust:2},{label:["길을 먼저 살핀다","Look around the street"],xp:25,trust:1}]},
+ {id:"rival-rules",site:"gumajeok",title:["라이벌의 약속","A rival's promise"],scene:["창작 라이벌 모임에서 다음 대회의 규칙을 의논한다.","A fictional group of rivals discusses the rules for the next contest."],choices:[{label:["공정한 규칙부터 정한다","Agree on fair rules first"],xp:35,trust:2},{label:["관객의 재미를 우선한다","Prioritize the audience"],xp:25,trust:1}]},
+ {id:"office-night",site:"hq",title:["늦은 밤의 연락소","The late-night office"],scene:["하루 일을 마치고 장부와 내일 계획을 정리한다.","The day's work ends; prepare tomorrow's ledger and plans."],choices:[{label:["일을 정리하고 휴식한다","Finish the ledger and rest"],xp:20,trust:1,rest:true},{label:["새 의뢰를 준비한다","Prepare a new contract"],xp:25,trust:2}]}
+];
+export function resolveEvent(s,id,choice,site){
+ const e=EVENTS.find(x=>x.id===id);if(!s.role||!e||e.site!==site||s.events.includes(id)||!(choice===0||choice===1))return false;
+ const c=e.choices[choice];s.events.push(id);s.trust=Math.min(100,s.trust+c.trust);
+ award(s,c.xp+Math.min(10,s.stats.insight-1)*2);if(c.rest){s.hp=maxHP(s);s.stamina=maxStamina(s);}return true;
+}
 export const STATS=["strength","agility","insight"];
 export const xpNeed=level=>80+level*40;
-export function initial(){return {version:1,role:null,level:1,xp:0,points:0,stats:{strength:1,agility:1,insight:1},hp:100,stamina:100,chapter:0,trust:0,ride:0,stamps:[],wins:0,choices:[],guildBase:0};}
+export function initial(){return {version:1,role:null,level:1,xp:0,points:0,stats:{strength:1,agility:1,insight:1},hp:100,stamina:100,chapter:0,trust:0,ride:0,stamps:[],events:[],wins:0,choices:[],guildBase:0};}
 const num=(v,lo,hi,d)=>Number.isFinite(v)?Math.max(lo,Math.min(hi,v)):d;
 const integer=(v,lo,hi,d)=>Number.isInteger(v)?num(v,lo,hi,d):d;
 export function maxHP(s){return 100+8*(s.level-1)+5*(s.stats.strength-1);}
@@ -23,6 +39,7 @@ export function restore(raw){
  for(const k of STATS)s.stats[k]=integer(raw.stats?.[k],1,101,1);
  s.hp=num(raw.hp,1,maxHP(s),maxHP(s));s.stamina=num(raw.stamina,0,maxStamina(s),maxStamina(s));s.ride=num(raw.ride,0,1000000,0);
  s.stamps=Array.isArray(raw.stamps)?[...new Set(raw.stamps.filter(x=>["hq","market","park","theater","duhan","sirasoni","gumajeok"].includes(x)))]:[];
+ s.events=Array.isArray(raw.events)?[...new Set(raw.events.filter(id=>EVENTS.some(e=>e.id===id)))]:[];
  s.choices=Array.isArray(raw.choices)?raw.choices.filter(x=>Number.isInteger(x)&&x>=0&&x<=1).slice(0,6):[];return s;
 }
 export function award(s,amount){
