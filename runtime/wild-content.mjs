@@ -9,6 +9,8 @@ import {buildDanseongsa1938} from './graphics/danseongsa1938.mjs';
 import {buildPartMeshes} from './graphics/part-meshes.mjs';
 import {installRickshaws} from './rickshaw.mjs';
 import {installGuild} from './guild.mjs';
+import {installPeriodSurfaces} from './graphics/period-materials.mjs';
+import {installPeriodLights} from './graphics/period-lighting.mjs';
 import {buildRailMeshes,createTramMotion} from './graphics/tram-rails.mjs';
 import {buildOverheadWire} from './graphics/tram-overhead.mjs';
 const K=window.KRPG;
@@ -73,6 +75,8 @@ K.onBuilt(()=>{
  const motion=createTramMotion(path,(x,z)=>K.hAt(x,z));
  function tramPose(t){const p=motion.pose(t);tram.position.set(...p.position);tram.rotation.set(p.pitch,p.yaw,0,'YXZ');}
  tramPose(0);
+ const surfaces=installPeriodSurfaces(THREE,scene),lighting=installPeriodLights(K,[[ux,uz,front],[ds.c[0],ds.c[1],ds.c[1]-15.58]]);
+ K.wildAtmosphere={surfaces,lighting};
  K.wildContent={characters:people.length,facadeParts:facade.userData.partCount,tramParts:tram.userData.partCount,bosingak:pavilion.userData.verified,pagoda:{standingTiers:pagodaSource.standingTiers,batches:pagoda.userData.batchCount},danseongsa:{parts:dsModel.userData.partCount,batches:dsModel.userData.batchCount,documentedEarlierStoreys:dsSource.documentedEarlierStoreys},umigwan:{parts:umigwanModel.userData.partCount,batches:umigwanModel.userData.batchCount,documentedEarlierStoreys:umigwanSource.documentedEarlierStoreys},tapgolPavilion:parkPavilion.userData,rails:rails.userData,overhead:overhead.userData,layout:'site-anchored historical preview'};
  K.onFrame(dt=>{time+=Math.min(dt,.1);updatePeople(time);tramPose(time);});
 });
