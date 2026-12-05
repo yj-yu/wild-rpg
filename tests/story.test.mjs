@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {CHAPTERS,EVENTS,initial,restore,chooseRole,finish,visit,spend,award,xpNeed,newBout,intent,boutTurn,resolveEvent,maxHP,canStartBout,startBout,playBoutTurn} from "../gameplay/story-state.mjs";
+import {CHAPTERS,EVENTS,initial,restore,chooseRole,finish,visit,spend,award,xpNeed,newBout,intent,boutTurn,resolveEvent,maxHP,canStartBout,startBout,playBoutTurn,startPaper,paperTurn} from "../gameplay/story-state.mjs";
 let s=initial();
 assert(!finish(s,"duhan",{choice:0}));
 assert(chooseRole(s,"runner",3));assert.equal(s.stats.agility,2);assert(!chooseRole(s,"fighter"));
@@ -27,3 +27,21 @@ assert.equal(restore(JSON.parse(JSON.stringify(f))).stamina,0);
 assert.equal(startBout(f),null);const damaged=f.hp;
 assert.equal(playBoutTurn(f,trial,"bad"),trial);assert.equal(f.hp,damaged);
 console.log("sparring stamina, immediate damage and reload tests passed");
+
+let paper=initial();assert(!startPaper(paper,"park"));assert(chooseRole(paper,"runner"));
+assert(!startPaper(paper,"hq"));assert(!resolveEvent(paper,"paper-bout",0,"park"));
+const beforePaper=paper.stamina;assert(startPaper(paper,"park"));assert.equal(paper.stamina,beforePaper-6);
+assert(!startPaper(paper,"park"));assert(!resolveEvent(paper,"paper-bout",1,"park"));
+assert.equal(paperTurn(paper,"hq","tap"),null);assert.equal(paperTurn(paper,"park","invalid"),null);
+assert.equal(paperTurn(paper,"park","tap").status,"active");
+paper=restore(JSON.parse(JSON.stringify(paper)));assert.deepEqual(paper.paper,{round:1,score:1});
+assert.equal(paperTurn(paper,"park","edge").score,2);const preTrust=paper.trust;
+assert.equal(paperTurn(paper,"park","tap").status,"won");assert.equal(paper.trust,preTrust+2);assert(paper.events.includes("paper-bout"));
+assert.equal(paper.paper,null);assert(!startPaper(paper,"park"));assert.equal(paperTurn(paper,"park","power"),null);
+assert.deepEqual(restore(JSON.parse(JSON.stringify(paper))),paper);
+let retry=initial();chooseRole(retry,"merchant");assert(startPaper(retry,"park"));
+paperTurn(retry,"park","power");paperTurn(retry,"park","tap");assert.equal(paperTurn(retry,"park","edge").status,"lost");
+assert(!retry.events.includes("paper-bout"));assert(startPaper(retry,"park"));
+let fan=initial();chooseRole(fan,"fighter");assert(resolveEvent(fan,"paper-bout",1,"park"));assert(!startPaper(fan,"park"));
+assert.equal(restore({...initial(),role:"runner",paper:{round:2,score:3}}).paper,null);
+console.log("paper game location, stamina, resume, loss/retry and one-time reward passed");

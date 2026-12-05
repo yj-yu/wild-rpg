@@ -22,12 +22,13 @@ export const EVENTS=[
 ];
 export function resolveEvent(s,id,choice,site){
  const e=EVENTS.find(x=>x.id===id);if(!s.role||!e||e.site!==site||s.events.includes(id)||!(choice===0||choice===1))return false;
+ if(id==="paper-bout"&&(choice===0||s.paper))return false; // play the actual game or spectate before entering
  const c=e.choices[choice];s.events.push(id);s.trust=Math.min(100,s.trust+c.trust);
  award(s,c.xp+Math.min(10,s.stats.insight-1)*2);if(c.rest){s.hp=maxHP(s);s.stamina=maxStamina(s);}return true;
 }
 export const STATS=["strength","agility","insight"];
 export const xpNeed=level=>80+level*40;
-export function initial(){return {version:1,role:null,level:1,xp:0,points:0,stats:{strength:1,agility:1,insight:1},hp:100,stamina:100,chapter:0,trust:0,ride:0,stamps:[],events:[],wins:0,choices:[],guildBase:0};}
+export function initial(){return {version:1,role:null,level:1,xp:0,points:0,stats:{strength:1,agility:1,insight:1},hp:100,stamina:100,chapter:0,trust:0,ride:0,stamps:[],events:[],wins:0,choices:[],guildBase:0,paper:null};}
 const num=(v,lo,hi,d)=>Number.isFinite(v)?Math.max(lo,Math.min(hi,v)):d;
 const integer=(v,lo,hi,d)=>Number.isInteger(v)?num(v,lo,hi,d):d;
 export function maxHP(s){return 100+8*(s.level-1)+5*(s.stats.strength-1);}
@@ -40,6 +41,7 @@ export function restore(raw){
  s.hp=num(raw.hp,1,maxHP(s),maxHP(s));s.stamina=num(raw.stamina,0,maxStamina(s),maxStamina(s));s.ride=num(raw.ride,0,1000000,0);
  s.stamps=Array.isArray(raw.stamps)?[...new Set(raw.stamps.filter(x=>["hq","market","park","theater","duhan","sirasoni","gumajeok"].includes(x)))]:[];
  s.events=Array.isArray(raw.events)?[...new Set(raw.events.filter(id=>EVENTS.some(e=>e.id===id)))]:[];
+ if(s.role&&!s.events.includes("paper-bout")&&raw.paper&&Number.isInteger(raw.paper.round)&&raw.paper.round>=0&&raw.paper.round<3&&Number.isInteger(raw.paper.score)&&raw.paper.score>=0&&raw.paper.score<=raw.paper.round)s.paper={round:raw.paper.round,score:raw.paper.score};
  s.choices=Array.isArray(raw.choices)?raw.choices.filter(x=>Number.isInteger(x)&&x>=0&&x<=1).slice(0,6):[];return s;
 }
 export function award(s,amount){
@@ -93,4 +95,26 @@ export function boutTurn(b,move,stats){
  else if(move===other){r.rival=Math.max(0,r.rival-3);r.player=Math.max(0,r.player-3);r.last="draw";}
  else{r.player=Math.max(0,r.player-Math.max(4,14-Math.min(10,stats.agility)));r.last="loss";}
  r.round++;if(r.rival===0)r.status="won";else if(r.player===0||r.round>=14)r.status="lost";return r;
+}
+
+// Optional original three-round paper-flipping game.
+export const PAPER_ROUNDS=[
+ {hint:["가벼운 딱지가 평평하게 놓였다.","A light tile lies flat."],answer:"tap"},
+ {hint:["두꺼운 딱지의 가장자리가 살짝 들렸다.","A thick tile has a raised edge."],answer:"edge"},
+ {hint:["딱지가 거친 바닥에 단단히 붙었다.","The tile grips the rough ground."],answer:"power"}
+];
+export const PAPER_MOVES=["tap","edge","power"];
+export function startPaper(s,site){
+ if(!s.role||site!=="park"||s.events.includes("paper-bout")||s.paper||s.stamina<6)return false;
+ s.stamina-=6;s.paper={round:0,score:0};return true;
+}
+export function paperTurn(s,site,move){
+ if(!s.role||site!=="park"||!s.paper||s.events.includes("paper-bout")||!PAPER_MOVES.includes(move))return null;
+ const hit=move===PAPER_ROUNDS[s.paper.round].answer;
+ const score=s.paper.score+Number(hit),round=s.paper.round+1;
+ if(round<3){s.paper={round,score};return {hit,score,round,status:"active"};}
+ s.paper=null;
+ const won=score>=2;
+ if(won){s.events.push("paper-bout");s.trust=Math.min(100,s.trust+2);award(s,40+Math.min(10,s.stats.insight-1)*2);}
+ return {hit,score,round,status:won?"won":"lost"};
 }

@@ -149,7 +149,18 @@ def build(out,geo):
  await page.locator("#b-story").click();
  assert(await chronicle.locator("#repeat-bout").isVisible(),"Abandoned bout remained active");
  await chronicle.locator("#story-close").click();
- console.log(name,"chronicle role, choice, sparring cost and cancellation passed");
+ await page.evaluate(()=>{const k=window.__g,p=k.wildStory.sites.park;k.player.pos.set(p[0],k.hAt(...p),p[1]);k.player.clearInput();});
+ await page.locator("#b-story").click();
+ await chronicle.locator("#event-paper-bout-0").click();
+ await chronicle.locator("#paper-tap").click();
+ await chronicle.locator("#story-close").click();
+ await page.locator("#b-story").click();
+ assert(await page.evaluate(()=>{const s=JSON.parse(localStorage.getItem("etaverse.wild-rpg.story.v1"));return s.paper.round===1&&s.paper.score===1;}),"Paper round not persisted");
+ await chronicle.locator("#paper-edge").click();
+ await chronicle.locator("#paper-power").click();
+ assert(await page.evaluate(()=>{const s=window.__g.wildStory.state;return s.events.includes("paper-bout")&&s.paper===null;}),"Paper reward not recorded");
+ await chronicle.locator("#story-close").click();
+ console.log(name,"chronicle role, choice, sparring cost, cancellation and paper game passed");
  """
     patch(test,'await page.screenshot({path:path.join(out,name+".png")});',story_check+'await page.screenshot({path:path.join(out,name+".png")});')
     # Exercise actual input and rival cart state via the copied WORLD smoke harness.

@@ -1,4 +1,4 @@
-import {ROLES,CHAPTERS,EVENTS,resolveEvent,STATS,MOVES,xpNeed,initial,restore,maxHP,maxStamina,chooseRole,spend,visit,finish,award,canStartBout,startBout,intent,playBoutTurn} from './gameplay/story-state.mjs';
+import {ROLES,CHAPTERS,EVENTS,resolveEvent,STATS,MOVES,xpNeed,initial,restore,maxHP,maxStamina,chooseRole,spend,visit,finish,award,canStartBout,startBout,intent,playBoutTurn,PAPER_ROUNDS,PAPER_MOVES,startPaper,paperTurn} from './gameplay/story-state.mjs';
 export function installStory(K,guild,profiles){
  const T=K.T,P=K.player,L=window.I18N.L,key="etaverse.wild-rpg.story.v1",sites={...guild.sites};
  for(const p of profiles)sites[p.id]=[p.x,p.z];
@@ -27,6 +27,14 @@ export function installStory(K,guild,profiles){
  function begin(chapter){if(bout?.status==="active"||!nearby("theater")||K.wildRickshaw?.active)return;const next=startBout(state);if(!next)return;bout=next;boutChapter=chapter;save();render();}
  function turn(move){if(!bout||bout.status!=="active"||!nearby("theater"))return;const before=bout.status;bout=playBoutTurn(state,bout,move);save();
   if(bout.status!==before){state.hp=Math.max(1,bout.player);if(bout.status==="won"){state.wins++;if(boutChapter)complete("theater",{won:true});else{change(()=>{award(state,25);return true;});message=L("연무 승리! 경험치 +25","Sparring win! XP +25");}}else message=L("연무 종료. 연락소에서 휴식할 수 있습니다.","Bout ended. Rest at the office.");save();}render();}
+ function playPaper(move){
+  if(!nearby("park")||K.wildRickshaw?.active)return;
+  let result;
+  change(()=>{result=paperTurn(state,"park",move);return !!result;});
+  if(!result)return;
+  message=result.status==="won"?L("딱지 대결 승리! 경험치와 신뢰 획득.","Paper game won! XP and trust earned."):result.status==="lost"?L("아쉽다! 두 번 뒤집으면 승리. 다시 도전할 수 있어요.","Two flips needed to win. Try again."):result.hit?L("뒤집기 성공!","Tile flipped!"):L("뒤집지 못했다.","The tile did not flip.");
+  render();
+ }
  function render(){
   dialog.replaceChildren();el("h2",L("종로 1938 · 인물 기록","Jongno 1938 · Chronicle"));
   if(!state.role){el("p",L("첫 역할을 선택하세요. 모든 이야기는 창작입니다.","Choose your role. All story scenes are fictional."));for(const [id,r] of Object.entries(ROLES))button(L(...r.name)+" · "+L(...statNames[r.bonus])+" +1",()=>{change(()=>chooseRole(state,id,guild.state.completed));render();},false,"role-"+id);}
@@ -50,7 +58,24 @@ export function installStory(K,guild,profiles){
      if(c.type==="spar")button(L("친선 연무 시작","Start friendly bout"),()=>begin(true),!nearby("theater")||!canStartBout(state)||!!K.wildRickshaw?.active,"story-bout");
     }else el("h3",L("종로의 새 얼굴 — 본편 완료","A new face in Jongno — Story complete"));
     const available=EVENTS.filter(e=>!state.events.includes(e.id)&&nearby(e.site));
-    for(const e of available){el("h3",L(...e.title));el("p",L(...e.scene));e.choices.forEach((c,i)=>button(L(...c.label),()=>{if(change(()=>resolveEvent(state,e.id,i,e.site))){message=L("사건 해결!","Episode resolved!");announce(message);}render();},false,"event-"+e.id+"-"+i));}
+    for(const e of available){
+     el("h3",L(...e.title));el("p",L(...e.scene));
+     if(e.id==="paper-bout"){
+      el("p",L("선택형 코미디 · 3회 중 2회 뒤집으면 승리. 시작 기력 6.","Optional comedy · Flip two of three tiles to win. Costs 6 stamina."));
+      el("p",L("가벼운 딱지는 가볍게, 들린 모서리는 모서리치기, 거친 바닥은 힘차게.","Light tile: tap; raised edge: edge hit; rough ground: strong hit."));
+      if(state.paper){
+       el("p",L("라운드 ","Round ")+(state.paper.round+1)+"/3 · "+L("성공 ","Flips ")+state.paper.score);
+       el("p",L(...PAPER_ROUNDS[state.paper.round].hint));
+       const labels={tap:["가볍게 치기","Light tap"],edge:["모서리 치기","Edge hit"],power:["힘차게 치기","Strong hit"]};
+       for(const m of PAPER_MOVES)button(L(...labels[m]),()=>playPaper(m),!!K.wildRickshaw?.active,"paper-"+m);
+      }else{
+       button(L("딱지 대결 시작","Start paper game"),()=>{if(nearby("park")&&!K.wildRickshaw?.active&&change(()=>startPaper(state,"park")))message="";render();},state.stamina<6||!!K.wildRickshaw?.active,"event-paper-bout-0");
+       button(L(...e.choices[1].label),()=>{if(nearby(e.site)&&change(()=>resolveEvent(state,e.id,1,e.site)))message=L("사건 해결!","Episode resolved!");render();},false,"event-paper-bout-1");
+      }
+      continue;
+     }
+     e.choices.forEach((c,i)=>button(L(...c.label),()=>{if(nearby(e.site)&&change(()=>resolveEvent(state,e.id,i,e.site))){message=L("사건 해결!","Episode resolved!");announce(message);}render();},false,"event-"+e.id+"-"+i));
+    }
     el("p",L("골목 사건 ","Neighborhood episodes ")+state.events.length+"/"+EVENTS.length);
     const pending=EVENTS.filter(e=>!state.events.includes(e.id)&&!nearby(e.site));if(pending.length)el("p",L("다른 장소의 사건: ","Episodes elsewhere: ")+[...new Set(pending.map(e=>loc(e.site)))].join(" / "));
     el("p",L("명소 기록 ","Landmark stamps ")+state.stamps.length+"/7 · "+L("연무 승리 ","Sparring wins ")+state.wins);
