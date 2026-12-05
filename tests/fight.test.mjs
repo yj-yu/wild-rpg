@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {fighter,start,tick,phase,strike,result,input,consumeBuffer,roundWinner,scoreRound,teamWinner,selectTarget,inAttackArc,setGuardIntent,AI_STYLES,aiStyle,aiDecision} from "../gameplay/fight-state.mjs";
+import {fighter,start,tick,phase,strike,result,input,consumeBuffer,roundWinner,scoreRound,teamWinner,selectTarget,inAttackArc,setGuardIntent,AI_STYLES,aiStyle,aiDecision,aiAdvance} from "../gameplay/fight-state.mjs";
 const p=fighter(),e=fighter();
 assert(start(p,"jab"));assert.equal(p.stamina,93);assert(!start(p,"heavy"));assert.equal(phase(p),"windup");assert.equal(strike(p,e,1),null);
 tick(p,.1);tick(p,.03);assert.equal(phase(p),"active");assert.equal(strike(p,e,1),"hit");assert.equal(e.hp,91);assert.equal(strike(p,e,1),null);assert.equal(p.combo,1);
@@ -87,3 +87,23 @@ brain.stamina=100;brain.meter=100;assert.equal(aiDecision(brain,threat,1.4,"pres
 brain.stun=.2;assert.equal(aiDecision(brain,threat,1.4,"counter",0),"wait");
 brain.stun=0;brain.hp=0;assert.equal(aiDecision(brain,threat,1.4,"pressure",0),"wait");
 console.log("fictional rival styles, crew specialties, defensive decisions and stamina limits passed");
+
+// Range-aware rival decisions and distinct movement personalities use the same action rules.
+const spacing=fighter(),stationary=fighter();
+assert.equal(aiAdvance(spacing,1.4,"pressure"),1);
+assert.equal(aiAdvance(spacing,1.4,"counter"),0);
+assert.equal(aiAdvance(spacing,1.4,"footwork"),0);
+assert.equal(aiAdvance(spacing,.8,"footwork"),-.65);
+assert.equal(aiAdvance(spacing,.8,"pressure"),0);
+assert.equal(aiAdvance(spacing,0,"footwork"),0);
+assert.equal(aiAdvance(spacing,NaN,"counter"),0);
+assert.equal(aiDecision(spacing,stationary,1.7,"pressure",2),"heavy");
+assert.equal(aiDecision(spacing,stationary,1.7,"pressure",0),"wait");
+assert.equal(aiDecision(spacing,stationary,1.8,"pressure",2),"wait");
+spacing.meter=100;assert.equal(aiDecision(spacing,stationary,2,"pressure",0),"special");
+assert.equal(aiDecision(spacing,stationary,2.2,"pressure",0),"wait");
+assert.equal(aiDecision(spacing,stationary,2,"pressure",0,true),"wait");
+assert.equal(new Set(Object.values(AI_STYLES).map(x=>x.jacket)).size,3);
+assert(start(spacing,"jab"));assert.equal(aiAdvance(spacing,3,"pressure"),0);
+const guarding=fighter();setGuardIntent(guarding,true);assert.equal(aiAdvance(guarding,3,"counter"),0);
+console.log("rival spacing, attack-specific ranges and original costume palette passed");

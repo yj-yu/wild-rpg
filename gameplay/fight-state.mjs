@@ -103,9 +103,9 @@ export function inAttackArc(yaw,dx,dz,halfAngle=Math.PI/3){
 // Original fictional sparring styles: the same actions, costs and hit rules for all actors.
 // A decision is made on a bounded cadence, not by reading the player's raw input.
 export const AI_STYLES=Object.freeze({
- pressure:Object.freeze({label:Object.freeze(["압박형","Pressure"]),pattern:Object.freeze(["jab","jab","heavy"]),pause:.48,speed:1.9}),
- counter:Object.freeze({label:Object.freeze(["반격형","Counter"]),pattern:Object.freeze(["jab","heavy","jab"]),pause:.66,speed:1.6}),
- footwork:Object.freeze({label:Object.freeze(["거리형","Footwork"]),pattern:Object.freeze(["jab","jab","jab","heavy"]),pause:.57,speed:1.8})
+ pressure:Object.freeze({label:Object.freeze(["압박형","Pressure"]),pattern:Object.freeze(["jab","jab","heavy"]),pause:.48,speed:1.9,spacing:1.12,jacket:"#684b39"}),
+ counter:Object.freeze({label:Object.freeze(["반격형","Counter"]),pattern:Object.freeze(["jab","heavy","jab"]),pause:.66,speed:1.6,spacing:1.48,jacket:"#42594c"}),
+ footwork:Object.freeze({label:Object.freeze(["거리형","Footwork"]),pattern:Object.freeze(["jab","jab","jab","heavy"]),pause:.57,speed:1.8,spacing:1.55,jacket:"#40536b"})
 });
 export function aiStyle(role,rank=0,slot=0){
  if(role==="brawler")return "pressure";
@@ -119,8 +119,18 @@ export function aiDecision(f,opponent,distance,style,turn,teammateAttacking=fals
  const threatening=opponent.move&&opponent.move!=="dodge"&&phase(opponent)==="windup"&&distance<=ACTIONS[opponent.move].range+.15;
  if(threatening&&style==="counter"&&f.stamina>=18)return "guard";
  if(threatening&&style==="footwork"&&f.stamina>=24)return "dodge";
- if(teammateAttacking||distance>ACTIONS.jab.range||f.stamina<12)return "wait";
+ if(teammateAttacking||f.stamina<12)return "wait";
  if(f.meter>=100&&f.stamina>=32&&distance<=ACTIONS.special.range)return "special";
  const choice=p.pattern[Math.max(0,Math.trunc(turn))%p.pattern.length]||"jab";
- return f.stamina>=ACTIONS[choice].cost+5?choice:"jab";
+ if(distance<=ACTIONS[choice].range&&f.stamina>=ACTIONS[choice].cost+5)return choice;
+ return distance<=ACTIONS.jab.range?"jab":"wait";
+}
+
+// Desired spacing is independent of attack eligibility; retreat only while free to move.
+export function aiAdvance(f,distance,style){
+ if(!Number.isFinite(distance)||distance<0||f.hp<=0||f.move||f.guard||f.stun>0)return 0;
+ const p=AI_STYLES[style]||AI_STYLES.pressure;
+ if(distance>p.spacing+.08)return 1;
+ if(style==="footwork"&&distance>.001&&distance<1.0)return -.65;
+ return 0;
 }

@@ -186,7 +186,7 @@ def build(out,geo):
  assert(await page.evaluate(()=>{const a=window.__g.wildFight.state.actors;return a.filter(x=>x.team===0).length===1&&a.filter(x=>x.team===1).length===2;}));
  await page.locator("#fight-exit").click();
  await page.locator("#b-team").click();await page.waitForFunction(()=>window.__g.wildFight.state?.mode==="team");
- assert(await page.evaluate(()=>{const a=window.__g.wildFight.state.actors;return a.filter(x=>x.team===0).length===3&&a.filter(x=>x.team===1).length===3&&new Set(a.filter(x=>x.team===1).map(x=>x.style)).size===3&&new Set(a.filter(x=>x.team===1).map(x=>x.name)).size===3;}),"Team rivals must have three distinct original identities and combat styles");
+ assert(await page.evaluate(()=>{const a=window.__g.wildFight.state.actors;return a.filter(x=>x.team===0).length===3&&a.filter(x=>x.team===1).length===3&&new Set(a.filter(x=>x.team===1).map(x=>x.style)).size===3&&new Set(a.filter(x=>x.team===1).map(x=>x.name)).size===3&&new Set(a.filter(x=>x.team===1).map(x=>x.jacket)).size===3&&a.filter(x=>x.team===1).every(x=>/^[0-9a-f]{6}$/.test(x.jacket));}),"Team rivals must have three distinct original identities, combat styles and rendered body-material colors");
  await page.waitForFunction(()=>window.__g.wildFight.state?.ready===0);
  const prevTarget=await page.evaluate(()=>window.__g.wildFight.state.target);
  if(name==="desktop")await page.keyboard.press("Tab");else await page.locator("#fight-target").click();
