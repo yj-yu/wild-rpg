@@ -167,6 +167,9 @@ def build(out,geo):
     fight_check="""await page.evaluate(()=>{const k=window.__g,p=k.wildStory.sites.theater;k.player.pos.set(p[0],k.hAt(...p),p[1]);k.player.clearInput();});
  await page.locator("#b-fight").click();await page.waitForFunction(()=>window.__g.wildFight.active);
  assert(await page.locator("#wild-fight-hud").isVisible());
+ await page.waitForFunction(()=>window.__g.wildFight.state?.ready===0);
+ assert(await page.locator("#fight-special").isDisabled());
+ assert(await page.evaluate(()=>window.__g.wildFight.state.score.round===0));
  if(name==="desktop")await page.keyboard.press("f");else await page.locator("#fight-jab").click();
  await page.waitForFunction(()=>window.__g.wildFight.state.player.stamina<window.__g.wildFight.state.player.maxStamina);
  await page.locator("#fight-exit").click();assert(await page.evaluate(()=>!window.__g.wildFight.active&&window.__g.wildFight.lastResult==="forfeit"));
