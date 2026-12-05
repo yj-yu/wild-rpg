@@ -26,7 +26,7 @@ K.onBuilt(()=>{
  const profiles=[
  {id:'duhan',name:'김두한 / Kim Du-han',role:'종로의 젊은 인물 / Young Jongno figure',x:-24,z:8,scale:1.03,width:1.08,coat:0x333c43,shirt:0xe3d7be,pants:0x36393d,hat:'fedora',style:'leader',line:'골목의 소문을 먼저 들어 보시오. 말보다 약속을 지키는 게 중요하오. / Listen before you promise.',task:'시라소니를 찾아 인사하기 / Meet Sirasoni',next:'sirasoni'},
  {id:'sirasoni',name:'시라소니 / Sirasoni',role:'과묵한 여행자 / Reserved traveler',x:0,z:-8,scale:1.05,width:.85,coat:0x6e6049,shirt:0xc8c1a7,pants:0x393b37,hat:'cap',style:'traveler',line:'서두를 것 없소. 길을 익히고 사람을 살피시오. / Learn the streets and watch the people.',task:'구마적에게 인사하기 / Meet Guma-jeok',next:'gumajeok'},
- {id:'gumajeok',name:'구마적 / Guma-jeok',role:'골목의 강인한 인물 / Formidable neighborhood figure',x:24,z:8,scale:1.13,width:1.28,coat:0x513b32,shirt:0xcbb49a,pants:0x342c29,hat:'none',style:'rival',line:'자, 실력은 말이 아니라 약속으로 보여 주게. 국밥 네 그릇이면 어떻겠나? / Show your resolve by keeping a promise. Four bowls of soup?',task:'세 인물 인사 완료 / Introductions complete',next:null}
+ {id:'gumajeok',name:'구마적 / Guma-jeok',role:'골목의 강인한 인물 / Formidable neighborhood figure',x:24,z:8,scale:1.13,width:1.28,coat:0x513b32,shirt:0xcbb49a,pants:0x342c29,hat:'none',style:'rival',line:'자, 실력은 말이 아니라 약속으로 보여 주게. / Show your resolve by keeping a promise.',task:'세 인물 인사 완료 / Introductions complete',next:null}
  ];
  // 공용 캐릭터(campus-avatar.js)가 있으면 이야기 인물도 같은 관절 리그로 세우고 wild-avatar.js가 시대 옷을 입힌다(예전 원기둥 인물은 걷어냄).
  function createRiggedFigure(p){const g=K.makeStudent('#'+p.coat.toString(16).padStart(6,'0'));g.name='wild-npc-'+p.id;g.userData.wildNpc=p.id;if(g.userData.bag)g.userData.bag.visible=false;g.position.set(p.x,K.hAt(p.x,p.z)+.05,p.z);g.scale.setScalar(p.scale);scene.add(g);const u=g.userData;return {p,g,head:u.torso||new THREE.Object3D(),arms:[u.armL,u.armR],legs:[u.legL,u.legR]};}
@@ -38,6 +38,7 @@ K.onBuilt(()=>{
  function updatePeople(t){for(const [i,n] of people.entries()){const dx=player.position.x-n.g.position.x,dz=player.position.z-n.g.position.z,d=Math.hypot(dx,dz);if(d<12)n.g.rotation.y=Math.atan2(dx,dz);else n.g.rotation.y=i===1?0:Math.PI;const sway=Math.sin(t*1.65+i*1.9);n.head.rotation.z=sway*.025;n.arms[0].rotation.x=sway*.045;n.arms[1].rotation.x=-sway*.045;n.g.position.y=K.hAt(n.p.x,n.p.z)+.05+sway*.009;}
  if(K.wildRickshaw?.active){goal.textContent='인력거 운행 / Rickshaw — WASD / E 내리기 Exit';return;}
  if(K.wildRickshaw?.nearest?.distance<3.6){goal.textContent=K.wildRickshaw.nearest.id==='rival'?'E 라이벌 인력거 인수 / Take rival cart (fictional)':'E 인력거 운행 / Drive rickshaw';return;}
+ const bookPrompt=K.wildStory?.bookPrompt();if(bookPrompt){goal.textContent=bookPrompt;return;}
  if(t>dialogueUntil){const {nearest,d}=closestPerson(),target=profiles.find(p=>p.id===activeMeet);goal.textContent=d<4?nearest.p.name+' — E 대화 / Talk':target?'다음 인물 / Next: '+target.name+' ('+Math.round(Math.hypot(player.position.x-target.x,player.position.z-target.z))+'m)':'세 인물 인사 완료 / Explore Jongno';}}
 
 

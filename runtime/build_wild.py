@@ -169,9 +169,9 @@ def build(out,geo):
  // Actual dialog controls, with QA staging at the three existing world locations.
  const goBook=async site=>{await page.evaluate(site=>{const k=window.__g,p=k.wildStory.sites[site];k.player.pos.set(p[0],k.hAt(...p),p[1]);k.player.clearInput();},site);await page.locator("#b-story").click();};
  await goBook("market");assert(await chronicle.locator("#event-book-paper-0").count()===0,"Book route unlocked out of order");await chronicle.locator("#story-close").click();
- await goBook("theater");await chronicle.locator("#event-book-request-1").click();await chronicle.locator("#story-close").click();
- await goBook("market");await chronicle.locator("#event-book-paper-0").click();await chronicle.locator("#story-close").click();
- await goBook("hq");await chronicle.locator("#event-book-return-1").click();
+ await goBook("theater");assert(await page.evaluate(()=>{const k=window.__g,a=k.wildStory.bookActors.teacher,m=k.scene.getObjectByName("wild-book-teacher");return a.site==="theater"&&a.visible&&m?.visible&&m.userData.wildNpc==="book-teacher"&&Math.hypot(k.player.pos.x-a.position[0],k.player.pos.z-a.position[2])<=4;}),"Teacher rig not present at theater");await chronicle.locator("#event-book-request-1").click();await chronicle.locator("#story-close").click();
+ await goBook("market");assert(await page.evaluate(()=>{const a=window.__g.wildStory.bookActors;return !a.teacher.visible&&a.merchant.visible&&a.merchant.site==="market";}),"Book cast stage after request incorrect");await chronicle.locator("#event-book-paper-0").click();await chronicle.locator("#story-close").click();
+ await goBook("hq");assert(await page.evaluate(()=>{const k=window.__g,a=k.wildStory.bookActors;return Object.values(a).every(x=>x.visible&&x.site==="hq"&&Math.hypot(k.player.pos.x-x.position[0],k.player.pos.z-x.position[2])<=4);}),"Book cast not assembled at office");await chronicle.locator("#event-book-return-1").click();
  assert(await page.evaluate(()=>{const s=JSON.parse(localStorage.getItem("etaverse.wild-rpg.story.v1"));return ["book-request","book-paper","book-return"].every(id=>s.events.includes(id));}),"Book route save missing");
  assert(await chronicle.locator("#event-book-return-1").count()===0,"Book route reward repeated");await chronicle.locator("#story-close").click();
  console.log(name,"bookshop route UI, prerequisites and save passed");

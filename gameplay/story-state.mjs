@@ -26,6 +26,14 @@ export const EVENTS=[
  {id:"book-paper",site:"market",requires:"book-request",title:["한서윤의 작은 책방 2 — 종이","Han Seo-yun’s little bookshop 2 — Paper"],scene:["[창작] 최문식은 남은 종이를 내어 준다. 작은 공책에 어떤 내용을 넣을지 의견을 묻는다. 선택 후 연락소로 가져가자.","[Fiction] Choi offers spare paper and asks what the notebooks should contain. Decide, then take them to the office."],choices:[{label:["시장과 거리의 일상 낱말","Everyday words from the street and market"],xp:25,trust:2},{label:["아이들이 읽을 짧은 이야기","Short stories for children"],xp:25,trust:2}]},
  {id:"book-return",site:"hq",requires:"book-paper",title:["한서윤의 작은 책방 3 — 함께 읽기","Han Seo-yun’s little bookshop 3 — Reading together"],scene:["[창작] 연락소에서 한서윤과 최문식이 함께 공책을 정리한다. 아이들이 어렵지 않게 읽을 방법을 고른다. 이 사건과 인물은 역사 기록이 아닌 창작이다.","[Fiction] Han and Choi sort the notebooks at the office. Choose an accessible way for children to read. These characters and events are invented, not documented history."],choices:[{label:["낱말과 그림을 함께 넣는다","Pair words with pictures"],xp:45,trust:3},{label:["서로 읽어 주는 시간을 마련한다","Arrange time to read together"],xp:45,trust:3}]}
 ];
+// Fictional scene blocking, not an asserted historical itinerary. Existing saves determine the cast.
+export function bookCast(s){
+ const done=new Set(s.events||[]);
+ return {
+  teacher:done.has("book-paper")?"hq":done.has("book-request")?null:"theater",
+  merchant:done.has("book-paper")?"hq":"market"
+ };
+}
 export function eventAvailable(s,e){
  return !!s.role&&!!e&&!s.events.includes(e.id)&&(!e.requires||s.events.includes(e.requires));
 }

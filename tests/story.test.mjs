@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {CHAPTERS,EVENTS,BOOK_ROUTE,eventAvailable,initial,restore,chooseRole,finish,visit,spend,award,xpNeed,newBout,intent,boutTurn,resolveEvent,maxHP,canStartBout,startBout,playBoutTurn,startPaper,paperTurn,checkpointArena} from "../gameplay/story-state.mjs";
+import {CHAPTERS,EVENTS,BOOK_ROUTE,bookCast,eventAvailable,initial,restore,chooseRole,finish,visit,spend,award,xpNeed,newBout,intent,boutTurn,resolveEvent,maxHP,canStartBout,startBout,playBoutTurn,startPaper,paperTurn,checkpointArena} from "../gameplay/story-state.mjs";
 let s=initial();
 assert(!finish(s,"duhan",{choice:0}));
 assert(chooseRole(s,"runner",3));assert.equal(s.stats.agility,2);assert(!chooseRole(s,"fighter"));
@@ -73,3 +73,12 @@ console.log("arena checkpoint, no healing, invalid input and reload without rewa
  assert.deepEqual(restore(JSON.parse(JSON.stringify(reader))),reader);
  assert.deepEqual(restore({...initial(),role:"runner",events:[second,third]}).events,[]);
  console.log("bookshop route prerequisite, location, save, reward and duplicate prevention passed");
+
+// Fictional cast follows the saved route stage, without introducing another save key.
+let castState=initial();assert.deepEqual(bookCast(castState),{teacher:"theater",merchant:"market"});
+chooseRole(castState,"runner");assert(resolveEvent(castState,"book-request",0,"theater"));
+assert.deepEqual(bookCast(castState),{teacher:null,merchant:"market"});
+castState=restore(JSON.parse(JSON.stringify(castState)));
+assert(resolveEvent(castState,"book-paper",0,"market"));assert.deepEqual(bookCast(castState),{teacher:"hq",merchant:"hq"});
+assert(resolveEvent(castState,"book-return",0,"hq"));assert.deepEqual(bookCast(restore(castState)),{teacher:"hq",merchant:"hq"});
+console.log("bookshop cast stage and save restoration passed");
