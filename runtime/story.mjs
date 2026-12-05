@@ -1,0 +1,82 @@
+import {ROLES,CHAPTERS,STATS,MOVES,xpNeed,initial,restore,maxHP,maxStamina,chooseRole,spend,visit,finish,award,newBout,intent,boutTurn} from './gameplay/story-state.mjs';
+export function installStory(K,guild,profiles){
+ const T=K.T,P=K.player,L=window.I18N.L,key="etaverse.wild-rpg.story.v1",sites={...guild.sites};
+ for(const p of profiles)sites[p.id]=[p.x,p.z];
+ const names={hq:["우미관 연락소","Umigwan office"],market:["동대문시장","Dongdaemun market"],park:["탑골공원","Tapgol Park"],theater:["단성사","Danseongsa"],duhan:["김두한","Kim Du-han"],sirasoni:["시라소니","Sirasoni"],gumajeok:["구마적","Guma-jeok"]},statNames={strength:["힘","Strength"],agility:["민첩","Agility"],insight:["통찰","Insight"]},moveNames={guard:["방어","Guard"],feint:["속임 동작","Feint"],strike:["연습 타격","Practice strike"]};
+ let state=initial(),bout=null,boutChapter=false,message="",dirty=0,uiTime=1,last=[P.pos.x,P.pos.z],lastRide=null;
+ try{state=restore(JSON.parse(localStorage.getItem(key)));}catch{}
+ const save=()=>{try{localStorage.setItem(key,JSON.stringify(state));}catch{}dirty=0;};
+ const current=()=>CHAPTERS[state.chapter]||null;
+ const loc=id=>L(...names[id]);
+ const distance=id=>Math.hypot(P.pos.x-sites[id][0],P.pos.z-sites[id][1]);
+ const nearby=id=>distance(id)<=((["duhan","sirasoni","gumajeok"].includes(id))?6:11);
+ const announce=(text)=>K.toast(text);
+ const change=(fn)=>{const old=state.level;const ok=fn();if(ok){save();if(state.level>old)announce(L("레벨 업! Lv.","Level up! Lv.")+state.level);}return ok;};
+ const dialog=document.createElement("dialog");dialog.id="wild-story";dialog.style.cssText="width:min(480px,94vw);max-height:80dvh;overflow:auto;background:#211c18;color:#f4e8d3;border:1px solid #a78a58;border-radius:10px;padding:18px";
+ document.body.append(dialog);
+ dialog.addEventListener("close",()=>{P.clearInput();save();});
+ const el=(tag,text,parent=dialog)=>{const e=document.createElement(tag);e.textContent=text;parent.append(e);return e;};
+ const button=(text,fn,disabled=false,id)=>{const e=el("button",text);e.type="button";e.disabled=disabled;if(id)e.id=id;e.style.cssText="margin:4px;padding:10px;background:#57402c;color:#f9ead0;border:1px solid #a88d64;border-radius:5px";e.onclick=fn;return e;};
+ function complete(site,opts={}){if(!nearby(site))return false;const c=current();if(!c)return false;
+  const ok=change(()=>finish(state,site,{guildCompleted:guild.state.completed,...opts}));
+  if(ok){message=L("챕터 완료! 경험치 +","Chapter complete! XP +")+c.xp;announce(message);}return ok;
+ }
+ function begin(chapter){if(!state.role||bout?.status==="active"||state.hp<20||!nearby("theater"))return;state.stamina=Math.max(0,state.stamina-8);bout=newBout(state);boutChapter=chapter;render();}
+ function turn(move){if(!bout||bout.status!=="active")return;const before=bout.status;bout=boutTurn(bout,move,state.stats);
+  if(bout.status!==before){state.hp=Math.max(1,bout.player);if(bout.status==="won"){state.wins++;if(boutChapter)complete("theater",{won:true});else{change(()=>{award(state,25);return true;});message=L("연무 승리! 경험치 +25","Sparring win! XP +25");}}else message=L("연무 종료. 연락소에서 휴식할 수 있습니다.","Bout ended. Rest at the office.");save();}render();}
+ function render(){
+  dialog.replaceChildren();el("h2",L("종로 1938 · 인물 기록","Jongno 1938 · Chronicle"));
+  if(!state.role){el("p",L("첫 역할을 선택하세요. 모든 이야기는 창작입니다.","Choose your role. All story scenes are fictional."));for(const [id,r] of Object.entries(ROLES))button(L(...r.name)+" · "+L(...statNames[r.bonus])+" +1",()=>{change(()=>chooseRole(state,id,guild.state.completed));render();},false,"role-"+id);}
+  else{
+   el("p",L(...ROLES[state.role].name)+"  Lv."+state.level+" · XP "+state.xp+"/"+xpNeed(state.level)+" · "+L("신뢰","Trust")+" "+state.trust);
+   el("p","HP "+Math.ceil(state.hp)+"/"+maxHP(state)+" · "+L("기력","Stamina")+" "+Math.ceil(state.stamina)+"/"+maxStamina(state));
+   for(const k of STATS)button(L(...statNames[k])+" "+state.stats[k]+" +",()=>{change(()=>spend(state,k));render();},state.points===0||state.stats[k]>=101,"stat-"+k);
+   el("p",L("남은 능력치 포인트: ","Unspent stat points: ")+state.points);
+   if(bout?.status==="active"){
+    el("h3",L("친선 연무","Friendly sparring"));el("p","HP "+bout.player+" / "+L("상대","Rival")+" "+bout.rival+" · "+L("기력","Energy")+" "+bout.energy);
+    el("p",L("상대의 다음 자세: ","Rival's next stance: ")+L(...moveNames[intent(bout)]));
+    el("p",L("방어는 타격, 속임 동작은 방어, 타격은 속임 동작에 유리.","Guard beats strike; feint beats guard; strike beats feint."));
+    for(const move of MOVES)button(L(...moveNames[move]),()=>turn(move),bout.energy<(move==="strike"?2:move==="feint"?1:0),"move-"+move);
+    button(L("연무 포기","End bout"),()=>{state.hp=Math.max(1,bout.player);bout=null;save();render();});
+   }else{
+    const c=current();
+    if(c){el("h3",L(...c.title));el("p",L(...c.prompt));el("p",loc(c.site)+" · "+Math.round(distance(c.site))+"m");
+     if(c.type==="choice")c.options.forEach((o,i)=>button(L(...o),()=>{complete(c.site,{choice:i});render();},!nearby(c.site),"story-choice-"+i));
+     if(c.type==="guild"){el("p",L("신규 의뢰 완료: ","New contracts: ")+Math.max(0,guild.state.completed-state.guildBase)+"/1");button(L("장부 열기","Open ledger"),()=>{dialog.close();guild.open();});button(L("챕터 완료","Finish chapter"),()=>{complete(c.site);render();},!nearby(c.site)||guild.state.completed<=state.guildBase,"story-finish");}
+     if(c.type==="ride"){el("p",Math.floor(state.ride)+" / 120 m");button(L("운행 기록 제출","Submit ride record"),()=>{complete(c.site);render();},!nearby(c.site)||state.ride<120,"story-finish");}
+     if(c.type==="spar")button(L("친선 연무 시작","Start friendly bout"),()=>begin(true),!nearby("theater")||state.hp<20,"story-bout");
+    }else el("h3",L("종로의 새 얼굴 — 본편 완료","A new face in Jongno — Story complete"));
+    el("p",L("명소 기록 ","Landmark stamps ")+state.stamps.length+"/7 · "+L("연무 승리 ","Sparring wins ")+state.wins);
+    button(L("친선 연무","Friendly sparring"),()=>begin(false),!nearby("theater")||state.hp<20,"repeat-bout");
+    button(L("연락소에서 휴식","Rest at office"),()=>{state.hp=maxHP(state);state.stamina=maxStamina(state);save();render();},!nearby("hq"),"story-rest");
+    const unvisited=Object.keys(sites).filter(id=>!state.stamps.includes(id));if(unvisited.length)el("p",L("미방문: ","Unvisited: ")+unvisited.map(loc).join(" / "));
+   }
+  }
+  if(message)el("p",message).setAttribute("role","status");button(L("닫기","Close"),()=>dialog.close(),false,"story-close");
+ }
+ function open(){P.clearInput();render();if(!dialog.open)dialog.showModal();}
+ K.addButton("b-story",L("인물","Story"),L("인물 성장·챕터","Character progression and chapters"),open);
+ const panel=document.createElement("div");panel.id="wild-rpg-hud";panel.style.cssText="position:absolute;top:12px;left:12px;margin-top:100px;max-width:min(250px,55vw);padding:8px 10px;background:#211c18df;color:#f4e8d3;border:1px solid #9c8051;border-radius:7px;font-size:12px;pointer-events:none";
+ const heading=el("strong","",panel),bars={};for(const [id,color] of [["hp","#b75c51"],["stamina","#789c68"],["xp","#c5a35c"]]){const line=el("div","",panel),label=el("span","",line),bar=el("div","",line);bar.style.cssText="height:4px;background:#41382f;border-radius:2px;margin:3px 0 5px;overflow:hidden";const fill=el("div","",bar);fill.style.cssText="height:100%;background:"+color+";width:0%";bars[id]={label,fill};}
+ const objective=el("div","",panel);document.getElementById("hud").append(panel);
+ const updateBar=(id,label,value,max)=>{bars[id].label.textContent=label+" "+Math.floor(value)+"/"+max;bars[id].fill.style.width=Math.max(0,Math.min(100,value/max*100))+"%";};
+ const marker=new T.Sprite(new T.SpriteMaterial({color:0xe9be65,depthTest:false,depthWrite:false}));marker.scale.set(.28,.8,1);marker.visible=false;K.scene.add(marker);
+ K.onFrame(dt=>{
+  const c=current(),p=P.pos,ride=K.wildRickshaw?.active;
+  if(state.role&&!dialog.open&&!document.querySelector("dialog[open]")){
+   if(ride&&ride===lastRide){const d=Math.hypot(p.x-last[0],p.z-last[1]);if(d<4)state.ride=Math.min(1000000,state.ride+d);}
+   if(!ride&&P.run&&P.speed>1)state.stamina=Math.max(0,state.stamina-dt*2.7);else state.stamina=Math.min(maxStamina(state),state.stamina+dt*1.7);
+   K.speedMul=(state.stamina<10?.72:1)*(1+Math.min(10,state.stats.agility-1)*.018);
+   for(const id of Object.keys(sites))if(nearby(id)&&!state.stamps.includes(id)){if(change(()=>visit(state,id)))announce(L("명소 기록 +15 XP: ","Landmark +15 XP: ")+loc(id));}
+  }
+  last=[p.x,p.z];lastRide=ride;dirty+=dt;uiTime+=dt;if(dirty>5)save();if(uiTime<.25)return;uiTime=0;
+  heading.textContent=state.role?L(...ROLES[state.role].name)+" · Lv."+state.level:L("역할 선택: 인물 메뉴","Choose a role: Story menu");
+  updateBar("hp","HP",state.hp,maxHP(state));updateBar("stamina",L("기력","STA"),state.stamina,maxStamina(state));updateBar("xp","XP",state.xp,xpNeed(state.level));
+  objective.textContent=c?L(...c.title)+" · "+Math.round(distance(c.site))+"m":L("본편 완료 / 자유 활동","Story complete / Free activities");
+  marker.visible=!!state.role&&!!c&&distance(c.site)<110;if(marker.visible){const [x,z]=sites[c.site];marker.position.set(x,K.hAt(x,z)+3.1,z);}
+ });
+ K.wildStory={get state(){return restore(state)},get sites(){return structuredClone(sites)},open,interact(){const c=current();if(!state.role&&nearby("hq")){open();return true;}if(c&&nearby(c.site)&&c.type!=="guild"){open();return true;}return false;}};
+ // The marker is also drawn on the existing minimap (via build adapter).
+ K.wildQuestTarget=()=>{const c=current();if(!state.role||!c)return null;const target=c.type==="guild"&&guild.target?guild.target.site:c.site;return sites[target]||null;};
+ return K.wildStory;
+}
