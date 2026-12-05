@@ -244,6 +244,24 @@ def build(out,geo):
 
  if(name==="desktop"){await page.keyboard.down("w");try{await cartMoved();}finally{await page.keyboard.up("w");}}
  else {const b=await page.locator("#stick").boundingBox(),cdp=await page.context().newCDPSession(page);await cdp.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{x:Math.round(b.x+b.width/2),y:Math.round(b.y+b.height*.17),id:1}]});try{await cartMoved();}finally{await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});await cdp.detach();}}
+ // Stage a collision-free test location, but use real keyboard/touch input for every turn.
+ const steeringSpot=await page.evaluate(()=>{const k=window.__g,c=k.vehicles.active,p=k.player;const safe=(x,z)=>!p.blocked(x,z)&&!k.vehicles.occupiedAt(x,z);
+  for(let radius=0;radius<=100;radius+=4){for(let i=0;i<24;i++){const a=i*Math.PI/12,x=c.x+Math.cos(a)*radius,z=c.z+Math.sin(a)*radius;
+   if(!safe(x,z))continue;let clear=true;for(let j=0;j<16;j++){const b=j*Math.PI/8;for(const r of [1.8,3.5])if(!safe(x+Math.cos(b)*r,z+Math.sin(b)*r)){clear=false;break;}if(!clear)break;}
+   if(clear)return [x,z];}}
+  return null;
+ });
+ assert(steeringSpot,"No open steering QA fixture near practice cart");
+ const resetCart=()=>page.evaluate(([x,z])=>{const k=window.__g,c=k.vehicles.active;c.x=x;c.z=z;c.yaw=0;c.v=0;k.player.pos.set(x,k.hAt(x,z),z);k.player.yaw=0;k.player.cam.yaw=Math.PI;k.player.clearInput();},steeringSpot);
+ const turn=async(side)=>{
+  await resetCart();
+  const sign=side==="left"?1:-1;
+  const turned=()=>page.waitForFunction(sign=>{const k=window.__g,c=k.wildRickshaw.carts.find(c=>c.id==="practice"),a=Math.atan2(Math.sin(c.yaw),Math.cos(c.yaw));return sign*a>.09;},sign,{timeout:15000});
+  if(name==="desktop"){const key=side==="left"?"a":"d";await page.keyboard.down("w");await page.keyboard.down(key);try{await turned();}finally{await page.keyboard.up(key);await page.keyboard.up("w");}}
+  else{const b=await page.locator("#stick").boundingBox(),cdp=await page.context().newCDPSession(page);await cdp.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{x:Math.round(b.x+b.width*(side==="left"?.24:.76)),y:Math.round(b.y+b.height*.24),id:2}]});try{await turned();}finally{await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});await cdp.detach();}}
+ };
+ await turn("left");await turn("right");
+ console.log(name,"real forward-left and forward-right rickshaw input passed");
  await interact();await page.waitForFunction(()=>window.__g.wildRickshaw.active===null);
  assert(await page.evaluate(()=>!window.__g.player.blocked(window.__g.player.pos.x,window.__g.player.pos.z)));
  """
