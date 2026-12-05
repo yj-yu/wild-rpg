@@ -175,6 +175,17 @@ def build(out,geo):
  assert(await page.evaluate(()=>{const s=JSON.parse(localStorage.getItem("etaverse.wild-rpg.story.v1"));return ["book-request","book-paper","book-return"].every(id=>s.events.includes(id));}),"Book route save missing");
  assert(await chronicle.locator("#event-book-return-1").count()===0,"Book route reward repeated");await chronicle.locator("#story-close").click();
  console.log(name,"bookshop route UI, prerequisites and save passed");
+ await goBook("park");assert(await chronicle.locator("#event-reading-circle-0").count()===0,"Reading circle unlocked early");await chronicle.locator("#story-close").click();
+ await goBook("hq");await chronicle.locator("#event-reading-plan-0").click();await chronicle.locator("#story-close").click();
+ await goBook("park");assert(await page.evaluate(()=>{const k=window.__g,a=k.wildStory.bookActors.teacher;return a.visible&&a.site==="park"&&Math.hypot(k.player.pos.x-a.position[0],k.player.pos.z-a.position[2])<=4;}),"Reading circle actor missing");
+ await chronicle.locator("#event-reading-circle-0").click();
+ assert(await page.evaluate(()=>{const k=window.__g,s=JSON.parse(localStorage.getItem("etaverse.wild-rpg.story.v1"));return s.events.includes("reading-plan")&&s.events.includes("reading-circle")&&k.wildStory.bookActors.teacher.site==="hq";}),"Reading circle completion not saved");
+ assert(await chronicle.locator("#event-reading-circle-0").count()===0,"Reading circle reward repeated");await chronicle.locator("#story-close").click();
+ console.log(name,"reading circle actor, location, choices and save passed");
+ await goBook("hq");await chronicle.locator("#story-close").click();
+ const perf=await page.evaluate(async()=>{const k=window.__g;const ts=[];for(let i=0;i<10;i++)ts.push(await new Promise(requestAnimationFrame));const intervals=ts.slice(1).map((v,i)=>v-ts[i]).sort((a,b)=>a-b);return {medianFrameMs:intervals[4],drawCalls:k.renderer.info.render.calls,triangles:k.renderer.info.render.triangles,geometries:k.renderer.info.memory.geometries,textures:k.renderer.info.memory.textures,position:k.player.pos.toArray(),camera:k.camera.position.toArray()};});
+ console.log(name,"office scene render sample",JSON.stringify(perf));
+ await page.screenshot({path:path.join(out,name+"-office-render.png")});
  
  """
     patch(test,'await page.screenshot({path:path.join(out,name+".png")});',story_check+'await page.screenshot({path:path.join(out,name+".png")});')

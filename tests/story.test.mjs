@@ -11,11 +11,11 @@ let b=newBout(s);const counter={strike:"guard",guard:"feint",feint:"strike"};for
 assert.equal(b.status,"won");assert(finish(s,"theater",{won:true}));
 assert(!finish(s,"hq"));s.ride=120;assert(finish(s,"hq"));assert(finish(s,"gumajeok",{choice:0}));assert.equal(s.chapter,CHAPTERS.length);assert(!finish(s,"gumajeok",{choice:1}));
 assert(visit(s,"market"));assert(!visit(s,"market"));
-assert(!resolveEvent(s,"ledger",0,"hq"));assert(resolveEvent(s,"ledger",0,"market"));assert(!resolveEvent(s,"ledger",0,"market"));assert.equal(s.events.length,1);assert.equal(EVENTS.length,11);
+assert(!resolveEvent(s,"ledger",0,"hq"));assert(resolveEvent(s,"ledger",0,"market"));assert(!resolveEvent(s,"ledger",0,"market"));assert.equal(s.events.length,1);assert.equal(EVENTS.length,13);
 assert.deepEqual(restore(JSON.parse(JSON.stringify(s))),s);
 assert.equal(restore({version:1,level:999,stats:{strength:-100},hp:-1}).level,50);
 assert.equal(restore({version:1,hp:-1}).hp,1);
-console.log("story progression, 6 chapters, 11 side events and sparring passed");
+console.log("story progression, 6 chapters, 13 side events and sparring passed");
 
 // Persist fatigue and damage before a player can close/reload the chronicle.
 let f=initial();assert.equal(startBout(f),null);assert(chooseRole(f,"fighter"));
@@ -68,7 +68,7 @@ console.log("arena checkpoint, no healing, invalid input and reload without rewa
  assert(!resolveEvent(reader,second,2,"market"));assert(resolveEvent(reader,second,0,"market"));
  reader=restore(JSON.parse(JSON.stringify(reader)));assert(eventAvailable(reader,evt(third)));
  assert(!resolveEvent(reader,third,0,"market"));assert(resolveEvent(reader,third,1,"hq"));
- assert.equal(reader.xp,90);assert.equal(reader.trust,7);assert(BOOK_ROUTE.every(id=>reader.events.includes(id)));
+ assert.equal(reader.xp,90);assert.equal(reader.trust,7);assert(BOOK_ROUTE.slice(0,3).every(id=>reader.events.includes(id)));
  assert(!resolveEvent(reader,third,1,"hq"));assert(!eventAvailable(reader,evt(third)));
  assert.deepEqual(restore(JSON.parse(JSON.stringify(reader))),reader);
  assert.deepEqual(restore({...initial(),role:"runner",events:[second,third]}).events,[]);
@@ -82,3 +82,23 @@ castState=restore(JSON.parse(JSON.stringify(castState)));
 assert(resolveEvent(castState,"book-paper",0,"market"));assert.deepEqual(bookCast(castState),{teacher:"hq",merchant:"hq"});
 assert(resolveEvent(castState,"book-return",0,"hq"));assert.deepEqual(bookCast(restore(castState)),{teacher:"hq",merchant:"hq"});
 console.log("bookshop cast stage and save restoration passed");
+
+ // Follow-up is an actual location-gated continuation, compatible with an existing three-stage save.
+ assert(!resolveEvent(reader,"reading-circle",0,"park"));
+ assert(!resolveEvent(reader,"reading-plan",0,"market"));
+ assert(resolveEvent(reader,"reading-plan",1,"hq"));
+ assert.equal(bookCast(reader).teacher,"park");
+ assert(!resolveEvent(reader,"reading-plan",1,"hq"));
+ reader=restore(JSON.parse(JSON.stringify(reader)));
+ assert.equal(bookCast(reader).teacher,"park");
+ assert(!resolveEvent(reader,"reading-circle",0,"hq"));
+ assert(resolveEvent(reader,"reading-circle",0,"park"));
+ assert.equal(bookCast(reader).teacher,"hq");
+ assert.equal(reader.trust,12);
+ assert.equal(reader.level,2);
+ assert.equal(reader.xp,30);
+ assert(!resolveEvent(reader,"reading-circle",0,"park"));
+ assert(BOOK_ROUTE.every(id=>reader.events.includes(id)));
+ assert.deepEqual(restore({...initial(),role:"runner",events:["reading-circle","reading-plan"]}).events,[]);
+ assert.deepEqual(restore(reader),reader);
+ console.log("reading circle location, save compatibility and one-time rewards passed");

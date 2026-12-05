@@ -19,12 +19,24 @@ export function buildUmigwan1938(){
   add('mullion-'+x,x,7.22,-14.5,.08,2.2,.08,'wood');
   add('transom-'+x,x,7.7,-14.5,1.38,.08,.08,'wood');
   add('sill-'+x,x,6,-14.43,1.9,.17,.35,'stone');
+  // Layered timber sash, lintel drip and sill lip: original illustrative joinery.
+  // All pieces stay within the existing facade envelope; no collision change.
+  for(const side of [-1,1])add('sash-stile-'+x+'-'+side,x+side*.64,7.22,-14.52,.10,2.2,.09,'wood');
+  for(const yy of [6.17,8.27])add('sash-rail-'+x+'-'+yy,x,yy,-14.52,1.38,.10,.09,'wood');
+  add('lintel-drip-'+x,x,8.56,-14.39,1.88,.13,.40,'cream-trim');
+  add('sill-lip-'+x,x,5.94,-14.57,1.96,.07,.16,'stone');
  }
  for(const x of [-3.5,0,3.5]){
   add('entrance-frame-'+x,x,2.25,-14.18,2.6,3.64,.4,'cream-trim');
   add('door-'+x,x,2.12,-14.43,2.15,3.3,.16,'wood');
   add('door-glass-'+x,x,2.62,-14.54,1.72,1.36,.08,'dark-glass');
   add('door-divider-'+x,x,2.12,-14.61,.09,3.3,.08,'wood');
+  for(const side of [-1,1]){
+   add('door-stile-'+x+'-'+side,x+side*.91,2.12,-14.61,.12,3.3,.08,'wood');
+   add('door-panel-'+x+'-'+side,x+side*.52,1.20,-14.54,.76,1.04,.09,'wood');
+   add('door-handle-'+x+'-'+side,x+side*.16,1.37,-14.65,.06,.16,.07,'bronze');
+  }
+  add('door-kickrail-'+x,x,.59,-14.59,2.12,.13,.10,'wood');
  }
  for(const x of [-8.8,8.8]){
   add('poster-frame-'+x,x,2.3,-14.2,1.85,2.55,.24,'wood');

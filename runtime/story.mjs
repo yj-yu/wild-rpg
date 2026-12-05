@@ -130,12 +130,13 @@ export function installStory(K,guild,profiles){
   last=[p.x,p.z];lastRide=ride;dirty+=dt;uiTime+=dt;if(dirty>5)save();if(uiTime<.25)return;uiTime=0;
   heading.textContent=state.role?L(...ROLES[state.role].name)+" · Lv."+state.level:L("역할 선택: 인물 메뉴","Choose a role: Story menu");
   updateBar("hp","HP",state.hp,maxHP(state));updateBar("stamina",L("기력","STA"),state.stamina,maxStamina(state));updateBar("xp","XP",state.xp,xpNeed(state.level));
-  const nextSite=c?.type==='guild'&&guild.target?guild.target.site:c?.site;
-  objective.textContent=c?L(...c.title)+" · "+Math.round(distance(nextSite))+"m":L("본편 완료 / 자유 활동","Story complete / Free activities");
-  marker.visible=!!state.role&&!!c&&distance(nextSite)<110;if(marker.visible){const [x,z]=sites[nextSite];marker.position.set(x,K.hAt(x,z)+3.1,z);}
+  const sideEvent=BOOK_ROUTE.map(id=>EVENTS.find(e=>e.id===id)).find(e=>eventAvailable(state,e));
+  const nextSite=c?.type==='guild'&&guild.target?guild.target.site:c?.site||sideEvent?.site;
+  objective.textContent=c?L(...c.title)+" · "+Math.round(distance(nextSite))+"m":sideEvent?L(...sideEvent.title)+" · "+Math.round(distance(nextSite))+"m":L("본편 완료 / 자유 활동","Story complete / Free activities");
+  marker.visible=!!state.role&&!!nextSite&&distance(nextSite)<110;if(marker.visible){const [x,z]=sites[nextSite];marker.position.set(x,K.hAt(x,z)+3.1,z);}
  });
  K.wildStory={checkpointArena(hp,stamina){if(checkpointArena(state,hp,stamina))save();},recordArena(outcome,hp,stamina,rank,chapterEligible=true,team=false){state.hp=Math.max(1,Math.min(maxHP(state),hp));state.stamina=Math.max(0,Math.min(maxStamina(state),stamina));if(outcome==="won"){state.wins++;const c=current();if(chapterEligible&&c?.type==="spar"){change(()=>finish(state,"theater",{won:true}));announce(L("실시간 연무 챕터 완료!","Real-time sparring chapter complete!"));}else change(()=>{award(state,(team?55:35)+rank*15);return true;});}save();},get state(){return restore(state)},get sites(){return structuredClone(sites)},get bookActors(){return Object.fromEntries(Object.entries(bookActors).map(([id,a])=>[id,{site:a.site,visible:a.mesh.visible,position:a.mesh.position.toArray()}]));},bookPrompt(){const e=EVENTS.find(e=>BOOK_ROUTE.includes(e.id)&&eventAvailable(state,e)&&eventNear(e));return e?L(...bookActorFor(e).name)+" — E "+L("대화 (창작 인물)","Talk (fictional character)"):null;},open,interact(){const c=current();if(!state.role&&nearby("hq")){open();return true;}if(c&&nearby(c.site)&&c.type!=="guild"){open();return true;}if(state.role&&EVENTS.some(e=>eventNear(e)&&eventAvailable(state,e))){open();return true;}return false;}};
  // The marker is also drawn on the existing minimap (via build adapter).
- K.wildQuestTarget=()=>{const c=current();if(!state.role||!c)return null;const target=c.type==="guild"&&guild.target?guild.target.site:c.site;return sites[target]||null;};
+ K.wildQuestTarget=()=>{const c=current();if(!state.role)return null;const side=BOOK_ROUTE.map(id=>EVENTS.find(e=>e.id===id)).find(e=>eventAvailable(state,e));const target=c?.type==="guild"&&guild.target?guild.target.site:c?.site||side?.site;return sites[target]||null;};
  return K.wildStory;
 }
