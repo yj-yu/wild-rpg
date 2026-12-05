@@ -1,14 +1,14 @@
 // Original interpretive streetcar overhead infrastructure, not measured 1938 geometry.
+import {sampleTramPath} from './tram-rails.mjs';
 export function wireLayout(path,height,clear=()=>true){
  if(!Array.isArray(path)||path.length<2||path.some(p=>!Array.isArray(p)||p.length!==2||!p.every(Number.isFinite)))throw Error('Invalid overhead route');
- const points=path.filter((p,i)=>!i||Math.hypot(p[0]-path[i-1][0],p[1]-path[i-1][1])>1e-6);
- if(points.length<2)throw Error('Empty overhead route');
+ const points=sampleTramPath(path,3);
  const top=points.map(([x,z])=>{const y=height(x,z)+5.3;if(!Number.isFinite(y))throw Error('Invalid contact height');return [x,y,z]});
- const cable=[],steel=[];let poles=0,walk=0,next=0;
+ const cable=[],steel=[];let poles=0,walk=0,next=0;const supportStations=[];
  for(let i=1;i<top.length;i++)cable.push([top[i-1],top[i]]);
  for(let i=0;i<points.length;i++){
    if(i)walk+=Math.hypot(points[i][0]-points[i-1][0],points[i][1]-points[i-1][1]);
-   if(walk<next)continue;next=walk+27;
+   if(walk+1e-6<next)continue;
    const p=points[i],a=points[Math.max(0,i-1)],b=points[Math.min(points.length-1,i+1)],dx=b[0]-a[0],dz=b[1]-a[1],d=Math.hypot(dx,dz);
    if(d<1e-6)continue;
    let support=null;
@@ -23,9 +23,9 @@ export function wireLayout(path,height,clear=()=>true){
    if(!support)continue;
    const {x,z,ground,y}=support,head=[p[0],y,p[1]];
    steel.push([[x,ground,z],[x,y,z]],[[x,y,z],head],[[x,y-1.05,z],[x+(p[0]-x)*.32,y,z+(p[1]-z)*.32]]);
-   cable.push([head,top[i]]);poles++;
+   cable.push([head,top[i]]);poles++;supportStations.push(walk);next=walk+27;
  }
- return {cable,steel,poles,routePoints:points.length};
+ return {cable,steel,poles,routePoints:points.length,supportStations};
 }
 export function buildOverheadWire(T,path,height,clear){
  const layout=wireLayout(path,height,clear),group=new T.Group();

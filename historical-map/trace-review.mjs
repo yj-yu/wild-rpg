@@ -1,4 +1,4 @@
-import {draftFeature} from './trace-geometry.mjs';
+import {draftFeature,restoreDraft,registrationResiduals} from './trace-geometry.mjs';
 const map=document.querySelector('#map'),status=document.querySelector('#status'),kind=document.querySelector('#kind'),ns='http://www.w3.org/2000/svg';
 const svg=(tag,attrs)=>{const e=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);return e};
 let points=[],features=[];
@@ -21,6 +21,8 @@ async function init(){
  document.querySelector('#remove').onclick=()=>{features.pop();draw()};
  document.querySelector('#finish').onclick=()=>{try{features.push(draftFeature(kind.value,points,w,h,bounds));points=[];draw()}catch(e){status.textContent=e.message}};
  document.querySelector('#export').onclick=()=>{if(!features.length){status.textContent='No completed features / 완성된 형상 없음';return}const data={schema:'wild-historical-trace-draft-v1',coordinateFrame:'local east x/south z metres; NOT WGS84 GeoJSON',sourceRasterSha256:provenance.historic.sha256,sourceId:'parcel1936Warper',bounds,dimensions:[w,h],historicalRegistrationIndependentlyVerified:false,features};const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='jongno-1936-draft.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+ document.querySelector('#import').onchange=async e=>{try{const f=e.target.files[0];if(!f)return;if(f.size>5000000)throw Error('Draft exceeds 5 MB');const restored=restoreDraft(JSON.parse(await f.text()),provenance.historic.sha256,w,h,bounds);if((features.length||points.length)&&!window.confirm('Replace current draft? / 현재 초안을 교체할까요?'))return;features=restored;points=[];draw();}catch(err){status.textContent=err.message;}finally{e.target.value='';}};
+ document.querySelector('#checks').onchange=async e=>{try{const f=e.target.files[0];if(!f)return;if(f.size>100000)throw Error('Check file exceeds 100 KB');const data=JSON.parse(await f.text());if(data.sourceRasterSha256!==provenance.historic.sha256)throw Error('Check file source mismatch');document.querySelector('#residuals').textContent=JSON.stringify(registrationResiduals(data.checks,w,h,bounds),null,2);}catch(err){document.querySelector('#residuals').textContent=err.message;}finally{e.target.value='';}};
  draw();
 }
 init().catch(e=>status.textContent='지도 미확보 / Raster unavailable: '+e.message);

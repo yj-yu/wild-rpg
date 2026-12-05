@@ -1,6 +1,6 @@
 // Original period track visual adapter; modern comparison route, not surveyed 1938 geometry.
-export function railSegments(path,height,step=3){
- if(!Array.isArray(path)||path.length<2||!Number.isFinite(step)||step<=0||path.some(p=>p.length!==2||!p.every(Number.isFinite)))throw Error('Invalid rail path');
+export function sampleTramPath(path,step=3){
+ if(!Array.isArray(path)||path.length<2||!Number.isFinite(step)||step<=0||path.some(p=>!Array.isArray(p)||p.length!==2||!p.every(Number.isFinite)))throw Error('Invalid rail path');
  const points=[path[0]];
  for(let i=1;i<path.length;i++){
    const a=path[i-1],b=path[i],d=Math.hypot(b[0]-a[0],b[1]-a[1]);
@@ -9,6 +9,10 @@ export function railSegments(path,height,step=3){
    for(let j=1;j<=n;j++)points.push([a[0]+(b[0]-a[0])*j/n,a[1]+(b[1]-a[1])*j/n]);
  }
  if(points.length<2)throw Error('Empty rail path');
+ return points;
+}
+export function railSegments(path,height,step=3){
+ const points=sampleTramPath(path,step);
  const segments=[];
  for(const side of [-.75,.75]){
    const line=points.map((p,i)=>{
