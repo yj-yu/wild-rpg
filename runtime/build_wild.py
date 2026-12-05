@@ -177,7 +177,21 @@ def build(out,geo):
  assert(await page.evaluate(()=>{const f=window.__g.wildFight.state,s=JSON.parse(localStorage.getItem("etaverse.wild-rpg.story.v1"));return s&&s.stamina<f.player.maxStamina&&s.stamina<=f.player.stamina+0.001;}),"Arena action cost not persisted before forfeit");
  await page.locator("#fight-exit").click();assert(await page.evaluate(()=>!window.__g.wildFight.active&&window.__g.wildFight.lastResult==="forfeit"));
  assert(!await page.locator("#wild-fight-controls").isVisible(),"Arena controls remained after forfeit");
- console.log(name,"arena input, meter lock and control visibility passed");
+ await page.locator("#b-brawl").click();await page.waitForFunction(()=>window.__g.wildFight.state?.mode==="brawl");
+ assert(await page.evaluate(()=>{const a=window.__g.wildFight.state.actors;return a.filter(x=>x.team===0).length===1&&a.filter(x=>x.team===1).length===2;}));
+ await page.locator("#fight-exit").click();
+ await page.locator("#b-team").click();await page.waitForFunction(()=>window.__g.wildFight.state?.mode==="team");
+ assert(await page.evaluate(()=>{const a=window.__g.wildFight.state.actors;return a.filter(x=>x.team===0).length===3&&a.filter(x=>x.team===1).length===3;}));
+ await page.waitForFunction(()=>window.__g.wildFight.state?.ready===0);
+ const prevTarget=await page.evaluate(()=>window.__g.wildFight.state.target);
+ if(name==="desktop")await page.keyboard.press("Tab");else await page.locator("#fight-target").click();
+ assert(await page.evaluate(old=>{const s=window.__g.wildFight.state;return s.target!==old&&s.actors.some(a=>a.id===s.target&&a.team===1&&a.hp>0);},prevTarget),"Target cycling did not select an opposing actor");
+ if(name==="desktop")await page.keyboard.press("f");else await page.locator("#fight-jab").click();
+ await page.waitForFunction(()=>window.__g.wildFight.state?.player.stamina<window.__g.wildFight.state?.player.maxStamina);
+ await page.locator("#fight-exit").click();
+ assert(await page.evaluate(()=>!window.__g.wildFight.active&&!window.__g.combat.down));
+ assert(!await page.locator("#wild-fight-controls").isVisible());
+ console.log(name,"shared duel, 1v2 and 3v3 controls, target switching and cleanup passed");
  """
     patch(test,'await page.screenshot({path:path.join(out,name+".png")});',fight_check+'await page.screenshot({path:path.join(out,name+".png")});')
     # Exercise actual input and rival cart state via the copied WORLD smoke harness.
