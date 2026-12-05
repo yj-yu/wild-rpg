@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {surfacePixels,applyPeriodSurface} from "../graphics/period-materials.mjs";
+import {surfacePixels,surfaceReliefPixels,applyPeriodSurface} from "../graphics/period-materials.mjs";
 import {createRequire} from "node:module";
 const T=createRequire(import.meta.url)("../vendor/three.min.js");
 for(const kind of ["brick","plaster","stone","wood","roof","metal"]){
@@ -9,6 +9,11 @@ for(const kind of ["brick","plaster","stone","wood","roof","metal"]){
 }
 assert.throws(()=>surfacePixels("unknown"));
 const m=new T.MeshStandardMaterial();assert(applyPeriodSurface(T,m,"period-brick"));
-const shader={uniforms:{},vertexShader:"#include <project_vertex>",fragmentShader:"#include <map_fragment>"};
+const shader={uniforms:{},vertexShader:"#include <project_vertex>",fragmentShader:"#include <map_fragment>\n#include <roughnessmap_fragment>\n#include <normal_fragment_maps>"};
 m.onBeforeCompile(shader);assert(shader.vertexShader.includes("instanceMatrix*wildPosition"));assert(shader.fragmentShader.includes("vWildWorld/wildScale"));assert(shader.uniforms.wildSurface.value.isDataTexture);assert(!applyPeriodSurface(T,m,"period-brick"));
 console.log("period surface data and shader hook tests passed");
+
+for(const kind of ["brick","plaster","stone","wood","roof","metal"]){const h=surfaceReliefPixels(kind,256);assert.equal(h.length,256*256);assert.deepEqual(h,surfaceReliefPixels(kind,256));assert(Math.max(...h)-Math.min(...h)>4);}
+const h=surfaceReliefPixels("brick",256);assert(h[0]<h[9*256+30],"mortar should be recessed");
+assert.equal(shader.uniforms.wildSurface.value.image.width,256);assert(shader.uniforms.wildRelief.value>0);assert(shader.fragmentShader.includes("dFdx(wildHeight)"));assert(shader.fragmentShader.includes("roughnessFactor=clamp"));assert(shader.vertexShader.includes("vWildWorld=wildPosition.xyz"));
+console.log("period relief data and shader injection checks passed");
