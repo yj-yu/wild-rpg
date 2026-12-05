@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {initialState,restore,act,jobTarget} from "../gameplay/guild-state.mjs";
+import {initialState,restore,act,jobTarget,roster,deployedCrew,factionRank} from "../gameplay/guild-state.mjs";
 let s=initialState();
 const apply=(a,l,expected=true)=>{const r=act(s,a,l);assert.equal(r.ok,expected,JSON.stringify(r));s=r.state;};
 apply({type:"buy",good:"cloth"},"hq",false);
@@ -20,3 +20,27 @@ apply({type:"complete"},"market");assert.equal(s.cash,44);assert.equal(s.trust,4
 apply({type:"accept",job:"posters"},"hq");const snapshot=restore(s);apply({type:"cancel"},null);
 assert.deepEqual(s,{...snapshot,job:null});apply({type:"cancel"},null,false);assert.equal(jobTarget(s),null);
 console.log("guild state tests passed");
+
+let f=restore({version:1,crew:3,cash:100,trust:6});
+assert.equal(roster(f).length,2);assert.equal(deployedCrew(f).length,2);
+const command=(action,site,expected=true)=>{const r=act(f,action,site);assert.equal(r.ok,expected,JSON.stringify(r));f=r.state;};
+command({type:"train",id:0},"market",false);command({type:"train",id:0},"hq");
+assert.equal(f.cash,92);assert.equal(deployedCrew(f)[0].hp,90);
+command({type:"specialty",id:0,role:"scout"},"hq");assert.equal(deployedCrew(f)[0].hp,74);
+command({type:"deploy",id:1},"hq");command({type:"campaign-start"},"theater",false);
+command({type:"deploy",id:1},"hq");command({type:"campaign-start"},"theater");
+const ticket=f.campaign.id;
+command({type:"campaign-start"},"market",false);
+command({type:"campaign-end",id:ticket+1,outcome:"won"},null,false);
+command({type:"campaign-end",id:ticket,outcome:"won"},null);
+assert.equal(f.influence.theater,20);assert.equal(f.factionWins,1);assert.equal(f.cash,112);assert.equal(f.campaign,null);
+command({type:"campaign-end",id:ticket,outcome:"won"},null,false);assert.equal(f.cash,112);
+command({type:"campaign-start"},"theater");command({type:"campaign-end",id:f.campaign.id,outcome:"lost"},null);
+assert.equal(f.influence.theater,15);assert.equal(f.factionLosses,1);
+command({type:"campaign-start"},"hq");command({type:"campaign-end",id:f.campaign.id,outcome:"forfeit"},null);
+assert.equal(f.cash,112);assert.equal(f.influence.hq,0);
+command({type:"support"},"hq",false);command({type:"buy",good:"paper"},"market");command({type:"support"},"hq");
+assert.equal(f.influence.hq,8);assert.equal(f.stock.paper,0);
+assert.equal(factionRank(f),0);assert.equal(factionRank({...f,influence:{hq:100,park:100,market:100,theater:100},level:3}),3);
+assert.deepEqual(restore(JSON.parse(JSON.stringify(f))),f);
+console.log("faction roster, training, district progress, settlement, migration and duplicate rewards passed");
