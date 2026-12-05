@@ -13,11 +13,13 @@ export function fighter(hp=100,stamina=100,power=1){
 export function start(f,action){
  const a=Object.hasOwn(ACTIONS,action)?ACTIONS[action]:null;
  if(!a||f.hp<=0||f.stun>0||f.stamina<a.cost||f.meter<(a.meter||0))return false;
+ let cancel=false;
  if(f.move){
   const chain=(f.move==="jab"&&action==="heavy")||(f.move==="heavy"&&action==="special");
   if(!chain||!f.confirmed||phase(f)!=="recovery")return false;
+  cancel=true;
  }
- f.stamina-=a.cost;f.meter-=a.meter||0;f.move=action;f.t=0;f.hit=false;f.confirmed=false;f.guard=false;f.guardAge=0;f.buffer=null;f.bufferTime=0;return true;
+ f.stamina-=a.cost;f.meter-=a.meter||0;f.move=action;f.t=cancel?Math.max(0,a.windup-.075):0;f.hit=false;f.confirmed=false;f.guard=false;f.guardAge=0;f.buffer=null;f.bufferTime=0;return true;
 }
 export function tick(f,dt){
  dt=clamp(dt,0,.1);f.guardAge=f.guard?f.guardAge+dt:0;f.bufferTime=Math.max(0,f.bufferTime-dt);if(!f.bufferTime)f.buffer=null;
