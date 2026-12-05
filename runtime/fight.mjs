@@ -33,7 +33,7 @@ export function installFight(K,story){
   const s=story.state;if(s.hp<20||s.stamina<8){K.toast(L("연락소에서 먼저 휴식하세요.","Rest at the office first."));return false;}
   P.clearInput();guard=false;elapsed=0;aiWait=.7;lastResult=null;flash=0;hitstop=0;
   const rank=Math.min(2,Math.floor((s.wins||0)/3)),opponent=["골목 수련생","극장 도전자","종로 연무 고수"][rank],opponentEN=["Alley apprentice","Theater challenger","Jongno sparring master"][rank];
-  match={p:fighter(s.hp,s.stamina,s.stats.strength),e:fighter(65+rank*22,85+rank*10,1+rank*2),center:[x,z],rank,name:L(opponent,opponentEN),dodgeX:0,dodgeZ:0,hitCount:0,score:{round:0,player:0,rival:0,outcome:null},ready:.8,initialHP:s.hp,initialSTA:s.stamina,spawn:target,priorSpeed:K.speedMul||1,roundNotice:'',lowestHP:s.hp,lowestSTA:s.stamina};
+  match={p:fighter(s.hp,s.stamina,s.stats.strength),e:fighter(65+rank*22,85+rank*10,1+rank*2),center:[x,z],rank,name:L(opponent,opponentEN),dodgeX:0,dodgeZ:0,hitCount:0,score:{round:0,player:0,rival:0,outcome:null},ready:.8,initialHP:s.hp,initialSTA:s.stamina,spawn:target,priorSpeed:K.speedMul||1,roundNotice:'',lowestHP:s.hp,lowestSTA:s.stamina,savedHP:s.hp,savedSTA:s.stamina};
   enemy=K.makeStudent(["#57433b","#4f555b","#39312c"][rank]);enemy.userData.bag.visible=false;root.add(enemy);enemy.position.set(target[0],K.hAt(...target),target[1]);
   const geo=new T.RingGeometry(7.85,8,72),mat=new T.MeshBasicMaterial({color:0xbc9c5e,side:T.DoubleSide,transparent:true,opacity:.4,depthWrite:false});ring=new T.Mesh(geo,mat);ring.rotation.x=-Math.PI/2;ring.position.set(x,K.hAt(x,z)+.05,z);root.add(ring);ring.visible=false; // uneven terrain: use distance limit, no misleading flat ring
   showControls(true);superButton.disabled=true;title.textContent=match.name;K.toast(L("친선 주먹 대결 시작! F/R/G/Q/T · 8m 이탈 시 종료","Friendly bout! F/R/G/Q/T · leave 8m to end"));
@@ -41,16 +41,27 @@ export function installFight(K,story){
  }
  function resetPose(m){if(!m)return;const r=m.userData;if(r?.armL){r.armL.rotation.set(0,0,.055);r.armR.rotation.set(0,0,-.055);r.elbowL.rotation.x=r.elbowR.rotation.x=0;r.torso.rotation.set(0,0,0);r.torso.position.y=0;}}
  function finishMatch(outcome){
-  if(!match)return;const m=match;match=null;guard=false;K.speedMul=m.priorSpeed;hitstop=0;resetPose(P.mesh);if(enemy){root.remove(enemy);enemy=null;}if(ring){root.remove(ring);ring.geometry.dispose();ring.material.dispose();ring=null;}
+  if(!match)return;trackResources(true);const m=match;match=null;guard=false;K.speedMul=m.priorSpeed;hitstop=0;resetPose(P.mesh);if(enemy){root.remove(enemy);enemy=null;}if(ring){root.remove(ring);ring.geometry.dispose();ring.material.dispose();ring=null;}
   showControls(false);lastResult=outcome;story.recordArena?.(outcome,outcome==='forfeit'?Math.min(m.p.hp,m.lowestHP):m.p.hp,outcome==='forfeit'?Math.min(m.p.stamina,m.lowestSTA):m.p.stamina,m.rank);
   K.toast(outcome==="won"?L("승리! 연무 경험치 획득","Victory! Sparring XP earned"):outcome==="lost"?L("패배. 연락소에서 휴식하세요.","Defeat. Rest at the office."):L("대결 종료","Bout ended"));
+ }
+ // The in-memory match may be lost on reload. Preserve its resource low-water
+ // marks immediately on discrete actions/hits, and at most once per whole
+ // stamina point during continuous guard drain. Do not settle rewards here.
+ function trackResources(force=false){
+  if(!match)return;const m=match;
+  m.lowestHP=Math.min(m.lowestHP,m.p.hp);m.lowestSTA=Math.min(m.lowestSTA,m.p.stamina);
+  const hpLoss=m.savedHP-m.lowestHP,staLoss=m.savedSTA-m.lowestSTA;
+  if(hpLoss>0||staLoss>=1||(force&&staLoss>0)){
+   story.checkpointArena(m.lowestHP,m.lowestSTA);m.savedHP=m.lowestHP;m.savedSTA=m.lowestSTA;
+  }
  }
  function prepareDodge(){const dx=P.pos.x-enemy.position.x,dz=P.pos.z-enemy.position.z,n=Math.hypot(dx,dz)||1;match.dodgeX=dx/n;match.dodgeZ=dz/n;}
  function face(){if(!enemy)return;P.yaw=Math.atan2(enemy.position.x-P.pos.x,enemy.position.z-P.pos.z);P.mesh.rotation.y=P.yaw;}
  function action(id){
   if(!match||occupied()||match.ready>0)return false;
   const accepted=input(match.p,id);if(!accepted)return false;guard=false;if(accepted==='buffered')return true;
-  if(id==="dodge")prepareDodge();
+  trackResources(true);if(id==="dodge")prepareDodge();
   else face();return true;
  }
  // F is already connected by the copied engine's punch hook.
@@ -59,7 +70,7 @@ export function installFight(K,story){
  addEventListener("keydown",e=>{if(!match||occupied()||e.repeat||e.target.matches?.("input,textarea,select"))return;
    if(e.code==="KeyG"){e.preventDefault();setGuard(true);}else if(e.code==="KeyR"){e.preventDefault();action("heavy");}else if(e.code==="KeyQ"){e.preventDefault();action("dodge");}else if(e.code==="KeyT"){e.preventDefault();action("special");}
  });
- addEventListener("keyup",e=>{if(e.code==="KeyG")setGuard(false);});addEventListener("blur",()=>setGuard(false));document.addEventListener("visibilitychange",()=>{if(document.hidden)setGuard(false);});
+ addEventListener("keyup",e=>{if(e.code==="KeyG")setGuard(false);});addEventListener("blur",()=>setGuard(false));document.addEventListener("visibilitychange",()=>{if(document.hidden){setGuard(false);trackResources(true);}});addEventListener("pagehide",()=>trackResources(true));
  function pose(mesh,f,walk){
   const r=mesh.userData;if(!r?.armL)return;
   if(walk)K.humanGait(mesh,elapsed*9,false,false,.65);
@@ -88,7 +99,7 @@ export function installFight(K,story){
   if(d>1.3&&!e.move&&!e.guard&&e.stun<=0){const speed=1.75+m.rank*.25,x=enemy.position.x+dx/d*dt*speed,z=enemy.position.z+dz/d*dt*speed;if(safe(x,z)){enemy.position.set(x,K.hAt(x,z),z);walking=true;}}
   aiWait-=dt;
   if(aiWait<=0&&!e.move&&e.stun<=0){e.guard=false;if(d<1.65){const index=Math.floor(elapsed*2.7)%5;if(index===2){e.guard=true;aiWait=.7;}else{start(e,e.meter>=100&&m.rank>0?"special":index===4?"heavy":"jab");aiWait=.60-m.rank*.08;}}else aiWait=.18;}
-  tick(p,dt);tick(e,dt);if(consumeBuffer(p)){if(p.move==='dodge')prepareDodge();else face();}d=Math.hypot(P.pos.x-enemy.position.x,P.pos.z-enemy.position.z);
+  tick(p,dt);tick(e,dt);if(consumeBuffer(p)){trackResources(true);if(p.move==='dodge')prepareDodge();else face();}d=Math.hypot(P.pos.x-enemy.position.x,P.pos.z-enemy.position.z);
   if(p.move&&p.move!=="dodge")face();
   const clear=safe((P.pos.x+enemy.position.x)/2,(P.pos.z+enemy.position.z)/2);
   const hit=strike(p,e,d,clear);if(hit&&hit!=="miss"&&hit!=="evaded"){if(hit==="hit")m.hitCount++;flash=.18;hitstop=p.move==="special"?.11:p.move==="heavy"?.075:.045;}
@@ -99,7 +110,7 @@ export function installFight(K,story){
   info.textContent="HP "+Math.ceil(p.hp)+"/"+Math.ceil(p.maxHP)+" · "+L("상대","Rival")+" "+Math.ceil(e.hp)+"/"+e.maxHP+" | STA "+Math.floor(p.stamina)+" | "+L("기","Meter")+" "+p.meter+"%";bar("player",p.hp/p.maxHP);bar("rival",e.hp/e.maxHP);bar("meter",p.meter/100);superButton.disabled=p.meter<100;
   cue.textContent=(e.move&&phase(e)==="windup"?L("상대 공격 예고!","Rival winding up!"):e.guard?L("상대 가드","Rival guarding"):L("거리","Distance")+" "+d.toFixed(1)+"m")+(p.combo>1?" · "+p.combo+" COMBO":"");
   if(got==="perfect")cue.textContent=L("저스트 가드! 반격 기회","PERFECT GUARD! Counter now");else if(hit==="perfect")cue.textContent=L("상대의 저스트 가드!","Rival perfect guard!");else if(hit==="hit")cue.textContent=p.move==="special"?L("필살기 적중!","SPECIAL HIT!"):p.combo+" HIT";
-  m.lowestHP=Math.min(m.lowestHP,p.hp);m.lowestSTA=Math.min(m.lowestSTA,p.stamina);
+  trackResources(!!hit||!!got);
   const out=roundWinner(p,e,60-elapsed);if(out){m.score=scoreRound(m.score,out);if(m.score.outcome){finishMatch(m.score.outcome);return;}
    const pm=p.meter,em=e.meter;m.p=fighter(m.initialHP,m.initialSTA,p.power);m.e=fighter(e.maxHP,e.maxStamina,e.power);m.p.meter=pm;m.e.meter=em;
    if(safe(...m.center))P.pos.set(m.center[0],K.hAt(...m.center),m.center[1]);if(safe(...m.spawn))enemy.position.set(m.spawn[0],K.hAt(...m.spawn),m.spawn[1]);

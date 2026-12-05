@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {CHAPTERS,EVENTS,initial,restore,chooseRole,finish,visit,spend,award,xpNeed,newBout,intent,boutTurn,resolveEvent,maxHP,canStartBout,startBout,playBoutTurn,startPaper,paperTurn} from "../gameplay/story-state.mjs";
+import {CHAPTERS,EVENTS,initial,restore,chooseRole,finish,visit,spend,award,xpNeed,newBout,intent,boutTurn,resolveEvent,maxHP,canStartBout,startBout,playBoutTurn,startPaper,paperTurn,checkpointArena} from "../gameplay/story-state.mjs";
 let s=initial();
 assert(!finish(s,"duhan",{choice:0}));
 assert(chooseRole(s,"runner",3));assert.equal(s.stats.agility,2);assert(!chooseRole(s,"fighter"));
@@ -45,3 +45,13 @@ assert(!retry.events.includes("paper-bout"));assert(startPaper(retry,"park"));
 let fan=initial();chooseRole(fan,"fighter");assert(resolveEvent(fan,"paper-bout",1,"park"));assert(!startPaper(fan,"park"));
 assert.equal(restore({...initial(),role:"runner",paper:{round:2,score:3}}).paper,null);
 console.log("paper game location, stamina, resume, loss/retry and one-time reward passed");
+
+// Real-time arena interruption: persist losses but never a win, chapter or XP.
+let arena=initial();assert(!checkpointArena(arena,50,50));assert(chooseRole(arena,"fighter"));
+const beforeArena={xp:arena.xp,wins:arena.wins,chapter:arena.chapter};
+assert(checkpointArena(arena,72,91));assert.equal(arena.hp,72);assert.equal(arena.stamina,91);
+assert(!checkpointArena(arena,100,100));assert(!checkpointArena(arena,NaN,10));assert(!checkpointArena(arena,1,Infinity));
+assert(checkpointArena(arena,0,0));arena=restore(JSON.parse(JSON.stringify(arena)));
+assert.equal(arena.hp,1);assert.equal(arena.stamina,0);
+assert.deepEqual({xp:arena.xp,wins:arena.wins,chapter:arena.chapter},beforeArena);
+console.log("arena checkpoint, no healing, invalid input and reload without rewards passed");

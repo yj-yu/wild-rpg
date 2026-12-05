@@ -44,6 +44,13 @@ export function restore(raw){
  if(s.role&&!s.events.includes("paper-bout")&&raw.paper&&Number.isInteger(raw.paper.round)&&raw.paper.round>=0&&raw.paper.round<3&&Number.isInteger(raw.paper.score)&&raw.paper.score>=0&&raw.paper.score<=raw.paper.round)s.paper={round:raw.paper.round,score:raw.paper.score};
  s.choices=Array.isArray(raw.choices)?raw.choices.filter(x=>Number.isInteger(x)&&x>=0&&x<=1).slice(0,6):[];return s;
 }
+// Save only arena resource losses, never award XP/wins or restore resources mid-match.
+export function checkpointArena(s,hp,stamina){
+ if(!s.role||!Number.isFinite(hp)||!Number.isFinite(stamina))return false;
+ const nextHP=Math.min(s.hp,Math.max(1,hp)),nextSTA=Math.min(s.stamina,Math.max(0,stamina));
+ if(nextHP===s.hp&&nextSTA===s.stamina)return false;
+ s.hp=nextHP;s.stamina=nextSTA;return true;
+}
 export function award(s,amount){
  if(!Number.isFinite(amount)||amount<0)return s;
  s.xp+=Math.floor(amount);

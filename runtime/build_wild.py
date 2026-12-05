@@ -174,6 +174,7 @@ def build(out,geo):
  assert(await page.evaluate(()=>window.__g.wildFight.state.score.round===0));
  if(name==="desktop")await page.keyboard.press("f");else await page.locator("#fight-jab").click();
  await page.waitForFunction(()=>window.__g.wildFight.state.player.stamina<window.__g.wildFight.state.player.maxStamina);
+ assert(await page.evaluate(()=>{const f=window.__g.wildFight.state,s=JSON.parse(localStorage.getItem("etaverse.wild-rpg.story.v1"));return s&&s.stamina<f.player.maxStamina&&s.stamina<=f.player.stamina+0.001;}),"Arena action cost not persisted before forfeit");
  await page.locator("#fight-exit").click();assert(await page.evaluate(()=>!window.__g.wildFight.active&&window.__g.wildFight.lastResult==="forfeit"));
  assert(!await page.locator("#wild-fight-controls").isVisible(),"Arena controls remained after forfeit");
  console.log(name,"arena input, meter lock and control visibility passed");

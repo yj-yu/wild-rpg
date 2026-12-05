@@ -1,4 +1,4 @@
-import {ROLES,CHAPTERS,EVENTS,resolveEvent,STATS,MOVES,xpNeed,initial,restore,maxHP,maxStamina,chooseRole,spend,visit,finish,award,canStartBout,startBout,intent,playBoutTurn,PAPER_ROUNDS,PAPER_MOVES,startPaper,paperTurn} from './gameplay/story-state.mjs';
+import {ROLES,CHAPTERS,EVENTS,resolveEvent,STATS,MOVES,xpNeed,initial,restore,maxHP,maxStamina,chooseRole,spend,visit,finish,award,canStartBout,startBout,intent,playBoutTurn,PAPER_ROUNDS,PAPER_MOVES,startPaper,paperTurn,checkpointArena} from './gameplay/story-state.mjs';
 export function installStory(K,guild,profiles){
  const T=K.T,P=K.player,L=window.I18N.L,key="etaverse.wild-rpg.story.v1",sites={...guild.sites};
  for(const p of profiles)sites[p.id]=[p.x,p.z];
@@ -111,7 +111,7 @@ export function installStory(K,guild,profiles){
   objective.textContent=c?L(...c.title)+" · "+Math.round(distance(nextSite))+"m":L("본편 완료 / 자유 활동","Story complete / Free activities");
   marker.visible=!!state.role&&!!c&&distance(nextSite)<110;if(marker.visible){const [x,z]=sites[nextSite];marker.position.set(x,K.hAt(x,z)+3.1,z);}
  });
- K.wildStory={recordArena(outcome,hp,stamina,rank){state.hp=Math.max(1,Math.min(maxHP(state),hp));state.stamina=Math.max(0,Math.min(maxStamina(state),stamina));if(outcome==="won"){state.wins++;const c=current();if(c?.type==="spar"){change(()=>finish(state,"theater",{won:true}));announce(L("실시간 연무 챕터 완료!","Real-time sparring chapter complete!"));}else change(()=>{award(state,35+rank*15);return true;});}save();},get state(){return restore(state)},get sites(){return structuredClone(sites)},open,interact(){const c=current();if(!state.role&&nearby("hq")){open();return true;}if(c&&nearby(c.site)&&c.type!=="guild"){open();return true;}if(state.role&&EVENTS.some(e=>nearby(e.site)&&!state.events.includes(e.id))){open();return true;}return false;}};
+ K.wildStory={checkpointArena(hp,stamina){if(checkpointArena(state,hp,stamina))save();},recordArena(outcome,hp,stamina,rank){state.hp=Math.max(1,Math.min(maxHP(state),hp));state.stamina=Math.max(0,Math.min(maxStamina(state),stamina));if(outcome==="won"){state.wins++;const c=current();if(c?.type==="spar"){change(()=>finish(state,"theater",{won:true}));announce(L("실시간 연무 챕터 완료!","Real-time sparring chapter complete!"));}else change(()=>{award(state,35+rank*15);return true;});}save();},get state(){return restore(state)},get sites(){return structuredClone(sites)},open,interact(){const c=current();if(!state.role&&nearby("hq")){open();return true;}if(c&&nearby(c.site)&&c.type!=="guild"){open();return true;}if(state.role&&EVENTS.some(e=>nearby(e.site)&&!state.events.includes(e.id))){open();return true;}return false;}};
  // The marker is also drawn on the existing minimap (via build adapter).
  K.wildQuestTarget=()=>{const c=current();if(!state.role||!c)return null;const target=c.type==="guild"&&guild.target?guild.target.site:c.site;return sites[target]||null;};
  return K.wildStory;
