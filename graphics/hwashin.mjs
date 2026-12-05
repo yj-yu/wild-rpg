@@ -9,8 +9,9 @@ export function buildHwashin({width=22,depth=13,floorHeight=3.6,origin=[0,0,0]}=
  add(`frame-${f}-${b}`,x,y+.65,front+.055,w+.18,floorHeight-1.35,.13,"cream-trim");
  add(`glass-${f}-${b}`,x,y+.75,front+.14,w,floorHeight-1.55,.05,"dark-glass");
  add(`mullion-${f}-${b}`,x,y+.75,front+.18,.08,floorHeight-1.55,.06,"bronze");
+ add(`transom-${f}-${b}`,x,y+.75+(floorHeight-1.55)*.66,front+.18,w,.065,.06,"bronze");
  }
- for(let s of [-1,1])for(let b=0;b<4;b++){let z=(b-1.5)*depth/5;add(`side-${s}-${f}-${b}`,s*(width/2+.04),y+.75,z,.12,floorHeight-1.55,depth/9,"dark-glass");}}
+ for(let s of [-1,1])for(let b=0;b<4;b++){let z=(b-1.5)*depth/5;add(`side-${s}-${f}-${b}`,s*(width/2+.04),y+.75,z,.12,floorHeight-1.55,depth/9,"dark-glass");add(`side-sill-${s}-${f}-${b}`,s*(width/2+.12),y+.67,z,.26,.09,depth/9+.20,"cream-trim");}}
  add("roof-cornice",0,H,0,width+.4,.35,depth+.4,"cream-trim");
  add("roof-parapet-front",0,H+.35,front-.12,width,.8,.24,"cream-plaster");
  add("roof-parapet-back",0,H+.35,-front+.12,width,.8,.24,"cream-plaster");
@@ -27,7 +28,7 @@ export function buildHwashinComplex({width=22,depth=13,floorHeight=3.6,wingWidth
  add("shell",0,0,0,wingWidth,H,wingDepth,"cream-plaster");
  for(let f=0;f<5;f++){const y=f*floorHeight;
  add("belt-"+f,0,y+floorHeight-.26,0,wingWidth+.2,.16,wingDepth+.2,"cream-trim");
- for(let b=0;b<4;b++){const x=(b-1.5)*wingWidth/5;add(`frame-${f}-${b}`,x,y+.65,wingDepth/2+.05,wingWidth/7,floorHeight-1.3,.15,"cream-trim");add(`glass-${f}-${b}`,x,y+.77,wingDepth/2+.14,wingWidth/7-.18,floorHeight-1.54,.06,"dark-glass");add(`mullion-${f}-${b}`,x,y+.77,wingDepth/2+.18,.08,floorHeight-1.54,.06,"bronze");}}
+ for(let b=0;b<4;b++){const x=(b-1.5)*wingWidth/5;add(`frame-${f}-${b}`,x,y+.65,wingDepth/2+.05,wingWidth/7,floorHeight-1.3,.15,"cream-trim");add(`glass-${f}-${b}`,x,y+.77,wingDepth/2+.14,wingWidth/7-.18,floorHeight-1.54,.06,"dark-glass");add(`mullion-${f}-${b}`,x,y+.77,wingDepth/2+.18,.08,floorHeight-1.54,.06,"bronze");add(`transom-${f}-${b}`,x,y+.77+(floorHeight-1.54)*.66,wingDepth/2+.18,wingWidth/7-.18,.065,.06,"bronze");}}
  add("cornice",0,H,0,wingWidth+.3,.3,wingDepth+.3,"cream-trim");
  add("front-parapet",0,H+.3,wingDepth/2-.15,wingWidth,.65,.3,"cream-plaster");
  add("back-parapet",0,H+.3,-wingDepth/2+.15,wingWidth,.65,.3,"cream-plaster");

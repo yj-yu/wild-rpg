@@ -70,7 +70,7 @@ export function installStory(K,guild,profiles){
  syncCargo();
  const bookActorFor=e=>["book-paper","reading-receipt"].includes(e.id)?bookActors.merchant:bookActors.teacher;
  const actorDistance=a=>Math.hypot(P.pos.x-a.mesh.position.x,P.pos.z-a.mesh.position.z);
- const eventActor=e=>e.id==="poster-apprentice"?apprentice:POSTER_ROUTE.includes(e.id)?printer:BOOK_ROUTE.includes(e.id)?bookActorFor(e):null;
+ const eventActor=e=>["poster-apprentice","poster-distribute"].includes(e.id)?apprentice:POSTER_ROUTE.includes(e.id)?printer:BOOK_ROUTE.includes(e.id)?bookActorFor(e):null;
  const eventNear=e=>{const a=eventActor(e);return nearby(e.site)&&(!a||(a.site===e.site&&a.mesh.visible&&actorDistance(a)<=4));};
  const isActorEvent=e=>!!eventActor(e);
  const objectiveNow=()=>storyObjective(state,guild.target?.site);
@@ -149,7 +149,7 @@ export function installStory(K,guild,profiles){
       }else button(L("교정 시작","Start proofreading"),()=>{if(eventNear(e)&&!K.wildRickshaw?.active&&change(()=>startProof(state,"theater")))message="";render();},riding||state.stamina<6,"proof-start");
       continue;
      }
-     if((e.id==="poster-return"||e.id==="poster-edition")&&activeCargo(state)?.kind!=="posters"){el("p",L("먼저 현재 운반 중인 꾸러미를 전달하세요.","Deliver the currently carried bundle first."));continue;}
+     if(["poster-return","poster-edition","poster-distribute"].includes(e.id)&&(activeCargo(state)?.kind!=="posters"||activeCargo(state)?.site!==e.site)){el("p",L("먼저 현재 운반 중인 꾸러미를 전달하세요.","Deliver the currently carried bundle first."));continue;}
      if(e.id==="paper-bout"){
       el("p",L("선택형 코미디 · 3회 중 2회 뒤집으면 승리. 시작 기력 6.","Optional comedy · Flip two of three tiles to win. Costs 6 stamina."));
       el("p",L("가벼운 딱지는 가볍게, 들린 모서리는 모서리치기, 거친 바닥은 힘차게.","Light tile: tap; raised edge: edge hit; rough ground: strong hit."));

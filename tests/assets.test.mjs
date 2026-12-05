@@ -21,7 +21,7 @@ assert.equal(ids.size,evidence.sources.length);
 for(const obj of [...evidence.landmarks,...evidence.routes,...evidence.vehicles])for(const id of obj.sourceIds)assert(ids.has(id));
 assert.equal(evidence.landmarks.find(o=>o.id==="hwasin").verified.eastWingFloors,5);
 const basic=buildHwashin(),complex=buildHwashinComplex(),tram=buildTram381();
-assert.equal(basic.parts.length,190);assert.equal(complex.parts.length,261);assert.equal(complex.wingFloors,5);assert.equal(complex.verifiedFloors,6);assert.equal(complex.collisionBoxes.length,2);
+assert.equal(basic.parts.length,280);assert.equal(complex.parts.length,371);assert.equal(complex.wingFloors,5);assert.equal(complex.verifiedFloors,6);assert.equal(complex.collisionBoxes.length,2);
 assert.throws(()=>buildHwashinComplex({wingWidth:1}));
 assert.equal(tram.parts.filter(p=>/^door-[-1]+-\d$/.test(p.id)).length,6);assert.equal(tram.verifiedRoute,null);
 for(const model of [complex,tram]){
@@ -122,3 +122,7 @@ assert.equal(cg.children.length,7);
 assert.equal(cinema.parts.filter(p=>p.id.startsWith("door-handle-")).length,12);
 assert.equal(cinema.parts.filter(p=>p.id.startsWith("sash-stile-")).length,28);
 assert(cinema.parts.filter(p=>p.id.startsWith("door-handle-")).every(p=>p.material==="bronze"));
+
+assert.equal(basic.parts.filter(p=>p.id.startsWith("transom-")).length,42);
+assert.equal(basic.parts.filter(p=>p.id.startsWith("side-sill-")).length,48);
+assert.equal(complex.parts.filter(p=>p.id.startsWith("east-transom-")).length,20);

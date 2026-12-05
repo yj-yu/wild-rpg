@@ -14,13 +14,13 @@ export const CHAPTERS=[
 // https://contents.history.go.kr/front/km/view.do?levelId=km_002_0060_0010_0030
 export const BOOK_ROUTE=Object.freeze(["book-request","book-paper","book-return","reading-plan","reading-circle","reading-distribute","reading-receipt"]);
 // Independent fictional cinema-printing route; historical context only: Seoul Museum of History, colonial Seoul.
-export const POSTER_ROUTE=Object.freeze(["posters","poster-proof","poster-return","poster-inspect","poster-apprentice","poster-edition"]);
+export const POSTER_ROUTE=Object.freeze(["posters","poster-proof","poster-return","poster-inspect","poster-apprentice","poster-edition","poster-distribute"]);
 export function posterSite(s){
  const done=new Set(s.events||[]);
  return (done.has("posters")&&!done.has("poster-proof"))||(done.has("poster-inspect")&&!done.has("poster-apprentice"))?"market":"theater";
 }
 // Fictional apprentice appears only for the active encounter, derived from the old save.
-export function apprenticeSite(s){return s.role&&s.events.includes("poster-inspect")&&!s.events.includes("poster-apprentice")?"market":null;}
+export function apprenticeSite(s){return s.role&&((s.events.includes("poster-inspect")&&!s.events.includes("poster-apprentice"))||(s.events.includes("poster-edition")&&!s.events.includes("poster-distribute")))?"market":null;}
 export const EVENTS=[
  {id:"lost-ticket",site:"hq",title:["사라진 극장 표","The missing ticket"],scene:["극장 앞 어린 관객이 표를 잃었다. 상영이 곧 시작된다.","A young visitor lost their ticket just before the show."],choices:[{label:["매표소에 함께 문의한다","Ask at the ticket booth"],xp:25,trust:2},{label:["자리 양보를 부탁한다","Ask someone to give up a seat"],xp:15,trust:1}]},
  {id:"ledger",site:"market",title:["장부의 천재","The ledger genius"],scene:["포목 3필이 각 5전, 쌀 2되가 각 3전이다. 총액은?","Three cloth bundles cost 5 each; two rice measures cost 3 each. Total?"],choices:[{label:["21전","21 jeon"],xp:35,trust:2},{label:["25전","25 jeon"],xp:10,trust:0}]},
@@ -31,6 +31,7 @@ export const EVENTS=[
  {id:"poster-inspect",site:"theater",requires:"poster-return",title:["윤정호의 극장 전단 4 — 마지막 교정","Yun Jeong-ho’s theater bills 4 — Final proof"],scene:["[창작] 윤정호와 세 장의 교정쇄를 비교한다. 관객에게 혼동을 주는 오류를 찾아 고쳐 보자.","[Fiction] Compare three proofs with Yun and correct mistakes that could confuse visitors."],choices:[{label:["교정 시작","Start proofreading"],xp:45,trust:3},{label:["나중에","Later"],xp:0,trust:0}]},
  {id:"poster-apprentice",site:"market",requires:"poster-inspect",title:["윤정호의 극장 전단 5 — 새 일손","Yun Jeong-ho’s theater bills 5 — A new apprentice"],scene:["[창작] 시장의 인쇄 견습생 오재민이 활자를 잘못 골랐다. 윤정호가 곁에서 지켜본다. 재민에게 직접 다가가 함께 배울 방법을 정하자.","[Fiction] At the market, apprentice Oh Jae-min has picked the wrong type. Yun watches nearby. Approach Jae-min and decide how to help him learn."],choices:[{label:["활자를 함께 분류한다 (경험치 +40)","Sort the type together (+40 base XP)"],xp:40,trust:2},{label:["천천히 읽고 서로 확인한다 (신뢰 +4)","Read slowly and check together (+4 trust)"],xp:25,trust:4}]},
  {id:"poster-edition",site:"theater",requires:"poster-apprentice",title:["윤정호의 극장 전단 6 — 새 판본","Yun Jeong-ho’s theater bills 6 — New edition"],scene:["[창작] 재민이 고친 전단을 윤정호에게 전달한다. 마지막 판본을 받은 윤정호가 관객을 위한 배치 방식을 묻는다.","[Fiction] Deliver Jae-min’s corrected bills to Yun. With the new edition in hand, Yun asks how to lay them out for visitors."],choices:[{label:["입구 안내대에 놓는다","Arrange at the entrance desk"],xp:45,trust:2},{label:["시장 상인과 함께 배포한다","Distribute with market merchants"],xp:25,trust:4}]},
+ {id:"poster-distribute",site:"market",requires:"poster-edition",title:["윤정호의 극장 전단 7 — 시장 안내","Yun Jeong-ho’s theater bills 7 — Market distribution"],scene:["[창작] 윤정호가 남긴 전단 꾸러미를 시장의 재민에게 가져왔다. 재민과 함께 필요한 상인에게 안내하거나 배포 수량을 장부에 정리하자.","[Fiction] Bring Yun’s remaining bills to Jae-min at the market. Help merchants with directions or record the distribution together."],choices:[{label:["상인에게 길을 안내한다 (경험치 +45)","Guide merchants (+45 base XP)"],xp:45,trust:2},{label:["배포 장부를 함께 정리한다 (신뢰 +4)","Record the distribution (+4 trust)"],xp:25,trust:4}]},
  {id:"paper-bout",site:"park",title:["전설의 딱지 대결","The legendary paper game"],scene:["진지한 결투인 줄 알았더니 딱지치기 대회다.","A dramatic challenge turns out to be a paper-flipping contest."],choices:[{label:["규칙을 배우고 도전한다","Learn the rules and play"],xp:30,trust:2},{label:["관객으로 응원한다","Cheer from the crowd"],xp:15,trust:1}]},
  {id:"silent-walk",site:"sirasoni",title:["말 없는 동행","A quiet walk"],scene:["시라소니와 종로의 오래된 거리를 둘러보는 창작 장면이다.","A fictional scene about exploring the old streets with Sirasoni."],choices:[{label:["골목 이야기를 들어본다","Listen to stories of the alleys"],xp:30,trust:2},{label:["길을 먼저 살핀다","Look around the street"],xp:25,trust:1}]},
  {id:"rival-rules",site:"gumajeok",title:["라이벌의 약속","A rival's promise"],scene:["창작 라이벌 모임에서 다음 대회의 규칙을 의논한다.","A fictional group of rivals discusses the rules for the next contest."],choices:[{label:["공정한 규칙부터 정한다","Agree on fair rules first"],xp:35,trust:2},{label:["관객의 재미를 우선한다","Prioritize the audience"],xp:25,trust:1}]},
@@ -66,6 +67,7 @@ export function activeCargo(s){
  const done=new Set(s.events||[]);
  if(s.role&&done.has("posters")&&done.has("poster-proof")&&!done.has("poster-return"))return {kind:"posters",site:"theater"};
  if(s.role&&done.has("poster-apprentice")&&!done.has("poster-edition"))return {kind:"posters",site:"theater"};
+ if(s.role&&done.has("poster-edition")&&!done.has("poster-distribute"))return {kind:"posters",site:"market"};
  return null;
 }
 export function eventAvailable(s,e){
@@ -94,7 +96,7 @@ export function storyObjective(s,guildSite=null){
 export function resolveEvent(s,id,choice,site){
  const e=EVENTS.find(x=>x.id===id);if(!eventAvailable(s,e)||e.site!==site||!(choice===0||choice===1))return false;
  if(id==="poster-inspect")return false; // rewards require the completed proofreading activity
- if((id==="poster-return"||id==="poster-edition")&&activeCargo(s)?.kind!=="posters")return false;
+ if(["poster-return","poster-edition","poster-distribute"].includes(id)){const cargo=activeCargo(s);if(cargo?.kind!=="posters"||cargo.site!==site)return false;}
  if(id==="paper-bout"&&(choice===0||s.paper))return false; // play the actual game or spectate before entering
  const c=e.choices[choice];s.events.push(id);s.trust=Math.min(100,s.trust+c.trust);
  award(s,c.xp+Math.min(10,s.stats.insight-1)*2);if(s.trackedRoute&&!nextRouteEvent(s,s.trackedRoute))s.trackedRoute=null;if(c.rest){s.hp=maxHP(s);s.stamina=maxStamina(s);}return true;
