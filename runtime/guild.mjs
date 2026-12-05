@@ -1,0 +1,62 @@
+import {GOODS,JOBS,initialState,restore,act} from './gameplay/guild-state.mjs';
+// Integrate with WORLD's existing input, camera, menu, map and terrain.
+export function installGuild(K){
+ const T=K.T,P=K.player,L=window.I18N.L,key="etaverse.wild-rpg.guild.v1";
+ let state=initialState();try{state=restore(JSON.parse(localStorage.getItem(key)))}catch{}
+ const name={hq:["우미관 연락소","Umigwan office"],market:["동대문시장","Dongdaemun market"],theater:["단성사","Danseongsa"],park:["탑골공원","Tapgol Park"]};
+ const gn={cloth:["포목","Cloth"],rice:["쌀","Rice"],paper:["전단용 종이","Poster paper"]},jn={delivery:["포목 운송","Cloth delivery"],posters:["극장 홍보","Theater posters"],soup:["국밥 네 그릇","Four bowls of soup"]};
+ const sites={hq:K.D.wildPlacement.spawn};
+ for(const [id,source] of [["market","market"],["theater","danseongsa"],["park","tapgol"]]){
+  const b=K.D.b.find(b=>b.id===source||source==="tapgol"&&b.id==="tapgol-pavilion");
+  if(!b)throw Error("Guild site missing "+id);
+  const [x,z]=b.c;let spot=null;
+  for(let r=18;r<=75&&!spot;r+=3)for(let a=0;a<16;a++){const px=x+r*Math.cos(a*Math.PI/8),pz=z+r*Math.sin(a*Math.PI/8);if(!P.blocked(px,pz)&&K.D.r.some(q=>q.t!=="waterway"&&q.p.some(p=>Math.hypot(px-p[0],pz-p[1])<22))){spot=[px,pz];break}}
+  if(!spot)throw Error("No open guild approach "+id);sites[id]=spot;
+ }
+ const nearest=()=>Object.entries(sites).map(([id,p])=>({id,d:Math.hypot(P.pos.x-p[0],P.pos.z-p[1])})).sort((a,b)=>a.d-b.d)[0];
+ const near=()=>{const q=nearest();return q.d<=9?q.id:null};
+ const loc=id=>L(...name[id]),good=id=>L(...gn[id]),job=id=>L(...jn[id]);
+ const dialog=document.createElement("dialog");dialog.id="wild-guild";dialog.style.cssText="width:min(520px,92vw);max-height:80dvh;padding:18px;background:#231c17;color:#f4e6cb;border:1px solid #947449;border-radius:10px;overflow:auto";
+ document.body.append(dialog);dialog.addEventListener("close",()=>P.clearInput());
+ const el=(tag,text,parent=dialog)=>{const e=document.createElement(tag);e.textContent=text;parent.append(e);return e};
+ const btn=(parent,text,fn,disabled=false)=>{const e=el("button",text,parent);e.type="button";e.disabled=disabled;e.style.cssText="margin:4px;padding:10px;background:#4a3827;color:#f4e6cb;border:1px solid #977a54;border-radius:5px";e.onclick=fn;return e};
+ let message="";
+ function command(action){const r=act(state,action,near());if(r.ok){state=r.state;try{localStorage.setItem(key,JSON.stringify(state))}catch{}message=L("장부에 기록했습니다.","Recorded in the ledger.");}else{const reason={location:["해당 장소로 이동하세요.","Visit the required location."],funds:["자금 또는 적재 공간 부족","Insufficient cash or capacity"],stock:["물품이 부족합니다.","Not enough goods."],job:["진행 중인 의뢰를 확인하세요.","Check your active job."],requirements:["자금·신뢰도·인원 조건 미충족","Cash, trust or crew requirements unmet"],invalid:["잘못된 요청","Invalid action"]};message=L(...(reason[r.reason]||reason.invalid));}render();return r.ok}
+ function render(){
+  dialog.replaceChildren();const here=near();
+  el("h2",L("종로 상인 연락소","Jongno guild ledger"));el("p",L("창작 조직·가격·퀘스트 / 역사적 사실과 구분","Fictional organization, prices and missions"));
+  el("p",L("자금","Cash")+" "+state.cash+"전  /  "+L("신뢰","Trust")+" "+state.trust+"  /  "+L("동료","Crew")+" "+state.crew+"  /  Lv."+state.level);
+  el("p",Object.keys(GOODS).map(g=>good(g)+" "+state.stock[g]).join(" / "));
+  el("p",here?L("현재 장소: ","Location: ")+loc(here):L("연락소·시장·극장에 방문하여 거래하세요.","Visit the office, market or theater to trade."));
+  if(state.job){const j=JOBS[state.job];el("p",job(state.job)+" → "+loc(j.to)+" / "+good(j.goods)+" ×"+j.qty+" / +"+j.reward+"전");btn(dialog,L("의뢰 완료","Complete job"),()=>command({type:"complete"}),here!==j.to||state.stock[j.goods]<j.qty);}
+  else for(const [id,j] of Object.entries(JOBS))btn(dialog,L("수락: ","Accept: ")+job(id),()=>command({type:"accept",job:id}),here!==j.from);
+  const trade=el("section","");for(const [id,g] of Object.entries(GOODS)){btn(trade,L("구매 ","Buy ")+good(id)+" "+g.buy+"전",()=>command({type:"buy",good:id}),here!=="market"||state.cash<g.buy||state.stock[id]>=30);btn(trade,L("판매 ","Sell ")+good(id)+" "+g.sell+"전",()=>command({type:"sell",good:id}),!["hq","theater"].includes(here)||!state.stock[id]);}
+  btn(dialog,L("동료 영입 (15전)","Recruit (15)"),()=>command({type:"recruit"}),here!=="hq"||state.cash<15||state.trust<state.crew||state.crew>=8);
+  btn(dialog,L("연락소 확장","Expand office"),()=>command({type:"upgrade"}),here!=="hq"||state.level>=3||state.trust<state.level*3||state.cash<25*state.level);
+  btn(dialog,L("장사 한 차례 운영","Run a trading shift"),()=>command({type:"shift"}),here!=="hq"||Object.keys(GOODS).some(g=>state.stock[g]<1));
+  el("p",L("완료 의뢰 ","Jobs completed ")+state.completed+" / "+L("영업 횟수 ","Shifts ")+state.shift);
+  const distances=Object.entries(sites).map(([id,p])=>loc(id)+" "+Math.round(Math.hypot(P.pos.x-p[0],P.pos.z-p[1]))+"m");el("p",distances.join(" / "));if(message)el("p",message).setAttribute("role","status");btn(dialog,L("닫기","Close"),()=>dialog.close());
+ }
+ function open(){P.clearInput();message="";render();if(!dialog.open)dialog.showModal();}
+ // Use one compact menu button rather than permanently expanding the HUD.
+ K.addButton("b-guild",L("장부","Guild"),L("조직 운영 및 시장 거래","Organization and market trade"),open);
+ K.wildGuild={get state(){return restore(state)},get sites(){return structuredClone(sites)},open,near,interact(){if(!near())return false;open();return true;}};
+ // Small original period-style stalls: cloth awnings, crates, tables and bales.
+ const wood=new T.MeshStandardMaterial({color:0x75513a,roughness:.94}),canvas=new T.MeshStandardMaterial({color:0xbca176,roughness:.98}),cloth=new T.MeshStandardMaterial({color:0x574b6a,roughness:.9}),rice=new T.MeshStandardMaterial({color:0xd1b793,roughness:.98});
+ const geometry=new T.BoxGeometry(1,1,1),matrices=new Map(),dummy=new T.Object3D();
+ function part(mat,x,y,z,w,h,d,angle=0){dummy.position.set(x,y,z);dummy.scale.set(w,h,d);dummy.rotation.set(0,angle,0);dummy.updateMatrix();if(!matrices.has(mat))matrices.set(mat,[]);matrices.get(mat).push(dummy.matrix.clone());}
+ const [mx,mz]=sites.market;let stalls=0;
+ for(let r=6;r<=27&&stalls<12;r+=4)for(let a=0;a<12&&stalls<12;a++){
+  const angle=a*Math.PI/6,x=mx+r*Math.cos(angle),z=mz+r*Math.sin(angle);
+  if(P.blocked(x,z)||P.blocked(x+1.6,z)||P.blocked(x-1.6,z)||P.blocked(x,z+1.5)||P.blocked(x,z-1.5)||K.D.r.some(q=>q.t!=="waterway"&&q.p.some(p=>Math.hypot(x-p[0],z-p[1])<4)))continue;
+  const y=K.hAt(x,z);for(const dx of [-1.15,1.15])for(const dz of [-.8,.8])part(wood,x+dx,y+1.12,z+dz,.085,2.24,.085);
+  part(canvas,x,y+2.26,z,2.65,.13,2.0);part(wood,x,y+.84,z,2.15,.13,.95);part(wood,x-.7,y+.38,z,.12,.72,.12);part(wood,x+.7,y+.38,z,.12,.72,.12);
+  for(let i=0;i<4;i++)part(stalls%2?cloth:rice,x-.75+i*.5,y+1.02,z,.40,.24,.62);
+  part(wood,x+.75,y+.22,z-.64,.65,.44,.6);stalls++;
+ }
+ for(const [mat,ms] of matrices){const mesh=new T.InstancedMesh(geometry,mat,ms.length);ms.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=true;mesh.receiveShadow=true;K.scene.add(mesh);}
+ K.wildGuild.visual={stalls,batches:matrices.size};
+ // World-space labels: only the four actual approach points, visible within local range.
+ for(const [id,[x,z]] of Object.entries(sites)){const cv=document.createElement("canvas");cv.width=512;cv.height=112;const c=cv.getContext("2d");c.fillStyle="#302319";c.fillRect(0,0,512,112);c.strokeStyle="#c8a671";c.lineWidth=4;c.strokeRect(5,5,502,102);c.fillStyle="#f0d8a4";c.font="bold 43px serif";c.textAlign="center";c.textBaseline="middle";c.fillText(loc(id),256,56);const tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;const sprite=new T.Sprite(new T.SpriteMaterial({map:tex,depthTest:true}));sprite.position.set(x,K.hAt(x,z)+3.3,z);sprite.scale.set(5.5,1.2,1);K.scene.add(sprite);K.onFrame(()=>{sprite.visible=Math.hypot(P.pos.x-x,P.pos.z-z)<65;});}
+ return K.wildGuild;
+}
