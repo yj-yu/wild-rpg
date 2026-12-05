@@ -13,11 +13,19 @@ export const CHAPTERS=[
 // Book route: fictional people and scenes; background only: NIKH, Third Choson Education Ordinance (1938–1942).
 // https://contents.history.go.kr/front/km/view.do?levelId=km_002_0060_0010_0030
 export const BOOK_ROUTE=Object.freeze(["book-request","book-paper","book-return","reading-plan","reading-circle","reading-distribute","reading-receipt"]);
+// Independent fictional cinema-printing route; historical context only: Seoul Museum of History, colonial Seoul.
+export const POSTER_ROUTE=Object.freeze(["posters","poster-proof","poster-return"]);
+export function posterSite(s){
+ const done=new Set(s.events||[]);
+ return done.has("posters")&&!done.has("poster-proof")?"market":"theater";
+}
 export const EVENTS=[
  {id:"lost-ticket",site:"hq",title:["사라진 극장 표","The missing ticket"],scene:["극장 앞 어린 관객이 표를 잃었다. 상영이 곧 시작된다.","A young visitor lost their ticket just before the show."],choices:[{label:["매표소에 함께 문의한다","Ask at the ticket booth"],xp:25,trust:2},{label:["자리 양보를 부탁한다","Ask someone to give up a seat"],xp:15,trust:1}]},
  {id:"ledger",site:"market",title:["장부의 천재","The ledger genius"],scene:["포목 3필이 각 5전, 쌀 2되가 각 3전이다. 총액은?","Three cloth bundles cost 5 each; two rice measures cost 3 each. Total?"],choices:[{label:["21전","21 jeon"],xp:35,trust:2},{label:["25전","25 jeon"],xp:10,trust:0}]},
  {id:"soup-table",site:"market",title:["국밥 네 그릇의 비밀","The four bowls mystery"],scene:["네 그릇이 도착했는데 숟가락이 세 개뿐이다. 과장된 협상이 시작된다.","Four bowls arrive with only three spoons. A dramatic negotiation begins."],choices:[{label:["숟가락 하나 더 부탁한다","Ask for another spoon"],xp:25,trust:2},{label:["가위바위보로 정한다","Play rock-paper-scissors"],xp:20,trust:1}]},
  {id:"posters",site:"theater",title:["극장 간판 대작전","The poster mix-up"],scene:["허구의 공연 전단이 서로 바뀌었다. 관객이 길을 잘못 들고 있다.","Two fictional show posters have been swapped."],choices:[{label:["전단을 바르게 붙인다","Correct the posters"],xp:30,trust:2},{label:["입구에서 길을 안내한다","Guide visitors at the door"],xp:25,trust:2}]},
+ {id:"poster-proof",site:"market",requires:"posters",title:["윤정호의 극장 전단 2 — 인쇄소","Yun Jeong-ho’s theater bills 2 — Proof"],scene:["[창작] 인쇄공 윤정호가 시장에서 교정쇄를 살핀다. 손님이 읽기 쉬운 전단을 고르자. 식민지 경성의 극장 문화는 실제 배경이지만 이 인물과 의뢰는 가상이다.","[Fiction] Printer Yun checks a proof at the market. Choose an accessible bill. Colonial Seoul’s cinema culture is historical; this person and job are invented."],choices:[{label:["글자를 크게 정리한다","Set larger type"],xp:25,trust:2},{label:["상영 시각을 눈에 띄게 한다","Emphasize the show time"],xp:25,trust:2}]},
+ {id:"poster-return",site:"theater",requires:"poster-proof",title:["윤정호의 극장 전단 3 — 개막","Yun Jeong-ho’s theater bills 3 — Opening"],scene:["[창작] 단성사 앞의 윤정호에게 돌아왔다. 전단을 나누는 방법을 골라 관객이 길을 잃지 않도록 돕자.","[Fiction] Return to Yun outside Danseongsa. Decide how to help visitors find the show."],choices:[{label:["입구 안내 맡기 (경험치 +45)","Guide at the entrance (+45 base XP)"],xp:45,trust:2},{label:["이웃 상인과 안내 협력 (신뢰 +4)","Coordinate with merchants (+4 trust)"],xp:25,trust:4}]},
  {id:"paper-bout",site:"park",title:["전설의 딱지 대결","The legendary paper game"],scene:["진지한 결투인 줄 알았더니 딱지치기 대회다.","A dramatic challenge turns out to be a paper-flipping contest."],choices:[{label:["규칙을 배우고 도전한다","Learn the rules and play"],xp:30,trust:2},{label:["관객으로 응원한다","Cheer from the crowd"],xp:15,trust:1}]},
  {id:"silent-walk",site:"sirasoni",title:["말 없는 동행","A quiet walk"],scene:["시라소니와 종로의 오래된 거리를 둘러보는 창작 장면이다.","A fictional scene about exploring the old streets with Sirasoni."],choices:[{label:["골목 이야기를 들어본다","Listen to stories of the alleys"],xp:30,trust:2},{label:["길을 먼저 살핀다","Look around the street"],xp:25,trust:1}]},
  {id:"rival-rules",site:"gumajeok",title:["라이벌의 약속","A rival's promise"],scene:["창작 라이벌 모임에서 다음 대회의 규칙을 의논한다.","A fictional group of rivals discusses the rules for the next contest."],choices:[{label:["공정한 규칙부터 정한다","Agree on fair rules first"],xp:35,trust:2},{label:["관객의 재미를 우선한다","Prioritize the audience"],xp:25,trust:1}]},
@@ -71,7 +79,7 @@ export function restore(raw){
  s.stamps=Array.isArray(raw.stamps)?[...new Set(raw.stamps.filter(x=>["hq","market","park","theater","duhan","sirasoni","gumajeok"].includes(x)))]:[];
  s.events=Array.isArray(raw.events)?[...new Set(raw.events.filter(id=>EVENTS.some(e=>e.id===id)))]:[];
  // Keep a valid prefix of the optional route when restoring old or malformed saves.
- for(let i=1;i<BOOK_ROUTE.length;i++)if(!s.events.includes(BOOK_ROUTE[i-1]))s.events=s.events.filter(id=>id!==BOOK_ROUTE[i]);
+ for(const route of [BOOK_ROUTE,POSTER_ROUTE])for(let i=1;i<route.length;i++)if(!s.events.includes(route[i-1]))s.events=s.events.filter(id=>id!==route[i]);
  if(s.role&&!s.events.includes("paper-bout")&&raw.paper&&Number.isInteger(raw.paper.round)&&raw.paper.round>=0&&raw.paper.round<3&&Number.isInteger(raw.paper.score)&&raw.paper.score>=0&&raw.paper.score<=raw.paper.round)s.paper={round:raw.paper.round,score:raw.paper.score};
  s.choices=Array.isArray(raw.choices)?raw.choices.filter(x=>Number.isInteger(x)&&x>=0&&x<=1).slice(0,6):[];return s;
 }

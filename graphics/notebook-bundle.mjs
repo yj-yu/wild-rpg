@@ -15,15 +15,28 @@ export function notebookParts(){
  }
  return parts;
 }
-export function makeNotebookBundle(T){
- const group=new T.Group();group.name="wild-book-cargo";
+// A stack of unbound sheets is deliberately flatter and paler than four bound notebooks.
+export function paperParts(){
+ const parts=[],add=(material,x,y,z,w,h,d)=>parts.push({material,center:[x,y,z],size:[w,h,d]});
+ for(let i=0;i<12;i++)add("paper",(i%3-1)*.0015,.003+i*.003,((i%2)-.5)*.002,.27,.003,.35);
+ for(const x of [-.075,.075]){
+  add("cord",x,.039,0,.006,.004,.354);
+  add("cord",x,-.001,0,.006,.004,.354);
+  for(const z of [-.177,.177])add("cord",x,.019,z,.006,.042,.004);
+ }
+ return parts;
+}
+export function makeNotebookBundle(T,kind="notebooks"){
+ const group=new T.Group();group.name="wild-book-cargo-"+kind;
  const geo=new T.BoxGeometry(1,1,1),mats={
  cover:new T.MeshStandardMaterial({color:0x927553,roughness:.94}),
  paper:new T.MeshStandardMaterial({color:0xe1d2ad,roughness:1}),
  cord:new T.MeshStandardMaterial({color:0x594737,roughness:.98})
  };
+ const all=kind==="paper"?paperParts():notebookParts();
  for(const [key,mat] of Object.entries(mats)){
-  const parts=notebookParts().filter(p=>p.material===key),mesh=new T.InstancedMesh(geo,mat,parts.length),dummy=new T.Object3D();
+  const parts=all.filter(p=>p.material===key);if(!parts.length){mat.dispose();continue;}
+  const mesh=new T.InstancedMesh(geo,mat,parts.length),dummy=new T.Object3D();
   parts.forEach((p,i)=>{dummy.position.set(...p.center);dummy.scale.set(...p.size);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);});
   mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);
  }

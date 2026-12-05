@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {CHAPTERS,EVENTS,BOOK_ROUTE,bookCast,bookCargo,eventAvailable,initial,restore,chooseRole,finish,visit,spend,award,xpNeed,newBout,intent,boutTurn,resolveEvent,maxHP,canStartBout,startBout,playBoutTurn,startPaper,paperTurn,checkpointArena} from "../gameplay/story-state.mjs";
+import {CHAPTERS,EVENTS,BOOK_ROUTE,POSTER_ROUTE,posterSite,bookCast,bookCargo,eventAvailable,initial,restore,chooseRole,finish,visit,spend,award,xpNeed,newBout,intent,boutTurn,resolveEvent,maxHP,canStartBout,startBout,playBoutTurn,startPaper,paperTurn,checkpointArena} from "../gameplay/story-state.mjs";
 let s=initial();
 assert(!finish(s,"duhan",{choice:0}));
 assert(chooseRole(s,"runner",3));assert.equal(s.stats.agility,2);assert(!chooseRole(s,"fighter"));
@@ -11,11 +11,11 @@ let b=newBout(s);const counter={strike:"guard",guard:"feint",feint:"strike"};for
 assert.equal(b.status,"won");assert(finish(s,"theater",{won:true}));
 assert(!finish(s,"hq"));s.ride=120;assert(finish(s,"hq"));assert(finish(s,"gumajeok",{choice:0}));assert.equal(s.chapter,CHAPTERS.length);assert(!finish(s,"gumajeok",{choice:1}));
 assert(visit(s,"market"));assert(!visit(s,"market"));
-assert(!resolveEvent(s,"ledger",0,"hq"));assert(resolveEvent(s,"ledger",0,"market"));assert(!resolveEvent(s,"ledger",0,"market"));assert.equal(s.events.length,1);assert.equal(EVENTS.length,15);
+assert(!resolveEvent(s,"ledger",0,"hq"));assert(resolveEvent(s,"ledger",0,"market"));assert(!resolveEvent(s,"ledger",0,"market"));assert.equal(s.events.length,1);assert.equal(EVENTS.length,17);
 assert.deepEqual(restore(JSON.parse(JSON.stringify(s))),s);
 assert.equal(restore({version:1,level:999,stats:{strength:-100},hp:-1}).level,50);
 assert.equal(restore({version:1,hp:-1}).hp,1);
-console.log("story progression, 6 chapters, 15 side events and sparring passed");
+console.log("story progression, 6 chapters, 17 side events and sparring passed");
 
 // Persist fatigue and damage before a player can close/reload the chronicle.
 let f=initial();assert.equal(startBout(f),null);assert(chooseRole(f,"fighter"));
@@ -135,4 +135,19 @@ console.log("bookshop cast stage and save restoration passed");
  }
  assert.equal(bookCargo(restore({...initial(),role:"runner",events:["reading-distribute"]})),null);
  console.log("book cargo derivation, old save and delivery cleanup passed");
+}
+
+ // The cinema route extends an existing saved poster episode, not a duplicate reward.
+{
+ let p=initial();assert.equal(posterSite(p),"theater");assert(!resolveEvent(p,"poster-proof",0,"market"));
+ assert(chooseRole(p,"runner"));assert(!resolveEvent(p,"poster-proof",0,"market"));
+ assert(resolveEvent(p,"posters",0,"theater"));p=restore(JSON.parse(JSON.stringify(p)));
+ assert.equal(posterSite(p),"market");assert(!resolveEvent(p,"poster-proof",0,"theater"));
+ assert(resolveEvent(p,"poster-proof",0,"market"));assert.equal(posterSite(p),"theater");
+ assert(!resolveEvent(p,"poster-proof",0,"market"));p=restore(JSON.parse(JSON.stringify(p)));
+ const before=p.trust;assert(!resolveEvent(p,"poster-return",1,"market"));assert(resolveEvent(p,"poster-return",1,"theater"));
+ assert.equal(p.trust,before+4);assert(!resolveEvent(p,"poster-return",0,"theater"));
+ assert(POSTER_ROUTE.every(id=>p.events.includes(id)));assert.deepEqual(restore(p),p);
+ assert.deepEqual(restore({...initial(),role:"runner",events:["poster-proof","poster-return"]}).events,[]);
+ console.log("cinema printer location, old save, reward and duplicate prevention passed");
 }

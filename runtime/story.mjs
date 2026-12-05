@@ -1,4 +1,4 @@
-import {ROLES,CHAPTERS,EVENTS,BOOK_ROUTE,bookCast,bookCargo,eventAvailable,resolveEvent,STATS,MOVES,xpNeed,initial,restore,maxHP,maxStamina,chooseRole,spend,visit,finish,award,canStartBout,startBout,intent,playBoutTurn,PAPER_ROUNDS,PAPER_MOVES,startPaper,paperTurn,checkpointArena} from './gameplay/story-state.mjs';
+import {ROLES,CHAPTERS,EVENTS,BOOK_ROUTE,POSTER_ROUTE,posterSite,bookCast,bookCargo,eventAvailable,resolveEvent,STATS,MOVES,xpNeed,initial,restore,maxHP,maxStamina,chooseRole,spend,visit,finish,award,canStartBout,startBout,intent,playBoutTurn,PAPER_ROUNDS,PAPER_MOVES,startPaper,paperTurn,checkpointArena} from './gameplay/story-state.mjs';
 import {makeNotebookBundle} from './graphics/notebook-bundle.mjs';
 export function installStory(K,guild,profiles){
  const T=K.T,P=K.player,L=window.I18N.L,key="etaverse.wild-rpg.story.v1",sites={...guild.sites};
@@ -26,8 +26,20 @@ export function installStory(K,guild,profiles){
    const [x,z]=sites[site];a.mesh.position.set(x+a.offset,K.hAt(x+a.offset,z)+.05,z);a.site=site;
   }
  }
- syncBookActors();
- const cargo=makeNotebookBundle(T);K.scene.add(cargo);
+ const printer={name:["윤정호","Yun Jeong-ho"],mesh:K.makeStudent("#52554c"),site:null};
+ printer.mesh.name="wild-poster-printer";printer.mesh.userData.wildNpc="poster-printer";
+ if(printer.mesh.userData.bag)printer.mesh.userData.bag.visible=false;
+ K.scene.add(printer.mesh);
+ function syncPrinter(){
+  const site=posterSite(state);
+  if(printer.site===site)return;
+  const [x,z]=sites[site];printer.mesh.position.set(x-2,K.hAt(x-2,z)+.05,z);printer.site=site;
+ }
+ syncBookActors();syncPrinter();
+ const cargo=new T.Group();cargo.name="wild-book-cargo";
+ const bundles={paper:makeNotebookBundle(T,"paper"),notebooks:makeNotebookBundle(T,"notebooks")};
+ for(const bundle of Object.values(bundles))cargo.add(bundle);
+ K.scene.add(cargo);
  // Follow the authoritative WORLD position, not a limb/bone that the avatar kit may replace.
  // During a rickshaw ride, use its actual tilted body transform and seat.
  function syncCargo(){
@@ -36,6 +48,7 @@ export function installStory(K,guild,profiles){
   if(cargo.parent!==parent)parent.add(cargo);
   cargo.visible=!!kind&&!K.wildFight?.active;
   cargo.userData.kind=kind;
+  for(const [id,bundle] of Object.entries(bundles))bundle.visible=kind===id;
   if(cart){cargo.position.set(0,.97,-.52);cargo.rotation.set(0,0,0);}
   else{
    const yaw=P.yaw,side=.30,back=-.19;
@@ -47,9 +60,11 @@ export function installStory(K,guild,profiles){
  const cargoDestination=()=>bookCargo(state)==="paper"?"hq":bookCargo(state)==="notebooks"?"market":null;
  const bookActorFor=e=>["book-paper","reading-receipt"].includes(e.id)?bookActors.merchant:bookActors.teacher;
  const actorDistance=a=>Math.hypot(P.pos.x-a.mesh.position.x,P.pos.z-a.mesh.position.z);
- const eventNear=e=>nearby(e.site)&&(!BOOK_ROUTE.includes(e.id)||(bookActorFor(e).mesh.visible&&actorDistance(bookActorFor(e))<=4));
+ const eventActor=e=>POSTER_ROUTE.includes(e.id)?printer:BOOK_ROUTE.includes(e.id)?bookActorFor(e):null;
+ const eventNear=e=>{const a=eventActor(e);return nearby(e.site)&&(!a||(a.site===e.site&&a.mesh.visible&&actorDistance(a)<=4));};
+ const isActorEvent=e=>!!eventActor(e);
  const announce=(text)=>K.toast(text);
- const change=(fn)=>{const old=state.level;const ok=fn();if(ok){syncBookActors();syncCargo();save();if(state.level>old)announce(L("레벨 업! Lv.","Level up! Lv.")+state.level);}return ok;};
+ const change=(fn)=>{const old=state.level;const ok=fn();if(ok){syncBookActors();syncPrinter();syncCargo();save();if(state.level>old)announce(L("레벨 업! Lv.","Level up! Lv.")+state.level);}return ok;};
  const dialog=document.createElement("dialog");dialog.id="wild-story";dialog.style.cssText="width:min(480px,94vw);max-height:80dvh;overflow:auto;background:#211c18;color:#f4e8d3;border:1px solid #a78a58;border-radius:10px;padding:18px";
  document.body.append(dialog);
  // The browser queues a close event; never clear new movement input from that event.
@@ -112,7 +127,7 @@ export function installStory(K,guild,profiles){
       }
       continue;
      }
-     e.choices.forEach((c,i)=>button(L(...c.label),()=>{if(eventNear(e)&&(!BOOK_ROUTE.includes(e.id)||!K.wildRickshaw?.active)&&change(()=>resolveEvent(state,e.id,i,e.site))){message=L("사건 해결!","Episode resolved!");announce(message);}render();},BOOK_ROUTE.includes(e.id)&&!!K.wildRickshaw?.active,"event-"+e.id+"-"+i));
+     e.choices.forEach((c,i)=>button(L(...c.label),()=>{if(eventNear(e)&&(!isActorEvent(e)||!K.wildRickshaw?.active)&&change(()=>resolveEvent(state,e.id,i,e.site))){message=L("사건 해결!","Episode resolved!");announce(message);}render();},isActorEvent(e)&&!!K.wildRickshaw?.active,"event-"+e.id+"-"+i));
     }
     el("p",L("골목 사건 ","Neighborhood episodes ")+state.events.length+"/"+EVENTS.length);
     const carrying=bookCargo(state);
@@ -120,6 +135,9 @@ export function installStory(K,guild,profiles){
     const bookNext=BOOK_ROUTE.map(id=>EVENTS.find(e=>e.id===id)).find(e=>eventAvailable(state,e));
     if(bookNext)el("p",L("작은 책방 · 다음: ","Little bookshop · Next: ")+loc(bookNext.site)+" · "+Math.round(distance(bookNext.site))+"m");
     else if(BOOK_ROUTE.every(id=>state.events.includes(id)))el("p",L("작은 책방 · 완료","Little bookshop · Complete"));
+    const posterNext=POSTER_ROUTE.map(id=>EVENTS.find(e=>e.id===id)).find(e=>eventAvailable(state,e));
+    if(posterNext)el("p",L("극장 전단 · 다음: ","Theater bills · Next: ")+loc(posterNext.site)+" · "+Math.round(distance(posterNext.site))+"m");
+    else if(POSTER_ROUTE.every(id=>state.events.includes(id)))el("p",L("극장 전단 · 완료","Theater bills · Complete"));
     const pending=EVENTS.filter(e=>eventAvailable(state,e)&&!eventNear(e));if(pending.length)el("p",L("다른 장소의 사건: ","Episodes elsewhere: ")+[...new Set(pending.map(e=>loc(e.site)))].join(" / "));
     el("p",L("명소 기록 ","Landmark stamps ")+state.stamps.length+"/7 · "+L("연무 승리 ","Sparring wins ")+state.wins);
     button(L("친선 연무","Friendly sparring"),()=>begin(false),!nearby("theater")||!canStartBout(state)||!!K.wildRickshaw?.active,"repeat-bout");
@@ -140,7 +158,7 @@ export function installStory(K,guild,profiles){
  K.onFrame(dt=>{
   let c=current();const p=P.pos,ride=K.wildRickshaw?.active;
   syncCargo();
-  for(const a of Object.values(bookActors))if(a.mesh.visible&&actorDistance(a)<12)a.mesh.rotation.y=Math.atan2(p.x-a.mesh.position.x,p.z-a.mesh.position.z);
+  for(const a of [...Object.values(bookActors),printer])if(a.mesh.visible&&actorDistance(a)<12)a.mesh.rotation.y=Math.atan2(p.x-a.mesh.position.x,p.z-a.mesh.position.z);
   if(c?.type==='guild'&&state.role&&guild.state.completed>state.guildBase){const done=c;change(()=>finish(state,done.site,{guildCompleted:guild.state.completed}));announce(L('시장 챕터 완료! XP +','Market chapter complete! XP +')+done.xp);c=current();}
   if(bout?.status==='active'&&!nearby('theater')){state.hp=Math.max(1,bout.player);bout=null;save();}
   if(state.role&&!K.wildFight?.active&&!dialog.open&&!document.querySelector("dialog[open]")){
@@ -152,14 +170,14 @@ export function installStory(K,guild,profiles){
   last=[p.x,p.z];lastRide=ride;dirty+=dt;uiTime+=dt;if(dirty>5)save();if(uiTime<.25)return;uiTime=0;
   heading.textContent=state.role?L(...ROLES[state.role].name)+" · Lv."+state.level:L("역할 선택: 인물 메뉴","Choose a role: Story menu");
   updateBar("hp","HP",state.hp,maxHP(state));updateBar("stamina",L("기력","STA"),state.stamina,maxStamina(state));updateBar("xp","XP",state.xp,xpNeed(state.level));
-  const sideEvent=BOOK_ROUTE.map(id=>EVENTS.find(e=>e.id===id)).find(e=>eventAvailable(state,e));
+  const sideEvent=[...BOOK_ROUTE,...POSTER_ROUTE].map(id=>EVENTS.find(e=>e.id===id)).find(e=>eventAvailable(state,e));
   const delivery=cargoDestination();
   const nextSite=delivery||(c?.type==='guild'&&guild.target?guild.target.site:c?.site||sideEvent?.site);
   objective.textContent=delivery?L("꾸러미 전달 · ","Deliver bundle · ")+loc(delivery)+" · "+Math.round(distance(delivery))+"m":c?L(...c.title)+" · "+Math.round(distance(nextSite))+"m":sideEvent?L(...sideEvent.title)+" · "+Math.round(distance(nextSite))+"m":L("본편 완료 / 자유 활동","Story complete / Free activities");
   marker.visible=!!state.role&&!!nextSite&&distance(nextSite)<110;if(marker.visible){const [x,z]=sites[nextSite];marker.position.set(x,K.hAt(x,z)+3.1,z);}
  });
- K.wildStory={checkpointArena(hp,stamina){if(checkpointArena(state,hp,stamina))save();},recordArena(outcome,hp,stamina,rank,chapterEligible=true,team=false){state.hp=Math.max(1,Math.min(maxHP(state),hp));state.stamina=Math.max(0,Math.min(maxStamina(state),stamina));if(outcome==="won"){state.wins++;const c=current();if(chapterEligible&&c?.type==="spar"){change(()=>finish(state,"theater",{won:true}));announce(L("실시간 연무 챕터 완료!","Real-time sparring chapter complete!"));}else change(()=>{award(state,(team?55:35)+rank*15);return true;});}save();},get state(){return restore(state)},get cargo(){return {kind:bookCargo(state),visible:cargo.visible,mode:cargo.parent===K.scene?"foot":"cart"}},get sites(){return structuredClone(sites)},get bookActors(){return Object.fromEntries(Object.entries(bookActors).map(([id,a])=>[id,{site:a.site,visible:a.mesh.visible,position:a.mesh.position.toArray()}]));},bookPrompt(){const e=EVENTS.find(e=>BOOK_ROUTE.includes(e.id)&&eventAvailable(state,e)&&eventNear(e));return e?L(...bookActorFor(e).name)+" — E "+L("대화 (창작 인물)","Talk (fictional character)"):null;},open,interact(){const c=current();if(!state.role&&nearby("hq")){open();return true;}if(c&&nearby(c.site)&&c.type!=="guild"){open();return true;}if(state.role&&EVENTS.some(e=>eventNear(e)&&eventAvailable(state,e))){open();return true;}return false;}};
+ K.wildStory={checkpointArena(hp,stamina){if(checkpointArena(state,hp,stamina))save();},recordArena(outcome,hp,stamina,rank,chapterEligible=true,team=false){state.hp=Math.max(1,Math.min(maxHP(state),hp));state.stamina=Math.max(0,Math.min(maxStamina(state),stamina));if(outcome==="won"){state.wins++;const c=current();if(chapterEligible&&c?.type==="spar"){change(()=>finish(state,"theater",{won:true}));announce(L("실시간 연무 챕터 완료!","Real-time sparring chapter complete!"));}else change(()=>{award(state,(team?55:35)+rank*15);return true;});}save();},get state(){return restore(state)},get cargo(){return {kind:bookCargo(state),visible:cargo.visible,mode:cargo.parent===K.scene?"foot":"cart",variant:Object.keys(bundles).find(id=>bundles[id].visible)||null}},get sites(){return structuredClone(sites)},get bookActors(){return Object.fromEntries(Object.entries(bookActors).map(([id,a])=>[id,{site:a.site,visible:a.mesh.visible,position:a.mesh.position.toArray()}]));},get printer(){return {site:printer.site,visible:printer.mesh.visible,position:printer.mesh.position.toArray()};},bookPrompt(){const e=EVENTS.find(e=>isActorEvent(e)&&eventAvailable(state,e)&&eventNear(e));return e?L(...eventActor(e).name)+" — E "+L("대화 (창작 인물)","Talk (fictional character)"):null;},open,interact(){const c=current();if(!state.role&&nearby("hq")){open();return true;}if(c&&nearby(c.site)&&c.type!=="guild"){open();return true;}if(state.role&&EVENTS.some(e=>eventNear(e)&&eventAvailable(state,e))){open();return true;}return false;}};
  // The marker is also drawn on the existing minimap (via build adapter).
- K.wildQuestTarget=()=>{const c=current();if(!state.role)return null;const side=BOOK_ROUTE.map(id=>EVENTS.find(e=>e.id===id)).find(e=>eventAvailable(state,e));const target=cargoDestination()||(c?.type==="guild"&&guild.target?guild.target.site:c?.site||side?.site);return sites[target]||null;};
+ K.wildQuestTarget=()=>{const c=current();if(!state.role)return null;const side=[...BOOK_ROUTE,...POSTER_ROUTE].map(id=>EVENTS.find(e=>e.id===id)).find(e=>eventAvailable(state,e));const target=cargoDestination()||(c?.type==="guild"&&guild.target?guild.target.site:c?.site||side?.site);return sites[target]||null;};
  return K.wildStory;
 }

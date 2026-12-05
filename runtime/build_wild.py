@@ -183,6 +183,7 @@ def build(out,geo):
  await goBook("market");assert(await chronicle.locator("#event-book-paper-0").count()===0,"Book route unlocked out of order");await chronicle.locator("#story-close").click();
  await goBook("theater");assert(await page.evaluate(()=>{const k=window.__g,a=k.wildStory.bookActors.teacher,m=k.scene.getObjectByName("wild-book-teacher");return a.site==="theater"&&a.visible&&m?.visible&&m.userData.wildNpc==="book-teacher"&&Math.hypot(k.player.pos.x-a.position[0],k.player.pos.z-a.position[2])<=4;}),"Teacher rig not present at theater");await chronicle.locator("#event-book-request-1").click();await chronicle.locator("#story-close").click();
  await goBook("market");assert(await page.evaluate(()=>{const a=window.__g.wildStory.bookActors;return !a.teacher.visible&&a.merchant.visible&&a.merchant.site==="market";}),"Book cast stage after request incorrect");await chronicle.locator("#event-book-paper-0").click();await chronicle.locator("#story-close").click();
+ await page.waitForFunction(()=>{const c=window.__g.wildStory.cargo;return c.kind==="paper"&&c.variant==="paper"&&c.visible;});
  await goBook("hq");assert(await page.evaluate(()=>{const k=window.__g,a=k.wildStory.bookActors;return Object.values(a).every(x=>x.visible&&x.site==="hq"&&Math.hypot(k.player.pos.x-x.position[0],k.player.pos.z-x.position[2])<=4);}),"Book cast not assembled at office");await chronicle.locator("#event-book-return-1").click();
  assert(await page.evaluate(()=>{const s=JSON.parse(localStorage.getItem("etaverse.wild-rpg.story.v1"));return ["book-request","book-paper","book-return"].every(id=>s.events.includes(id));}),"Book route save missing");
  assert(await chronicle.locator("#event-book-return-1").count()===0,"Book route reward repeated");await chronicle.locator("#story-close").click();
@@ -196,7 +197,7 @@ def build(out,geo):
  console.log(name,"reading circle actor, location, choices and save passed");
  await goBook("market");assert(await chronicle.locator("#event-reading-receipt-0").count()===0,"Notebook delivery unlocked early");await chronicle.locator("#story-close").click();
  await goBook("hq");await chronicle.locator("#event-reading-distribute-0").click();await chronicle.locator("#story-close").click();
- await page.waitForFunction(()=>{const k=window.__g,c=k.wildStory.cargo;return c.kind==="notebooks"&&c.visible&&c.mode==="foot"&&k.wildQuestTarget().every((v,i)=>v===k.wildStory.sites.market[i]);});
+ await page.waitForFunction(()=>{const k=window.__g,c=k.wildStory.cargo;return c.kind==="notebooks"&&c.variant==="notebooks"&&c.visible&&c.mode==="foot"&&k.wildQuestTarget().every((v,i)=>v===k.wildStory.sites.market[i]);});
  await page.screenshot({path:path.join(out,name+"-notebook-cargo.png")});
  await goBook("market");assert(await page.evaluate(()=>{const k=window.__g,a=k.wildStory.bookActors.merchant;return a.visible&&a.site==="market"&&Math.hypot(k.player.pos.x-a.position[0],k.player.pos.z-a.position[2])<=4;}),"Notebook recipient missing");
  const deliveryTrust=await page.evaluate(()=>window.__g.wildStory.state.trust);
@@ -205,6 +206,17 @@ def build(out,geo):
  assert(await page.evaluate(before=>{const k=window.__g,s=JSON.parse(localStorage.getItem("etaverse.wild-rpg.story.v1"));return s.events.includes("reading-distribute")&&s.events.includes("reading-receipt")&&s.trust===Math.min(100,before+4);},deliveryTrust),"Notebook delivery reward not saved");
  assert(await chronicle.locator("#event-reading-receipt-0").count()===0,"Notebook reward repeated");await chronicle.locator("#story-close").click();
  console.log(name,"notebook delivery actor, visible cargo, delivery waypoint, cleanup and save passed");
+ await goBook("market");assert(await chronicle.locator("#event-poster-proof-0").count()===0,"Printer proof unlocked early");await chronicle.locator("#story-close").click();
+ await goBook("theater");assert(await page.evaluate(()=>{const k=window.__g,a=k.wildStory.printer;return a.visible&&a.site==="theater"&&k.scene.getObjectByName("wild-poster-printer")?.userData.wildNpc==="poster-printer";}),"Printer actor missing");
+ await chronicle.locator("#event-posters-0").click();await chronicle.locator("#story-close").click();
+ await goBook("market");assert(await page.evaluate(()=>{const k=window.__g,a=k.wildStory.printer;return a.site==="market"&&Math.hypot(k.player.pos.x-a.position[0],k.player.pos.z-a.position[2])<=4;}),"Printer did not relocate");
+ await chronicle.locator("#event-poster-proof-0").click();await chronicle.locator("#story-close").click();
+ await goBook("theater");const printerTrust=await page.evaluate(()=>window.__g.wildStory.state.trust);
+ await chronicle.locator("#event-poster-return-1").click();
+ assert(await page.evaluate(before=>{const s=JSON.parse(localStorage.getItem("etaverse.wild-rpg.story.v1"));return s.events.includes("poster-return")&&s.trust===Math.min(100,before+4);},printerTrust),"Printer reward not saved");
+ assert(await chronicle.locator("#event-poster-return-1").count()===0,"Printer reward repeated");await chronicle.locator("#story-close").click();
+ await page.screenshot({path:path.join(out,name+"-printer-render.png")});
+ console.log(name,"cinema printer actor, proof route and one-time reward passed");
  const urban=await page.evaluate(()=>window.__g.nature?.counts);
  assert(urban&&urban.street===0&&urban.trees<=45,JSON.stringify(urban));
  console.log(name,"WILD urban vegetation budget",JSON.stringify(urban));
