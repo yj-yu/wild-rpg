@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {fighter,start,tick,phase,strike,result,input,consumeBuffer,roundWinner,scoreRound} from "../gameplay/fight-state.mjs";
+import {fighter,start,tick,phase,strike,result,input,consumeBuffer,roundWinner,scoreRound,teamWinner,selectTarget} from "../gameplay/fight-state.mjs";
 const p=fighter(),e=fighter();
 assert(start(p,"jab"));assert.equal(p.stamina,93);assert(!start(p,"heavy"));assert.equal(phase(p),"windup");assert.equal(strike(p,e,1),null);
 tick(p,.1);tick(p,.03);assert.equal(phase(p),"active");assert.equal(strike(p,e,1),"hit");assert.equal(e.hp,91);assert.equal(strike(p,e,1),null);assert.equal(p.combo,1);
@@ -22,3 +22,18 @@ console.log("arcade confirmed chain, buffer, perfect guard, super meter and roun
 const punish=fighter(), defender=fighter();assert(start(punish,"jab"));tick(punish,.1);tick(punish,.03);assert.equal(input(punish,"heavy"),"buffered");defender.guard=true;assert.equal(strike(punish,defender,1),"perfect");assert.equal(punish.move,null);assert.equal(punish.buffer,null);assert.equal(phase(punish),"stun");assert.equal(defender.hp,100);assert(!start(punish,"jab"));assert(!consumeBuffer(punish));for(let i=0;i<4;i++)tick(punish,.1);assert.equal(phase(punish),"idle");assert(start(punish,"jab"));
 // Normal hit also interrupts an existing move and clears stale guard/queue state.
 const first=fighter(), interrupted=fighter();assert(start(first,"jab"));assert(start(interrupted,"heavy"));assert.equal(input(interrupted,"jab"),"buffered");tick(first,.1);tick(first,.03);assert.equal(strike(first,interrupted,1),"hit");assert.equal(interrupted.move,null);assert.equal(interrupted.buffer,null);assert.equal(interrupted.guardAge,0);assert.equal(phase(interrupted),"stun");assert(!consumeBuffer(interrupted));console.log("interrupt, punish window and stale input regressions passed");
+
+const team=[fighter(),fighter(),fighter()],foes=[fighter(),fighter(),fighter()];
+assert.equal(teamWinner(team,foes,10),null);
+team[0].hp=0;assert.equal(teamWinner(team,foes,10),null);
+foes.forEach(f=>f.hp=0);assert.equal(teamWinner(team,foes,10),"won");
+foes[0].hp=100;assert.equal(teamWinner(team,foes,0),"won");
+team.forEach(f=>f.hp=0);assert.equal(teamWinner(team,foes,10),"lost");
+const actors=[{id:"p",team:0,f:fighter(),x:0,z:0},{id:"friend",team:0,f:fighter(),x:.1,z:0},{id:"a",team:1,f:fighter(),x:1,z:0},{id:"b",team:1,f:fighter(),x:2,z:0}];
+assert.equal(selectTarget(actors,actors[0]),"a");
+assert.equal(selectTarget(actors,actors[0],"b"),"b");
+assert.equal(selectTarget(actors,actors[0],"a",true),"b");
+assert.equal(selectTarget(actors,actors[0],"b",true),"a");
+actors[2].f.hp=0;assert.equal(selectTarget(actors,actors[0],"a"),"b");
+actors[3].f.hp=0;assert.equal(selectTarget(actors,actors[0]),null);
+console.log("shared team outcomes and live opposing target selection passed");
