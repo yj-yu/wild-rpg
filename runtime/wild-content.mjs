@@ -9,6 +9,7 @@ import {buildDanseongsa1938} from './graphics/danseongsa1938.mjs';
 import {buildPartMeshes} from './graphics/part-meshes.mjs';
 import {installRickshaws} from './rickshaw.mjs';
 import {installGuild} from './guild.mjs';
+import {installStory} from './story.mjs';
 import {installPeriodSurfaces} from './graphics/period-materials.mjs';
 import {installPeriodLights} from './graphics/period-lighting.mjs';
 import {buildRailMeshes,createTramMotion} from './graphics/tram-rails.mjs';
@@ -48,7 +49,8 @@ K.onBuilt(()=>{
  function talk(){const {nearest,d}=closestPerson();if(d>4)return false;const p=nearest.p;goal.textContent=p.name+'\n'+p.role+'\n'+p.line+'\n[창작 대사 / Fictional dialogue]';goal.style.whiteSpace='pre-line';if(activeMeet===p.id&&!met.has(p.id)){met.add(p.id);coins+=p.id==='gumajeok'?4:1;activeMeet=p.next;goal.textContent+='\n'+p.task;}dialogueUntil=time+9;return true;}
  const rickshaws=installRickshaws(K);
  const guild=installGuild(K);
- K.wildTalk=()=>rickshaws.interact()||talk()||guild.interact();
+ const story=installStory(K,guild,profiles);
+ K.wildTalk=()=>rickshaws.interact()||story.interact()||talk()||guild.interact();
  // Keep collision in the template's building footprints; add only facade details, not a second shell.
  const source=buildHwashinComplex(),facade=buildPartMeshes(THREE,{...source,parts:source.parts.filter(p=>!['shell','east-shell'].includes(p.id))});
  const [hx,hz]=placement.hwasin;facade.position.set(hx,K.hAt(hx,hz),hz);scene.add(facade);
