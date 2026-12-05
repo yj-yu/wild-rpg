@@ -20,7 +20,7 @@ export function installGuild(K){
  const near=()=>{const q=nearest();return q.d<=9?q.id:null};
  const loc=id=>L(...name[id]),good=id=>L(...gn[id]),job=id=>L(...jn[id]);
  const dialog=document.createElement("dialog");dialog.id="wild-guild";dialog.style.cssText="width:min(520px,92vw);max-height:80dvh;padding:18px;background:#231c17;color:#f4e6cb;border:1px solid #947449;border-radius:10px;overflow:auto";
- document.body.append(dialog);
+ document.body.append(dialog);dialog.addEventListener("cancel",()=>P.clearInput());
  const el=(tag,text,parent=dialog)=>{const e=document.createElement(tag);e.textContent=text;parent.append(e);return e};
  const btn=(parent,text,fn,disabled=false)=>{const e=el("button",text,parent);e.type="button";e.disabled=disabled;e.style.cssText="margin:4px;padding:10px;background:#4a3827;color:#f4e6cb;border:1px solid #977a54;border-radius:5px";e.onclick=fn;return e};
  let message="";
@@ -37,7 +37,7 @@ export function installGuild(K){
    btn(dialog,L("의뢰 포기 (보상 없음)","Abandon job (no reward)"),()=>command({type:"cancel"}));}
   else for(const [id,j] of Object.entries(JOBS))btn(dialog,L("수락: ","Accept: ")+job(id),()=>command({type:"accept",job:id}),here!==j.from);
   const trade=el("section","");for(const [id,g] of Object.entries(GOODS)){btn(trade,L("구매 ","Buy ")+good(id)+" "+g.buy+"전",()=>command({type:"buy",good:id}),here!=="market"||state.cash<g.buy||state.stock[id]>=30);btn(trade,L("판매 ","Sell ")+good(id)+" "+g.sell+"전",()=>command({type:"sell",good:id}),!["hq","theater"].includes(here)||!state.stock[id]);}
-  btn(dialog,L("동료 영입 (15전)","Recruit (15)"),()=>command({type:"recruit"}),here!=="hq"||state.cash<15||state.trust<state.crew||state.crew>=8);
+  btn(dialog,L("동료 영입 (15전)","Recruit (15)"),()=>command({type:"recruit"}),here!=="hq"||state.cash<15||state.trust<state.crew||state.crew>=8).id="guild-recruit";
   btn(dialog,L("연락소 확장","Expand office"),()=>command({type:"upgrade"}),here!=="hq"||state.level>=3||state.trust<state.level*3||state.cash<25*state.level);
   btn(dialog,L("장사 한 차례 운영","Run a trading shift"),()=>command({type:"shift"}),here!=="hq"||Object.keys(GOODS).some(g=>state.stock[g]<1));
   el("p",L("완료 의뢰 ","Jobs completed ")+state.completed+" / "+L("영업 횟수 ","Shifts ")+state.shift);
