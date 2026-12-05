@@ -22,7 +22,7 @@ export function installStory(K,guild,profiles){
   if(ok){message=L("챕터 완료! 경험치 +","Chapter complete! XP +")+c.xp;announce(message);}return ok;
  }
  function begin(chapter){if(!state.role||bout?.status==="active"||state.hp<20||!nearby("theater"))return;state.stamina=Math.max(0,state.stamina-8);bout=newBout(state);boutChapter=chapter;render();}
- function turn(move){if(!bout||bout.status!=="active")return;const before=bout.status;bout=boutTurn(bout,move,state.stats);
+ function turn(move){if(!bout||bout.status!=="active"||!nearby("theater"))return;const before=bout.status;bout=boutTurn(bout,move,state.stats);
   if(bout.status!==before){state.hp=Math.max(1,bout.player);if(bout.status==="won"){state.wins++;if(boutChapter)complete("theater",{won:true});else{change(()=>{award(state,25);return true;});message=L("연무 승리! 경험치 +25","Sparring win! XP +25");}}else message=L("연무 종료. 연락소에서 휴식할 수 있습니다.","Bout ended. Rest at the office.");save();}render();}
  function render(){
   dialog.replaceChildren();el("h2",L("종로 1938 · 인물 기록","Jongno 1938 · Chronicle"));
@@ -56,13 +56,16 @@ export function installStory(K,guild,profiles){
  }
  function open(){P.clearInput();render();if(!dialog.open)dialog.showModal();}
  K.addButton("b-story",L("인물","Story"),L("인물 성장·챕터","Character progression and chapters"),open);
- const panel=document.createElement("div");panel.id="wild-rpg-hud";panel.style.cssText="position:absolute;top:12px;left:12px;margin-top:100px;max-width:min(250px,55vw);padding:8px 10px;background:#211c18df;color:#f4e8d3;border:1px solid #9c8051;border-radius:7px;font-size:12px;pointer-events:none";
+ const panel=document.createElement("div");panel.id="wild-rpg-hud";panel.style.cssText="position:absolute;top:12px;left:12px;margin-top:100px;max-width:min(200px,49vw);padding:8px 10px;background:#211c18df;color:#f4e8d3;border:1px solid #9c8051;border-radius:7px;font-size:12px;pointer-events:none";
  const heading=el("strong","",panel),bars={};for(const [id,color] of [["hp","#b75c51"],["stamina","#789c68"],["xp","#c5a35c"]]){const line=el("div","",panel),label=el("span","",line),bar=el("div","",line);bar.style.cssText="height:4px;background:#41382f;border-radius:2px;margin:3px 0 5px;overflow:hidden";const fill=el("div","",bar);fill.style.cssText="height:100%;background:"+color+";width:0%";bars[id]={label,fill};}
  const objective=el("div","",panel);document.getElementById("hud").append(panel);
  const updateBar=(id,label,value,max)=>{bars[id].label.textContent=label+" "+Math.floor(value)+"/"+max;bars[id].fill.style.width=Math.max(0,Math.min(100,value/max*100))+"%";};
- const marker=new T.Sprite(new T.SpriteMaterial({color:0xe9be65,depthTest:false,depthWrite:false}));marker.scale.set(.28,.8,1);marker.visible=false;K.scene.add(marker);
+ const badge=document.createElement('canvas');badge.width=badge.height=96;const ctx=badge.getContext('2d');ctx.fillStyle='#291f16';ctx.strokeStyle='#e9be65';ctx.lineWidth=6;ctx.beginPath();ctx.arc(48,48,38,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.fillStyle='#f4d78e';ctx.font='bold 56px serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('!',48,49);const badgeTexture=new T.CanvasTexture(badge);badgeTexture.colorSpace=T.SRGBColorSpace;
+ const marker=new T.Sprite(new T.SpriteMaterial({map:badgeTexture,transparent:true,depthTest:true,depthWrite:false}));marker.scale.set(.85,.85,1);marker.visible=false;K.scene.add(marker);
  K.onFrame(dt=>{
-  const c=current(),p=P.pos,ride=K.wildRickshaw?.active;
+  let c=current();const p=P.pos,ride=K.wildRickshaw?.active;
+  if(c?.type==='guild'&&state.role&&guild.state.completed>state.guildBase){const done=c;change(()=>finish(state,done.site,{guildCompleted:guild.state.completed}));announce(L('시장 챕터 완료! XP +','Market chapter complete! XP +')+done.xp);c=current();}
+  if(bout?.status==='active'&&!nearby('theater')){state.hp=Math.max(1,bout.player);bout=null;save();}
   if(state.role&&!dialog.open&&!document.querySelector("dialog[open]")){
    if(ride&&ride===lastRide){const d=Math.hypot(p.x-last[0],p.z-last[1]);if(d<4)state.ride=Math.min(1000000,state.ride+d);}
    if(!ride&&P.run&&P.speed>1)state.stamina=Math.max(0,state.stamina-dt*2.7);else state.stamina=Math.min(maxStamina(state),state.stamina+dt*1.7);
@@ -72,8 +75,9 @@ export function installStory(K,guild,profiles){
   last=[p.x,p.z];lastRide=ride;dirty+=dt;uiTime+=dt;if(dirty>5)save();if(uiTime<.25)return;uiTime=0;
   heading.textContent=state.role?L(...ROLES[state.role].name)+" · Lv."+state.level:L("역할 선택: 인물 메뉴","Choose a role: Story menu");
   updateBar("hp","HP",state.hp,maxHP(state));updateBar("stamina",L("기력","STA"),state.stamina,maxStamina(state));updateBar("xp","XP",state.xp,xpNeed(state.level));
-  objective.textContent=c?L(...c.title)+" · "+Math.round(distance(c.site))+"m":L("본편 완료 / 자유 활동","Story complete / Free activities");
-  marker.visible=!!state.role&&!!c&&distance(c.site)<110;if(marker.visible){const [x,z]=sites[c.site];marker.position.set(x,K.hAt(x,z)+3.1,z);}
+  const nextSite=c?.type==='guild'&&guild.target?guild.target.site:c?.site;
+  objective.textContent=c?L(...c.title)+" · "+Math.round(distance(nextSite))+"m":L("본편 완료 / 자유 활동","Story complete / Free activities");
+  marker.visible=!!state.role&&!!c&&distance(nextSite)<110;if(marker.visible){const [x,z]=sites[nextSite];marker.position.set(x,K.hAt(x,z)+3.1,z);}
  });
  K.wildStory={get state(){return restore(state)},get sites(){return structuredClone(sites)},open,interact(){const c=current();if(!state.role&&nearby("hq")){open();return true;}if(c&&nearby(c.site)&&c.type!=="guild"){open();return true;}return false;}};
  // The marker is also drawn on the existing minimap (via build adapter).
