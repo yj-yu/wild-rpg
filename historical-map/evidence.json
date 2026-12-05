@@ -170,6 +170,18 @@
       "url": "https://digital.khs.go.kr/heri/heriDetail.do?ctptNo=4411104260000&ctptUid=13918099549737000061",
       "status": "National heritage record: 1930 semi-steel bogie streetcar 363 operated Seodaemun–Jongno–Dongdaemun–Cheongnyangni corridor. Exact 1938 alignment, stops and individual 381 assignment not established.",
       "rights": "Facts only; no image or scan reused"
+    },
+    {
+      "id": "marketAKS",
+      "url": "https://encykorea.aks.ac.kr/Article/E0027986",
+      "status": "Historic Dongdaemun market refers to Gwangjang Market in Yeji-dong; 1905 foundation, earlier commercial activity, not the 1970 Dongdaemun complex.",
+      "rights": "Facts only; no image imported"
+    },
+    {
+      "id": "marketNIKH",
+      "url": "https://contents.history.go.kr/front/km/view.do?levelId=km_016_0060_0030_0020",
+      "status": "1933 photo caption documents busy storefronts and carts; commodity associations, rent disputes and 1937 purchase of adjacent property and renovation. Central wholesale market opened April 1939.",
+      "rights": "Facts only; photo not imported or treated as measured geometry"
     }
   ],
   "landmarks": [
@@ -288,6 +300,33 @@
         "independenceGathering": 1919
       },
       "status": "Interpretive silhouette from surviving structure descriptions; column count, roof curvature, colors, dimensions and site estimates. No postwar memorials added."
+    },
+    {
+      "id": "market",
+      "ko": "동대문시장 (광장시장)",
+      "en": "Dongdaemun Market (Gwangjang)",
+      "footprint": null,
+      "sourceIds": [
+        "marketAKS",
+        "marketNIKH"
+      ],
+      "verified": {
+        "district": "Yeji-dong",
+        "established": 1905,
+        "renovationInitiated": 1937,
+        "commodityAssociations": true
+      },
+      "exclude": [
+        {
+          "item": "modern Dongdaemun comprehensive market",
+          "installed": 1970
+        },
+        {
+          "item": "central wholesale market opening",
+          "installed": 1939
+        }
+      ],
+      "status": "1938 market approach and stalls remain illustrative. Order-form contract is fictional, inspired by documented 1937 renovation; no historical price, exact stall count or footprint claim."
     }
   ],
   "routes": [

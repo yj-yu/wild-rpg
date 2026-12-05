@@ -3,7 +3,8 @@ export const GOODS=Object.freeze({cloth:{buy:5,sell:8},rice:{buy:3,sell:5},paper
 export const JOBS=Object.freeze({
  delivery:{from:"market",to:"hq",goods:"cloth",qty:2,reward:20,trust:2},
  posters:{from:"hq",to:"theater",goods:"paper",qty:1,reward:12,trust:1},
- soup:{from:"market",to:"park",goods:"rice",qty:2,reward:16,trust:2}
+ soup:{from:"market",to:"park",goods:"rice",qty:2,reward:16,trust:2},
+ orders:{from:"hq",to:"market",goods:"paper",qty:2,reward:14,trust:1}
 });
 export function initialState(){return {version:1,cash:30,trust:0,crew:1,level:1,stock:{cloth:0,rice:0,paper:0},job:null,completed:0,shift:0};}
 const int=(v,lo,hi,d)=>Number.isInteger(v)&&v>=lo&&v<=hi?v:d;
@@ -13,6 +14,13 @@ export function restore(raw){
  for(const k of Object.keys(GOODS))d.stock[k]=int(raw.stock?.[k],0,30,0);
  if(typeof raw.job==="string"&&Object.hasOwn(JOBS,raw.job))d.job=raw.job;
  return d;
+}
+// Missing supplies direct the player to the market before the delivery destination.
+export function jobTarget(state){
+ const s=restore(state),j=s.job&&JOBS[s.job];
+ if(!j)return null;
+ const missing=Math.max(0,j.qty-s.stock[j.goods]);
+ return {site:missing?"market":j.to,missing,goods:j.goods,destination:j.to};
 }
 export function act(state,action,site){
  const s=restore(state),fail=reason=>({ok:false,reason,state:s}),ok=()=>({ok:true,state:s});
@@ -30,6 +38,7 @@ export function act(state,action,site){
    if(!j||s.job)return fail("job");if(site!==j.from)return fail("location");
    s.job=action.job;return ok();
  }
+ if(action.type==="cancel"){if(!s.job)return fail("job");s.job=null;return ok();}
  if(action.type==="complete"){
    const j=s.job&&JOBS[s.job];if(!j)return fail("job");if(site!==j.to)return fail("location");if(s.stock[j.goods]<j.qty)return fail("stock");
    s.stock[j.goods]-=j.qty;cash(j.reward);trust(j.trust);s.completed=Math.min(100000,s.completed+1);s.job=null;return ok();
