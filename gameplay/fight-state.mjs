@@ -99,3 +99,28 @@ export function inAttackArc(yaw,dx,dz,halfAngle=Math.PI/3){
  const d=Math.hypot(dx,dz);if(d<1e-6)return true;
  return (Math.sin(yaw)*dx+Math.cos(yaw)*dz)/d>=Math.cos(halfAngle)-1e-9;
 }
+
+// Original fictional sparring styles: the same actions, costs and hit rules for all actors.
+// A decision is made on a bounded cadence, not by reading the player's raw input.
+export const AI_STYLES=Object.freeze({
+ pressure:Object.freeze({label:Object.freeze(["압박형","Pressure"]),pattern:Object.freeze(["jab","jab","heavy"]),pause:.48,speed:1.9}),
+ counter:Object.freeze({label:Object.freeze(["반격형","Counter"]),pattern:Object.freeze(["jab","heavy","jab"]),pause:.66,speed:1.6}),
+ footwork:Object.freeze({label:Object.freeze(["거리형","Footwork"]),pattern:Object.freeze(["jab","jab","jab","heavy"]),pause:.57,speed:1.8})
+});
+export function aiStyle(role,rank=0,slot=0){
+ if(role==="brawler")return "pressure";
+ if(role==="keeper")return "counter";
+ if(role==="scout")return "footwork";
+ return ["pressure","counter","footwork"][(Math.max(0,Math.trunc(rank))+Math.max(0,Math.trunc(slot)))%3]||"pressure";
+}
+export function aiDecision(f,opponent,distance,style,turn,teammateAttacking=false){
+ if(!Number.isFinite(distance)||distance<0||f.hp<=0||opponent.hp<=0||f.move||f.stun>0)return "wait";
+ const p=AI_STYLES[style]||AI_STYLES.pressure;
+ const threatening=opponent.move&&opponent.move!=="dodge"&&phase(opponent)==="windup"&&distance<=ACTIONS[opponent.move].range+.15;
+ if(threatening&&style==="counter"&&f.stamina>=18)return "guard";
+ if(threatening&&style==="footwork"&&f.stamina>=24)return "dodge";
+ if(teammateAttacking||distance>ACTIONS.jab.range||f.stamina<12)return "wait";
+ if(f.meter>=100&&f.stamina>=32&&distance<=ACTIONS.special.range)return "special";
+ const choice=p.pattern[Math.max(0,Math.trunc(turn))%p.pattern.length]||"jab";
+ return f.stamina>=ACTIONS[choice].cost+5?choice:"jab";
+}

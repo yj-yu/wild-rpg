@@ -1,5 +1,5 @@
 import {DISTRICTS} from './gameplay/guild-state.mjs';
-import {ACTIONS,fighter,start,tick,phase,strike,input,consumeBuffer,teamWinner,scoreRound,selectTarget,inAttackArc,setGuardIntent} from './gameplay/fight-state.mjs';
+import {ACTIONS,fighter,start,tick,phase,strike,input,consumeBuffer,teamWinner,scoreRound,selectTarget,inAttackArc,setGuardIntent,AI_STYLES,aiStyle,aiDecision} from './gameplay/fight-state.mjs';
 // Uses WORLD player rig, camera, input and collision. A voluntary match only.
 export function installFight(K,story){
  const T=K.T,P=K.player,L=window.I18N.L;
@@ -58,7 +58,9 @@ export function installFight(K,story){
    const team=teamMode&&i<=2?0:1,member=team===0?squad[i-1]:null,mesh=K.makeStudent(team===0?(member?{brawler:"#495f58",scout:"#45647a",keeper:"#786749"}[member.role]:"#596c69"):["#57433b","#4f555b","#39312c"][rank]);
    mesh.userData.bag.visible=false;root.add(mesh);mesh.position.set(spots[i][0],K.hAt(...spots[i]),spots[i][1]);
    const f=member?fighter(member.hp,member.sta,member.power):fighter(mode!=="duel"?(team===0?70:mode==="brawl"?48+rank*10:60+rank*12):65+rank*22,85+rank*10,1+rank*2);
-   actors.push({id:(team===0?"ally-":"rival-")+i,name:member?L(...member.name):team===0?L("동료 ","Ally ")+i:L("상대 ","Rival ")+(i-(teamMode?2:0)),member:member?.id??null,team,f,mesh,spawn:spots[i],target:null,locked:null,wait:.65+i*.15});
+   const style=aiStyle(member?.role,rank,team===1?i-(teamMode?3:1):i-1);
+   const alias={pressure:["장도현","Jang Do-hyeon"],counter:["백선우","Baek Seon-u"],footwork:["윤태림","Yun Tae-rim"]}[style];
+   actors.push({id:(team===0?"ally-":"rival-")+i,name:member?L(...member.name):team===0?L("동료 ","Ally ")+i:L(...alias),style,turn:0,member:member?.id??null,team,f,mesh,spawn:spots[i],target:null,locked:null,wait:.65+i*.15});
   }
   match={p,actors,mode,site,ticket,center:[x,z],rank,name:mode==="faction"?L(...DISTRICTS[site].rival)+" · "+L("세력 대결","Faction match"):mode==="team"?L("종로 3대3 연무","Jongno 3v3 sparring"):mode==="brawl"?L("골목 1대2 연무","Alley 1v2 sparring"):L(opponent,opponentEN),dodgeX:0,dodgeZ:0,hitCount:0,score:{round:0,player:0,rival:0,outcome:null},ready:.8,initialHP:s.hp,initialSTA:s.stamina,priorSpeed:K.speedMul||1,roundNotice:'',lowestHP:s.hp,lowestSTA:s.stamina,savedHP:s.hp,savedSTA:s.stamina};
   markTarget(target(actors[0]));showControls(true);targetButton.hidden=mode==="duel";superButton.disabled=true;title.textContent=match.name;K.toast(L("F/R/G/Q/T 동일 조작 · Tab 대상 전환","Same F/R/G/Q/T controls · Tab switches target"));
@@ -115,23 +117,22 @@ export function installFight(K,story){
  }
  function ai(a,dt){
   const f=a.f;if(f.hp<=0)return false;const t=f.move?byId(a.locked):target(a);if(!t||t.f.hp<=0)return false;
-  const q=position(a),r=position(t),dx=r.x-q.x,dz=r.z-q.z,d=Math.hypot(dx,dz);
+  const q=position(a),r=position(t),dx=r.x-q.x,dz=r.z-q.z,d=Math.hypot(dx,dz),p=AI_STYLES[a.style]||AI_STYLES.pressure;
   if(!f.move)face(a,t);let walking=false;
-  if(d>1.32&&!f.move&&!f.guard&&f.stun<=0){const speed=1.65+match.rank*.23;walking=moveActor(a,q.x+dx/d*dt*speed,q.z+dz/d*dt*speed);}
+  if(d>1.32&&!f.move&&!f.guard&&f.stun<=0){const speed=p.speed+match.rank*.14;walking=moveActor(a,q.x+dx/d*dt*speed,q.z+dz/d*dt*speed);}
   a.wait-=dt;
   if(a.wait<=0&&!f.move&&f.stun<=0){
-   f.guard=false;f.guardAge=0;
-   if(d<1.67){
-    const attackers=match.actors.filter(b=>b!==a&&b.team===a.team&&b.f.move&&b.locked===t.id&&b.f.move!=="dodge").length;
-    if(attackers>=1){a.wait=.18;return walking;}
-    const index=Math.floor(elapsed*2.7+Number(a.id.split("-").at(-1)))%5;
-    if(index===2){f.guard=true;a.wait=.6;}else if(start(f,f.meter>=100&&match.rank>0?"special":index===4?"heavy":"jab")){started(a);a.wait=.60-match.rank*.08;}else a.wait=.18;
-   }else a.wait=.18;
+   setGuardIntent(f,false);
+   const busy=match.actors.some(b=>b!==a&&b.team===a.team&&b.f.move&&b.locked===t.id&&b.f.move!=="dodge");
+   const decision=aiDecision(f,t.f,d,a.style,a.turn,busy);
+   if(decision==="guard"){setGuardIntent(f,true);a.wait=p.pause;}
+   else if(decision!=="wait"&&start(f,decision)){a.turn++;started(a);a.wait=p.pause;}
+   else a.wait=.18;
   }
   return walking;
  }
  function resetRound(m,out){
-  for(const a of m.actors){const old=a.f, meter=old.meter;a.f=fighter(old.maxHP,old.maxStamina,old.power);a.f.meter=meter;a.locked=null;a.attackYaw=null;a.target=null;a.wait=.65;
+  for(const a of m.actors){const old=a.f, meter=old.meter;a.f=fighter(old.maxHP,old.maxStamina,old.power);a.f.meter=meter;a.locked=null;a.attackYaw=null;a.target=null;a.wait=.65;a.turn=0;
    if(a.id==="player")m.p=a.f;
    if(safe(...a.spawn))position(a).set(a.spawn[0],K.hAt(...a.spawn),a.spawn[1]);a.mesh.position.copy(position(a));resetPose(a.mesh);a.mesh.rotation.z=0;
   }
@@ -174,7 +175,7 @@ export function installFight(K,story){
   title.textContent="R"+(m.score.round+1)+" · "+m.score.player+" : "+m.score.rival+" · "+m.name+" · "+Math.max(0,Math.ceil(60-elapsed))+"s";
   info.textContent="HP "+Math.ceil(p.hp)+"/"+Math.ceil(p.maxHP)+" | "+L("아군","Allies")+" "+allies.filter(v=>v.f.hp>0).length+" : "+rivals.filter(v=>v.f.hp>0).length+" "+L("상대","Rivals")+" | STA "+Math.floor(p.stamina)+" | "+L("기","Meter")+" "+p.meter+"%";
   bar("player",total(allies)/max(allies));bar("rival",total(rivals)/max(rivals));bar("meter",p.meter/100);superButton.disabled=p.meter<100||p.hp<=0;
-  cue.textContent=feedback||(p.hp<=0?L("아군 대결 관전 중","Watching your team"):liveTarget?L("대상 ","Target ")+(liveTarget.name||liveTarget.id)+" · "+Math.ceil(liveTarget.f.hp)+" HP · "+d.toFixed(1)+"m"+(phase(liveTarget.f)==="windup"?" !":""):L("상대 없음","No rival"))+(p.combo>1?" · "+p.combo+" COMBO":"");
+  cue.textContent=feedback||(p.hp<=0?L("아군 대결 관전 중","Watching your team"):liveTarget?L("대상 ","Target ")+(liveTarget.name||liveTarget.id)+(liveTarget.style?" · "+L(...AI_STYLES[liveTarget.style].label):"")+" · "+Math.ceil(liveTarget.f.hp)+" HP · "+d.toFixed(1)+"m"+(phase(liveTarget.f)==="windup"?" !":""):L("상대 없음","No rival"))+(p.combo>1?" · "+p.combo+" COMBO":"");
   trackResources(!!feedback);
   const out=teamWinner(allies.map(v=>v.f),rivals.map(v=>v.f),60-elapsed);if(out){
    m.score=scoreRound(m.score,out);
@@ -182,6 +183,6 @@ export function installFight(K,story){
   }
  }
  K.onFrame(step);
- K.wildFight={begin,action,switchTarget,forfeit:()=>finishMatch("forfeit"),get active(){return !!match;},get state(){if(!match)return null;const t=byId(match.actors[0].target);return {mode:match.mode,player:{...match.p},rival:t?{...t.f}:null,target:match.actors[0].target,committedTarget:match.actors[0].locked,attackYaw:match.actors[0].attackYaw??null,actors:match.actors.map(a=>({id:a.id,name:a.name,member:a.member??null,team:a.team,hp:a.f.hp,maxHP:a.f.maxHP,power:a.f.power})),distance:t?Math.hypot(P.pos.x-position(t).x,P.pos.z-position(t).z):null,hitCount:match.hitCount,score:{...match.score},ready:match.ready};},get lastResult(){return lastResult;}};
+ K.wildFight={begin,action,switchTarget,forfeit:()=>finishMatch("forfeit"),get active(){return !!match;},get state(){if(!match)return null;const t=byId(match.actors[0].target);return {mode:match.mode,player:{...match.p},rival:t?{...t.f}:null,target:match.actors[0].target,committedTarget:match.actors[0].locked,attackYaw:match.actors[0].attackYaw??null,actors:match.actors.map(a=>({id:a.id,name:a.name,member:a.member??null,style:a.style??null,team:a.team,hp:a.f.hp,maxHP:a.f.maxHP,power:a.f.power})),distance:t?Math.hypot(P.pos.x-position(t).x,P.pos.z-position(t).z):null,hitCount:match.hitCount,score:{...match.score},ready:match.ready};},get lastResult(){return lastResult;}};
  return K.wildFight;
 }

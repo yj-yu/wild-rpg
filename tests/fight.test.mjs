@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {fighter,start,tick,phase,strike,result,input,consumeBuffer,roundWinner,scoreRound,teamWinner,selectTarget,inAttackArc,setGuardIntent} from "../gameplay/fight-state.mjs";
+import {fighter,start,tick,phase,strike,result,input,consumeBuffer,roundWinner,scoreRound,teamWinner,selectTarget,inAttackArc,setGuardIntent,AI_STYLES,aiStyle,aiDecision} from "../gameplay/fight-state.mjs";
 const p=fighter(),e=fighter();
 assert(start(p,"jab"));assert.equal(p.stamina,93);assert(!start(p,"heavy"));assert.equal(phase(p),"windup");assert.equal(strike(p,e,1),null);
 tick(p,.1);tick(p,.03);assert.equal(phase(p),"active");assert.equal(strike(p,e,1),"hit");assert.equal(e.hp,91);assert.equal(strike(p,e,1),null);assert.equal(p.combo,1);
@@ -68,3 +68,22 @@ for(let i=0;i<6;i++)tick(early,.1);
 assert(!early.move);assert(!setGuardIntent(early,true));
 setGuardIntent(early,false);assert(setGuardIntent(early,true));
 console.log("held guard break, recovery and fresh input regression passed");
+
+// Distinct fictional opponents and recruited crew use the same combat engine.
+assert.equal(aiStyle("brawler"),"pressure");assert.equal(aiStyle("keeper"),"counter");assert.equal(aiStyle("scout"),"footwork");
+assert.equal(new Set([0,1,2].map(slot=>aiStyle(null,1,slot))).size,3);
+const brain=fighter(),threat=fighter();
+assert.equal(aiDecision(brain,threat,1.4,"pressure",0),"jab");
+assert.equal(aiDecision(brain,threat,1.4,"pressure",2),"heavy");
+assert.equal(aiDecision(brain,threat,1.4,"counter",1),"heavy");
+assert.equal(aiDecision(brain,threat,1.4,"footwork",2),"jab");
+assert(start(threat,"heavy"));
+assert.equal(aiDecision(brain,threat,1.4,"counter",0),"guard");
+assert.equal(aiDecision(brain,threat,1.4,"footwork",0),"dodge");
+assert.equal(aiDecision(brain,threat,4,"counter",0),"wait");
+assert.equal(aiDecision(brain,threat,1.4,"pressure",0,true),"wait");
+brain.stamina=3;assert.equal(aiDecision(brain,threat,1.4,"counter",0),"wait");
+brain.stamina=100;brain.meter=100;assert.equal(aiDecision(brain,threat,1.4,"pressure",0),"special");
+brain.stun=.2;assert.equal(aiDecision(brain,threat,1.4,"counter",0),"wait");
+brain.stun=0;brain.hp=0;assert.equal(aiDecision(brain,threat,1.4,"pressure",0),"wait");
+console.log("fictional rival styles, crew specialties, defensive decisions and stamina limits passed");
