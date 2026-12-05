@@ -80,6 +80,8 @@ def build(out,geo):
     patch(out/"city-runtime.js",'L("실제 지도 및 고도 / 건물 높이 대부분 추정","Real map and terrain / mostly estimated building heights")','L("1936 지도 / 현대 DEM·도로 참고 / 건물 추정","1936 map / modern DEM and roads / estimated buildings")')
     patch(out/"city-runtime.js",'L("표고 ","Elevation ")','L("현대 DEM 고도 ","Modern DEM elevation ")')
     patch(out/"city-runtime.js",'L("OSM 자료 기반","OSM-based")','L("표현값","illustrative")')
+    # Copied helper accepted an id but never assigned it to the DOM element.
+    patch(out/"city-runtime.js",'const b=document.createElement("button");b.type="button";b.textContent=icon;','const b=document.createElement("button");b.id=id;b.type="button";b.textContent=icon;')
     patch(out/"city-runtime.js",'K.on("act",nearCard);','K.on("act",()=>{if(!K.wildTalk?.())nearCard();});')
     patch(out/"city-runtime.js",'p.coordinates?L("목적지 표시","Mark destination"):L("위치 확인 중","Location unverified");b.disabled=!p.coordinates;','p.local?L("참고 위치","Reference location"):L("위치 확인 중","Location unverified");b.disabled=!p.local;')
     from jongno_layout import build_layout
@@ -118,6 +120,13 @@ def build(out,geo):
  await ledger.getByRole("button",{name:name==="mobile"?"Close":"닫기",exact:true}).click();
  """
     patch(test,'await page.screenshot({path:path.join(out,name+".png")});',guild_check+'await page.screenshot({path:path.join(out,name+".png")});')
+    atmosphere_check="""const art=await page.evaluate(()=>window.__g.wildAtmosphere);assert(art?.surfaces.meshes>0&&art.lighting.fixtures===4&&art.lighting.activeLightBudget===2,JSON.stringify(art));
+ await page.evaluate(()=>{window.__g.clock.setTime(20,0);});
+ await page.waitForFunction(()=>window.__g.clock.night);
+ await page.screenshot({path:path.join(out,name+"-night.png")});
+ await page.evaluate(()=>{window.__g.clock.setTime(12,0);});
+ """
+    patch(test,'await page.screenshot({path:path.join(out,name+".png")});',atmosphere_check+'await page.screenshot({path:path.join(out,name+".png")});')
     # Exercise actual input and rival cart state via the copied WORLD smoke harness.
     check = """const rick=await page.evaluate(()=>window.__g.wildRickshaw.carts);assert.equal(rick.length,2);
  const interact=async()=>{if(name==="desktop")await page.keyboard.press("e");else await page.locator("#b-act").tap();};
