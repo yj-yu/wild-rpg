@@ -130,8 +130,11 @@ export function installStory(K,guild,profiles){
      e.choices.forEach((c,i)=>button(L(...c.label),()=>{if(eventNear(e)&&(!isActorEvent(e)||!K.wildRickshaw?.active)&&change(()=>resolveEvent(state,e.id,i,e.site))){message=L("사건 해결!","Episode resolved!");announce(message);}render();},isActorEvent(e)&&!!K.wildRickshaw?.active,"event-"+e.id+"-"+i));
     }
     el("p",L("골목 사건 ","Neighborhood episodes ")+state.events.length+"/"+EVENTS.length);
-    const carrying=bookCargo(state);
-    if(carrying)el("p",L("운반 중: ","Carrying: ")+(carrying==="paper"?L("종이 꾸러미","Paper bundle"):L("공책 꾸러미","Notebook bundle"))+" · "+loc(cargoDestination()));
+    const carrying=activeCargo(state);
+    if(carrying){
+     const label={paper:["종이 꾸러미","Paper bundle"],notebooks:["공책 꾸러미","Notebook bundle"],posters:["극장 교정쇄","Cinema print proofs"]}[carrying.kind];
+     const line=el("p",L("운반 중: ","Carrying: ")+L(...label)+" · "+loc(carrying.site));line.id="story-cargo";line.dataset.kind=carrying.kind;
+    }
     const bookNext=BOOK_ROUTE.map(id=>EVENTS.find(e=>e.id===id)).find(e=>eventAvailable(state,e));
     if(bookNext)el("p",L("작은 책방 · 다음: ","Little bookshop · Next: ")+loc(bookNext.site)+" · "+Math.round(distance(bookNext.site))+"m");
     else if(BOOK_ROUTE.every(id=>state.events.includes(id)))el("p",L("작은 책방 · 완료","Little bookshop · Complete"));
