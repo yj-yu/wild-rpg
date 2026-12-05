@@ -1,0 +1,18 @@
+import assert from "node:assert/strict";
+import {CHAPTERS,EVENTS,initial,restore,chooseRole,finish,visit,spend,award,xpNeed,newBout,intent,boutTurn,resolveEvent,maxHP} from "../gameplay/story-state.mjs";
+let s=initial();
+assert(!finish(s,"duhan",{choice:0}));
+assert(chooseRole(s,"runner",3));assert.equal(s.stats.agility,2);assert(!chooseRole(s,"fighter"));
+assert(!finish(s,"market",{choice:0}));assert(finish(s,"duhan",{choice:0}));assert.equal(s.chapter,1);
+assert(!finish(s,"market",{guildCompleted:3}));assert(finish(s,"market",{guildCompleted:4}));
+assert(finish(s,"park",{choice:1}));assert(s.level>=2);assert(s.points>=2);assert(spend(s,"strength"));
+assert(!finish(s,"theater",{won:false}));
+let b=newBout(s);const counter={strike:"guard",guard:"feint",feint:"strike"};for(let i=0;i<14&&b.status==="active";i++)b=boutTurn(b,counter[intent(b)],s.stats);
+assert.equal(b.status,"won");assert(finish(s,"theater",{won:true}));
+assert(!finish(s,"hq"));s.ride=120;assert(finish(s,"hq"));assert(finish(s,"gumajeok",{choice:0}));assert.equal(s.chapter,CHAPTERS.length);assert(!finish(s,"gumajeok",{choice:1}));
+assert(visit(s,"market"));assert(!visit(s,"market"));
+assert(!resolveEvent(s,"ledger",0,"hq"));assert(resolveEvent(s,"ledger",0,"market"));assert(!resolveEvent(s,"ledger",0,"market"));assert.equal(s.events.length,1);assert.equal(EVENTS.length,8);
+assert.deepEqual(restore(JSON.parse(JSON.stringify(s))),s);
+assert.equal(restore({version:1,level:999,stats:{strength:-100},hp:-1}).level,50);
+assert.equal(restore({version:1,hp:-1}).hp,1);
+console.log("story progression, 6 chapters, 8 side events and sparring passed");

@@ -55,6 +55,7 @@ def build(out,geo):
     shutil.copy2(ROOT/"runtime/wild-content.mjs",out/"wild-content.mjs")
     shutil.copy2(ROOT/"runtime/rickshaw.mjs",out/"rickshaw.mjs")
     shutil.copy2(ROOT/"runtime/guild.mjs",out/"guild.mjs")
+    shutil.copy2(ROOT/"runtime/story.mjs",out/"story.mjs")
     shutil.copytree(ROOT/"gameplay",out/"gameplay")
     shutil.copy2(geo/"historical-reference.png",out/"historical-reference.png")
     for folder in ("graphics","review","vendor","historical-map"):
@@ -98,6 +99,8 @@ def build(out,geo):
     patch(out/"city-runtime.js",'    for(const r of K.D.r){','    const map=K.wildHistoricMap;if(map?.complete&&K.wildHistoricEnabled!==false){const [a,b,c,d]=K.bounds;g.drawImage(map,(a-x)*scale+w/2,(b-z)*scale+h/2,(c-a)*scale,(d-b)*scale);}else{\\n    for(const r of K.D.r){'.replace("\\n","\n"))
     patch(out/"city-runtime.js",'    if(destination){const [u,v]=xy(destination.local);','    }\\n    if(destination){const [u,v]=xy(destination.local);'.replace("\\n","\n"))
     patch(out/"city-runtime.js",'    const P=K.player;\\n    document.title='.replace("\\n","\n"),'    const P=K.player;\\n    K.addButton("b-history","1936",L("1936년 지도 / 현대 도로 미니맵 전환","Switch 1936 map / modern road minimap"),()=>{K.wildHistoricEnabled=K.wildHistoricEnabled===false;K.toast(K.wildHistoricEnabled?L("1936 지도 (보정 오차 미검증)","1936 map (registration unverified)"):L("현대 도로 참고","Modern road reference"));});\\n    document.title='.replace("\\n","\n"))
+    # Active chapter waypoint on existing historical/modern minimap.
+    patch(out/"city-runtime.js",'    if(destination){const [u,v]=xy(destination.local);','    const quest=K.wildQuestTarget?.();if(quest){const [u,v]=xy(quest);g.fillStyle="#bd792d";g.beginPath();g.arc(Math.max(6,Math.min(w-6,u)),Math.max(6,Math.min(h-6,v)),5,0,Math.PI*2);g.fill();}\\n    if(destination){const [u,v]=xy(destination.local);'.replace("\\n","\n"))
     # Retain source-level smoke test; adapt only WILD-specific search and MIME type.
     test=out/"smoke_wild.cjs";shutil.copy2(ENGINE/"smoke_city.cjs",test)
     patch(test,'".html":"text/html",".js":"text/javascript"','".html":"text/html",".mjs":"text/javascript",".js":"text/javascript"')
@@ -127,6 +130,20 @@ def build(out,geo):
  await page.evaluate(()=>{window.__g.clock.setTime(12,0);});
  """
     patch(test,'await page.screenshot({path:path.join(out,name+".png")});',atmosphere_check+'await page.screenshot({path:path.join(out,name+".png")});')
+    story_check="""await page.evaluate(()=>{const k=window.__g,p=k.wildStory.sites.duhan;k.player.pos.set(p[0],k.hAt(...p),p[1]);k.player.clearInput();});
+ await page.locator("#b-story").click();
+ const chronicle=page.locator("#wild-story");
+ await chronicle.locator("#role-runner").click();
+ await chronicle.locator("#story-choice-0").click();
+ assert(await page.evaluate(()=>{const k=window.__g,s=k.wildStory.state;return s.role==="runner"&&s.chapter===1&&s.xp>=35&&s.stats.agility===2&&JSON.parse(localStorage.getItem("etaverse.wild-rpg.story.v1")).chapter===1;}));
+ await chronicle.locator("#story-close").click();
+ await page.evaluate(()=>{const k=window.__g,p=k.wildStory.sites.theater;k.player.pos.set(p[0],k.hAt(...p),p[1]);k.player.clearInput();});
+ await page.locator("#b-story").click();await chronicle.locator("#repeat-bout").click();
+ await chronicle.locator("#move-guard").click();await chronicle.locator("#move-feint").click();await chronicle.locator("#move-strike").click();
+ assert(await chronicle.locator("#move-guard").isVisible()||await chronicle.locator("#repeat-bout").isVisible());
+ await chronicle.locator("#story-close").click();
+ """
+    patch(test,'await page.screenshot({path:path.join(out,name+".png")});',story_check+'await page.screenshot({path:path.join(out,name+".png")});')
     # Exercise actual input and rival cart state via the copied WORLD smoke harness.
     check = """const rick=await page.evaluate(()=>window.__g.wildRickshaw.carts);assert.equal(rick.length,2);
  const interact=async()=>{if(name==="desktop")await page.keyboard.press("e");else await page.locator("#b-act").tap();};

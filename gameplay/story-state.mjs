@@ -1,0 +1,88 @@
+// Original WILD progression, inspired by Gwanak's roles/XP/event-card patterns.
+// All scenes, rivals, rewards and prices are fictional game mechanics.
+export const ROLES={runner:{name:["심부름꾼","Courier"],bonus:"agility"},merchant:{name:["장사꾼","Merchant"],bonus:"insight"},fighter:{name:["연무 수련생","Sparring apprentice"],bonus:"strength"}};
+export const CHAPTERS=[
+ {id:"arrival",title:["1. 우미관의 첫 약속","1. The first promise"],site:"duhan",type:"choice",prompt:["우미관 앞에서 첫 일을 맡는다. 어떤 방식으로 신뢰를 얻을까?","At Umigwan, choose how to earn trust."],options:[["정직하게 약속한다","Keep an honest promise"],["일단 큰소리친다","Make a bold boast"]],xp:35},
+ {id:"market",title:["2. 시장의 장부","2. The market ledger"],site:"market",type:"guild",prompt:["장부에서 의뢰를 하나 수락하고 실제로 완료하자.","Accept and finish a guild contract."],xp:55},
+ {id:"park",title:["3. 탑골공원의 전갈","3. A message at Tapgol"],site:"park",type:"choice",prompt:["낯선 전갈이 도착했다. 내용을 확인하고 누구에게 전달할지 선택하자.","A mysterious message arrives. Decide how to handle it."],options:[["발신인을 확인하고 전달","Verify the sender first"],["친구에게 소문을 알린다","Share the rumor with a friend"]],xp:50},
+ {id:"theater",title:["4. 극장 골목의 도전자","4. The theater challenger"],site:"theater",type:"spar",prompt:["창작 라이벌과 규칙 있는 연무 대결. 체력보다 판단이 중요하다.","A fictional rival challenges you to a friendly bout."],xp:80},
+ {id:"cart",title:["5. 종로의 인력거 달인","5. Rickshaw master"],site:"hq",type:"ride",prompt:["인력거를 운행하여 누적 120m를 달려 보자.","Drive a rickshaw for a total of 120 meters."],xp:70},
+ {id:"finale",title:["6. 종로의 새 얼굴","6. A new face in Jongno"],site:"gumajeok",type:"choice",prompt:["이제 연락소의 미래를 선택하자. 이웃의 신뢰와 조직의 명성을 쌓을 시간이다.","Choose the future of your office."],options:[["상인들과 협력한다","Cooperate with merchants"],["연무 대회를 연다","Organize a sparring tournament"]],xp:100}
+];
+// Small original neighborhood episodes, each offers a distinct choice and outcome.
+export const EVENTS=[
+ {id:"lost-ticket",site:"hq",title:["사라진 극장 표","The missing ticket"],scene:["극장 앞 어린 관객이 표를 잃었다. 상영이 곧 시작된다.","A young visitor lost their ticket just before the show."],choices:[{label:["매표소에 함께 문의한다","Ask at the ticket booth"],xp:25,trust:2},{label:["자리 양보를 부탁한다","Ask someone to give up a seat"],xp:15,trust:1}]},
+ {id:"ledger",site:"market",title:["장부의 천재","The ledger genius"],scene:["포목 3필이 각 5전, 쌀 2되가 각 3전이다. 총액은?","Three cloth bundles cost 5 each; two rice measures cost 3 each. Total?"],choices:[{label:["21전","21 jeon"],xp:35,trust:2},{label:["25전","25 jeon"],xp:10,trust:0}]},
+ {id:"soup-table",site:"market",title:["국밥 네 그릇의 비밀","The four bowls mystery"],scene:["네 그릇이 도착했는데 숟가락이 세 개뿐이다. 과장된 협상이 시작된다.","Four bowls arrive with only three spoons. A dramatic negotiation begins."],choices:[{label:["숟가락 하나 더 부탁한다","Ask for another spoon"],xp:25,trust:2},{label:["가위바위보로 정한다","Play rock-paper-scissors"],xp:20,trust:1}]},
+ {id:"posters",site:"theater",title:["극장 간판 대작전","The poster mix-up"],scene:["허구의 공연 전단이 서로 바뀌었다. 관객이 길을 잘못 들고 있다.","Two fictional show posters have been swapped."],choices:[{label:["전단을 바르게 붙인다","Correct the posters"],xp:30,trust:2},{label:["입구에서 길을 안내한다","Guide visitors at the door"],xp:25,trust:2}]},
+ {id:"paper-bout",site:"park",title:["전설의 딱지 대결","The legendary paper game"],scene:["진지한 결투인 줄 알았더니 딱지치기 대회다.","A dramatic challenge turns out to be a paper-flipping contest."],choices:[{label:["규칙을 배우고 도전한다","Learn the rules and play"],xp:30,trust:2},{label:["관객으로 응원한다","Cheer from the crowd"],xp:15,trust:1}]},
+ {id:"silent-walk",site:"sirasoni",title:["말 없는 동행","A quiet walk"],scene:["시라소니와 종로의 오래된 거리를 둘러보는 창작 장면이다.","A fictional scene about exploring the old streets with Sirasoni."],choices:[{label:["골목 이야기를 들어본다","Listen to stories of the alleys"],xp:30,trust:2},{label:["길을 먼저 살핀다","Look around the street"],xp:25,trust:1}]},
+ {id:"rival-rules",site:"gumajeok",title:["라이벌의 약속","A rival's promise"],scene:["창작 라이벌 모임에서 다음 대회의 규칙을 의논한다.","A fictional group of rivals discusses the rules for the next contest."],choices:[{label:["공정한 규칙부터 정한다","Agree on fair rules first"],xp:35,trust:2},{label:["관객의 재미를 우선한다","Prioritize the audience"],xp:25,trust:1}]},
+ {id:"office-night",site:"hq",title:["늦은 밤의 연락소","The late-night office"],scene:["하루 일을 마치고 장부와 내일 계획을 정리한다.","The day's work ends; prepare tomorrow's ledger and plans."],choices:[{label:["일을 정리하고 휴식한다","Finish the ledger and rest"],xp:20,trust:1,rest:true},{label:["새 의뢰를 준비한다","Prepare a new contract"],xp:25,trust:2}]}
+];
+export function resolveEvent(s,id,choice,site){
+ const e=EVENTS.find(x=>x.id===id);if(!s.role||!e||e.site!==site||s.events.includes(id)||!(choice===0||choice===1))return false;
+ const c=e.choices[choice];s.events.push(id);s.trust=Math.min(100,s.trust+c.trust);
+ award(s,c.xp+Math.min(10,s.stats.insight-1)*2);if(c.rest){s.hp=maxHP(s);s.stamina=maxStamina(s);}return true;
+}
+export const STATS=["strength","agility","insight"];
+export const xpNeed=level=>80+level*40;
+export function initial(){return {version:1,role:null,level:1,xp:0,points:0,stats:{strength:1,agility:1,insight:1},hp:100,stamina:100,chapter:0,trust:0,ride:0,stamps:[],events:[],wins:0,choices:[],guildBase:0};}
+const num=(v,lo,hi,d)=>Number.isFinite(v)?Math.max(lo,Math.min(hi,v)):d;
+const integer=(v,lo,hi,d)=>Number.isInteger(v)?num(v,lo,hi,d):d;
+export function maxHP(s){return 100+8*(s.level-1)+5*(s.stats.strength-1);}
+export function maxStamina(s){return 100+4*(s.level-1)+5*(s.stats.agility-1);}
+export function restore(raw){
+ const s=initial();if(raw?.version!==1)return s;
+ s.role=Object.hasOwn(ROLES,raw.role)?raw.role:null;
+ for(const [k,lo,hi] of [["level",1,50],["xp",0,100000],["points",0,100],["chapter",0,CHAPTERS.length],["trust",-100,100],["wins",0,100000],["guildBase",0,100000]])s[k]=integer(raw[k],lo,hi,s[k]);
+ for(const k of STATS)s.stats[k]=integer(raw.stats?.[k],1,101,1);
+ s.hp=num(raw.hp,1,maxHP(s),maxHP(s));s.stamina=num(raw.stamina,0,maxStamina(s),maxStamina(s));s.ride=num(raw.ride,0,1000000,0);
+ s.stamps=Array.isArray(raw.stamps)?[...new Set(raw.stamps.filter(x=>["hq","market","park","theater","duhan","sirasoni","gumajeok"].includes(x)))]:[];
+ s.events=Array.isArray(raw.events)?[...new Set(raw.events.filter(id=>EVENTS.some(e=>e.id===id)))]:[];
+ s.choices=Array.isArray(raw.choices)?raw.choices.filter(x=>Number.isInteger(x)&&x>=0&&x<=1).slice(0,6):[];return s;
+}
+export function award(s,amount){
+ if(!Number.isFinite(amount)||amount<0)return s;
+ s.xp+=Math.floor(amount);
+ while(s.level<50&&s.xp>=xpNeed(s.level)){s.xp-=xpNeed(s.level);s.level++;s.points+=2;s.hp=maxHP(s);s.stamina=maxStamina(s);}
+ if(s.level===50)s.xp=Math.min(s.xp,xpNeed(50)-1);return s;
+}
+export function chooseRole(s,id,guildCompleted=0){
+ if(s.role||!Object.hasOwn(ROLES,id))return false;
+ s.role=id;s.stats[ROLES[id].bonus]++;s.hp=maxHP(s);s.stamina=maxStamina(s);
+ s.guildBase=integer(guildCompleted,0,100000,0);return true;
+}
+export function spend(s,stat){
+ if(!STATS.includes(stat)||s.points<1||s.stats[stat]>=101)return false;
+ s.points--;s.stats[stat]++;return true;
+}
+export function visit(s,site){
+ if(!s.role||!["hq","market","park","theater","duhan","sirasoni","gumajeok"].includes(site)||s.stamps.includes(site))return false;
+ s.stamps.push(site);award(s,15);return true;
+}
+export function finish(s,site,{choice=null,guildCompleted=0,won=false}={}){
+ const c=CHAPTERS[s.chapter];if(!s.role||!c||site!==c.site)return false;
+ if(c.type==="choice"&&(choice!==0&&choice!==1))return false;
+ if(c.type==="guild"&&guildCompleted<=s.guildBase)return false;
+ if(c.type==="ride"&&s.ride<120)return false;
+ if(c.type==="spar"&&!won)return false;
+ if(c.type==="choice"){s.choices.push(choice);s.trust=Math.min(100,s.trust+(choice===0?2:1));}
+ s.chapter++;award(s,c.xp);return true;
+}
+export function newBout(s){return {round:0,player:Math.max(1,Math.round(s.hp)),rival:48+Math.min(30,s.level*4),energy:4,status:"active",last:""};}
+// Friendly turn-based sparring: guard beats strike, feint beats guard, strike beats feint.
+// Deterministic visible rival intent allows tactical decisions, not a random damage lottery.
+export const MOVES=["guard","feint","strike"];
+export function intent(b){return ["strike","guard","feint"][(b.round+Math.floor(b.round/3))%3];}
+export function boutTurn(b,move,stats){
+ if(b.status!=="active"||!MOVES.includes(move))return b;
+ const r={...b},other=intent(b),cost=move==="strike"?2:move==="feint"?1:0;
+ if(r.energy<cost){r.last="tired";return r;}
+ r.energy=Math.min(5,r.energy-cost+(move==="guard"?2:0));
+ const wins=(move==="guard"&&other==="strike")||(move==="feint"&&other==="guard")||(move==="strike"&&other==="feint");
+ if(wins){r.rival=Math.max(0,r.rival-(10+Math.min(15,stats.strength*2)+(move==="strike"?5:0)));r.last="win";}
+ else if(move===other){r.rival=Math.max(0,r.rival-3);r.player=Math.max(0,r.player-3);r.last="draw";}
+ else{r.player=Math.max(0,r.player-Math.max(4,14-Math.min(10,stats.agility)));r.last="loss";}
+ r.round++;if(r.rival===0)r.status="won";else if(r.player===0||r.round>=14)r.status="lost";return r;
+}
