@@ -65,3 +65,20 @@ export function scoreRound(score,winner){
  const next={...score,round:score.round+1,player:score.player+(winner==="won"?1:0),rival:score.rival+(winner==="lost"?1:0)};
  next.outcome=next.player>=2?"won":next.rival>=2?"lost":next.round>=3?(next.player===next.rival?"draw":next.player>next.rival?"won":"lost"):null;return next;
 }
+
+// Every combatant uses the same action state, irrespective of team size.
+export function teamWinner(allies,rivals,seconds){
+ const alive=a=>a.some(f=>f.hp>0);
+ const a=alive(allies),b=alive(rivals);
+ if(!a&&!b)return "draw";if(!b)return "won";if(!a)return "lost";if(seconds>0)return null;
+ const ratio=t=>t.reduce((n,f)=>n+Math.max(0,f.hp),0)/Math.max(1,t.reduce((n,f)=>n+f.maxHP,0));
+ const delta=ratio(allies)-ratio(rivals);return Math.abs(delta)<.0001?"draw":delta>0?"won":"lost";
+}
+// Selection is stable for the duration of an action, and never includes allies or defeated actors.
+export function selectTarget(actors,source,preferred=null,cycle=false){
+ const pool=actors.filter(a=>a.id!==source.id&&a.team!==source.team&&a.f.hp>0)
+   .sort((a,b)=>Math.hypot(a.x-source.x,a.z-source.z)-Math.hypot(b.x-source.x,b.z-source.z)||a.id.localeCompare(b.id));
+ if(!pool.length)return null;
+ const i=pool.findIndex(a=>a.id===preferred);
+ return cycle?pool[(i+1)%pool.length].id:i>=0?pool[i].id:pool[0].id;
+}
