@@ -28,14 +28,14 @@ export function installFight(K,story){
   if(!target){K.toast(L("넓은 길에서 다시 도전하세요.","Find a clear space and try again."));return false;}
   const s=story.state;if(s.hp<20||s.stamina<8){K.toast(L("연락소에서 먼저 휴식하세요.","Rest at the office first."));return false;}
   P.clearInput();guard=false;elapsed=0;aiWait=.7;lastResult=null;flash=0;
-  const rank=Math.min(3,Math.floor((s.wins||0)/3)),opponent=["골목 수련생","극장 도전자","종로 연무 고수"][rank],opponentEN=["Alley apprentice","Theater challenger","Jongno sparring master"][rank];
+  const rank=Math.min(2,Math.floor((s.wins||0)/3)),opponent=["골목 수련생","극장 도전자","종로 연무 고수"][rank],opponentEN=["Alley apprentice","Theater challenger","Jongno sparring master"][rank];
   match={p:fighter(s.hp,s.stamina,s.stats.strength),e:fighter(65+rank*22,85+rank*10,1+rank*2),center:[x,z],rank,name:L(opponent,opponentEN),dodgeX:0,dodgeZ:0,hitCount:0};
   enemy=K.makeStudent(["#57433b","#4f555b","#39312c"][rank]);enemy.userData.bag.visible=false;root.add(enemy);enemy.position.set(target[0],K.hAt(...target),target[1]);
   const geo=new T.RingGeometry(7.85,8,72),mat=new T.MeshBasicMaterial({color:0xbc9c5e,side:T.DoubleSide,transparent:true,opacity:.4,depthWrite:false});ring=new T.Mesh(geo,mat);ring.rotation.x=-Math.PI/2;ring.position.set(x,K.hAt(x,z)+.05,z);root.add(ring);ring.visible=false; // uneven terrain: use distance limit, no misleading flat ring
   panel.hidden=controls.hidden=false;title.textContent=match.name;K.toast(L("친선 주먹 대결 시작! F/R/G/Q · 8m 이탈 시 종료","Friendly bout! F/R/G/Q · leave 8m to end"));
   return true;
  }
- function resetPose(m){if(!m)return;const r=m.userData;if(r?.armL){r.armL.rotation.set(0,0,.055);r.armR.rotation.set(0,0,-.055);r.elbowL.rotation.x=r.elbowR.rotation.x=0;r.torso.rotation.set(0,0,0);}}
+ function resetPose(m){if(!m)return;const r=m.userData;if(r?.armL){r.armL.rotation.set(0,0,.055);r.armR.rotation.set(0,0,-.055);r.elbowL.rotation.x=r.elbowR.rotation.x=0;r.torso.rotation.set(0,0,0);r.torso.position.y=0;}}
  function finishMatch(outcome){
   if(!match)return;const m=match;match=null;guard=false;resetPose(P.mesh);if(enemy){root.remove(enemy);enemy=null;}if(ring){root.remove(ring);ring.geometry.dispose();ring.material.dispose();ring=null;}
   panel.hidden=controls.hidden=true;lastResult=outcome;story.recordArena?.(outcome,m.p.hp,m.p.stamina,m.rank);
@@ -66,7 +66,7 @@ export function installFight(K,story){
   else r.torso.rotation.z=f.stun>0?.16:0;
  }
  function step(dt){
-  if(!match||!enemy)return;dt=Math.max(0,Math.min(.05,dt));if(occupied()){setGuard(false);return;}
+  if(!match||!enemy)return;dt=Math.max(0,Math.min(.05,dt));if(occupied()){finishMatch('forfeit');return;}
   const m=match,p=m.p,e=m.e;elapsed+=dt;
   if(Math.hypot(P.pos.x-m.center[0],P.pos.z-m.center[1])>8||elapsed>180){finishMatch("forfeit");return;}
   p.guard=guard&&!p.move&&p.stun<=0&&p.stamina>0;
