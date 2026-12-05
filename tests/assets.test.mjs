@@ -8,7 +8,7 @@ import {buildPartMeshes} from "../graphics/part-meshes.mjs";
 import {buildWongaksa1938} from "../graphics/wongaksa1938.mjs";
 import {buildUmigwan1938} from "../graphics/umigwan1938.mjs";
 import {buildDanseongsa1938} from "../graphics/danseongsa1938.mjs";
-import {sampleTramPath,railSegments,buildRailMeshes} from "../graphics/tram-rails.mjs";
+import {sampleTramPath,railSegments,buildRailMeshes,createTramMotion} from "../graphics/tram-rails.mjs";
 import {buildTapgolPavilion} from "../graphics/tapgol-pavilion.mjs";
 import {wireLayout,buildOverheadWire} from "../graphics/tram-overhead.mjs";
 import {pixelToLocal,draftFeature,restoreDraft,registrationResiduals} from "../historical-map/trace-geometry.mjs";
@@ -90,4 +90,25 @@ const restored=restoreDraft(imported,hash,200,100,frame);assert.deepEqual(restor
 assert.throws(()=>restoreDraft({...imported,sourceRasterSha256:'b'.repeat(64)},hash,200,100,frame));assert.throws(()=>restoreDraft({...imported,historicalRegistrationIndependentlyVerified:true},hash,200,100,frame));assert.throws(()=>restoreDraft({...imported,bounds:[0,0,100,100]},hash,200,100,frame));
 const checks=[{id:'a',source:'synthetic fixture',pixel:[0,0],referenceLocal:[3,4]},{id:'b',source:'synthetic fixture',pixel:[100,0],referenceLocal:[100,0]},{id:'c',source:'synthetic fixture',pixel:[0,100],referenceLocal:[0,100]}];
 const residual=registrationResiduals(checks,200,100,frame);assert.equal(residual.maxErrorMetres,5);assert(Math.abs(residual.rmseMetres-5/Math.sqrt(3))<1e-9);assert.throws(()=>registrationResiduals(checks.slice(0,2),200,100,frame));assert.throws(()=>registrationResiduals(checks.map((c,i)=>({...c,referenceLocal:[i*10,0]})),200,100,frame));
+
+const ringFrame=[0,0,100,100];
+const closedRing=draftFeature('parcel',[[0,0],[40,0],[40,40],[0,40],[0,0]],100,100,ringFrame);
+assert.equal(closedRing.geometry.coordinates[0].length,5);
+assert.equal(closedRing.pixelPoints.length,4);
+assert.throws(()=>draftFeature('parcel',[[0,0],[50,50],[0,50],[40,0]],100,100,ringFrame));
+assert.throws(()=>draftFeature('parcel',[[0,0],[40,0],[20,0],[40,40],[0,40]],100,100,ringFrame));
+assert.throws(()=>draftFeature('parcel',[[0,0],[40,0],[40,40],[40,0],[0,40]],100,100,ringFrame));
+assert.equal(draftFeature('parcel',[[0,0],[40,0],[40,40],[20,20],[0,40]],100,100,ringFrame).geometry.type,'Polygon');
+const motion=createTramMotion([[0,0],[0,0],[0,60]],(_x,z)=>z*.1);
+const start=motion.pose(0),forward=motion.pose(3),back=motion.pose(12);
+assert.equal(start.distance,3.75);
+assert(Math.abs(forward.pitch+Math.atan(.1))<1e-9);
+assert(back.reverse&&Math.abs(back.pitch-Math.atan(.1))<1e-9);
+assert(Math.abs(back.yaw-Math.PI)<1e-9);
+assert(forward.position.every(Number.isFinite));
+assert.throws(()=>createTramMotion([[0,0],[0,0]],()=>0));
+assert.throws(()=>motion.pose(NaN));
+assert.throws(()=>createTramMotion([[0,0],[0,60]],()=>NaN).pose(0));
+assert(evidence.routes.find(r=>r.id==='jongno').documentedCorridor.geometry===null);
+
 console.log("WILD asset/data tests passed");

@@ -164,6 +164,12 @@
       "url": "https://museum.seoul.go.kr/archive/archiveNew/NR_relicView.do?cdLanguage=KOR&mcseqno1=031895&mcseqno2=00000&mcsjgbnc=PS01003026001",
       "status": "Museum catalog classifies as 1930s, but description includes Donam terminus documented elsewhere as 1941 extension; do not date its route geometry to 1938 without independent chronology.",
       "rights": "KOGL Type 1; Seoul Museum of History; no scan imported"
+    },
+    {
+      "id": "tram363KHS",
+      "url": "https://digital.khs.go.kr/heri/heriDetail.do?ctptNo=4411104260000&ctptUid=13918099549737000061",
+      "status": "National heritage record: 1930 semi-steel bogie streetcar 363 operated Seodaemun–Jongno–Dongdaemun–Cheongnyangni corridor. Exact 1938 alignment, stops and individual 381 assignment not established.",
+      "rights": "Facts only; no image or scan reused"
     }
   ],
   "landmarks": [
@@ -297,9 +303,22 @@
         "parcel1936",
         "tramLate1930",
         "tramOverheadContext",
-        "tramBusGuide031895"
+        "tramBusGuide031895",
+        "tram363KHS"
       ],
-      "status": "Historical corridor documented; current runtime uses 592 acquired modern comparison road segments (whole map, run 47404773734); tram gauge, alignment and track appearance illustrative; no 1938 alignment or width verified. Original overhead wire and roadside supports added as estimates, not registered infrastructure."
+      "status": "Historical corridor documented; current runtime uses 592 acquired modern comparison road segments (whole map, run 47404773734); tram gauge, alignment and track appearance illustrative; no 1938 alignment or width verified. Original overhead wire and roadside supports added as estimates, not registered infrastructure.",
+      "documentedCorridor": {
+        "vehicle": "363",
+        "built": 1930,
+        "places": [
+          "Seodaemun",
+          "Jongno",
+          "Dongdaemun",
+          "Cheongnyangni"
+        ],
+        "geometry": null,
+        "exact1938ServiceUnverified": true
+      }
     },
     {
       "id": "cheonggyecheon",

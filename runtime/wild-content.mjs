@@ -8,7 +8,7 @@ import {buildUmigwan1938} from './graphics/umigwan1938.mjs';
 import {buildDanseongsa1938} from './graphics/danseongsa1938.mjs';
 import {buildPartMeshes} from './graphics/part-meshes.mjs';
 import {installRickshaws} from './rickshaw.mjs';
-import {buildRailMeshes} from './graphics/tram-rails.mjs';
+import {buildRailMeshes,createTramMotion} from './graphics/tram-rails.mjs';
 import {buildOverheadWire} from './graphics/tram-overhead.mjs';
 const K=window.KRPG;
 const historicalMap=new Image();historicalMap.src='./historical-reference.png';try{await historicalMap.decode();}catch(e){document.getElementById('loadmsg').textContent='1936 지도 로딩 실패 / Historical map failed to load';throw e;}K.wildHistoricMap=historicalMap;K.wildHistoricEnabled=true;
@@ -68,8 +68,9 @@ K.onBuilt(()=>{
  if(K.D.b.some(b=>x>=Math.min(...b.p.map(p=>p[0]))-1&&x<=Math.max(...b.p.map(p=>p[0]))+1&&z>=Math.min(...b.p.map(p=>p[1]))-1&&z<=Math.max(...b.p.map(p=>p[1]))+1))return false;
  return !K.D.r.some(r=>r.p.slice(1).some((b,i)=>{const a=r.p[i],dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1)));return Math.hypot(x-a[0]-t*dx,z-a[1]-t*dz)<(roadWidths[r.t]||5)/2+1;}));};
  const overhead=buildOverheadWire(THREE,path,(x,z)=>K.hAt(x,z),clearPole);scene.add(overhead);
- const lengths=[0];for(let i=1;i<path.length;i++)lengths.push(lengths[i-1]+Math.hypot(path[i][0]-path[i-1][0],path[i][1]-path[i-1][1]));
- const total=lengths.at(-1);function tramPose(t){const phase=(t*5)%(2*total),d=phase<=total?phase:2*total-phase;let i=1;while(i<lengths.length-1&&lengths[i]<d)i++;const a=path[i-1],b=path[i],f=(d-lengths[i-1])/(lengths[i]-lengths[i-1]),x=a[0]+(b[0]-a[0])*f,z=a[1]+(b[1]-a[1])*f;tram.position.set(x,K.hAt(x,z)+.035,z);tram.rotation.y=Math.atan2(b[0]-a[0],b[1]-a[1])+(phase>total?Math.PI:0);}
+ const motion=createTramMotion(path,(x,z)=>K.hAt(x,z));
+ function tramPose(t){const p=motion.pose(t);tram.position.set(...p.position);tram.rotation.set(p.pitch,p.yaw,0,'YXZ');}
+ tramPose(0);
  K.wildContent={characters:people.length,facadeParts:facade.userData.partCount,tramParts:tram.userData.partCount,bosingak:pavilion.userData.verified,pagoda:{standingTiers:pagodaSource.standingTiers,batches:pagoda.userData.batchCount},danseongsa:{parts:dsModel.userData.partCount,batches:dsModel.userData.batchCount,documentedEarlierStoreys:dsSource.documentedEarlierStoreys},umigwan:{parts:umigwanModel.userData.partCount,batches:umigwanModel.userData.batchCount,documentedEarlierStoreys:umigwanSource.documentedEarlierStoreys},tapgolPavilion:parkPavilion.userData,rails:rails.userData,overhead:overhead.userData,layout:'site-anchored historical preview'};
  K.onFrame(dt=>{time+=Math.min(dt,.1);updatePeople(time);tramPose(time);});
 });
