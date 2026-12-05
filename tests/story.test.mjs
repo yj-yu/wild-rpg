@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {posterParts} from "../graphics/notebook-bundle.mjs";
-import {CHAPTERS,EVENTS,BOOK_ROUTE,POSTER_ROUTE,posterSite,bookCast,bookCargo,activeCargo,eventAvailable,initial,restore,chooseRole,finish,visit,spend,award,xpNeed,newBout,intent,boutTurn,resolveEvent,maxHP,canStartBout,startBout,playBoutTurn,startPaper,paperTurn,checkpointArena} from "../gameplay/story-state.mjs";
+import {CHAPTERS,EVENTS,BOOK_ROUTE,POSTER_ROUTE,posterSite,bookCast,bookCargo,activeCargo,eventAvailable,initial,restore,chooseRole,finish,visit,spend,award,xpNeed,newBout,intent,boutTurn,resolveEvent,maxHP,canStartBout,startBout,playBoutTurn,startPaper,paperTurn,checkpointArena,PROOF_ROUNDS,startProof,proofTurn} from "../gameplay/story-state.mjs";
 let s=initial();
 assert(!finish(s,"duhan",{choice:0}));
 assert(chooseRole(s,"runner",3));assert.equal(s.stats.agility,2);assert(!chooseRole(s,"fighter"));
@@ -12,11 +12,11 @@ let b=newBout(s);const counter={strike:"guard",guard:"feint",feint:"strike"};for
 assert.equal(b.status,"won");assert(finish(s,"theater",{won:true}));
 assert(!finish(s,"hq"));s.ride=120;assert(finish(s,"hq"));assert(finish(s,"gumajeok",{choice:0}));assert.equal(s.chapter,CHAPTERS.length);assert(!finish(s,"gumajeok",{choice:1}));
 assert(visit(s,"market"));assert(!visit(s,"market"));
-assert(!resolveEvent(s,"ledger",0,"hq"));assert(resolveEvent(s,"ledger",0,"market"));assert(!resolveEvent(s,"ledger",0,"market"));assert.equal(s.events.length,1);assert.equal(EVENTS.length,17);
+assert(!resolveEvent(s,"ledger",0,"hq"));assert(resolveEvent(s,"ledger",0,"market"));assert(!resolveEvent(s,"ledger",0,"market"));assert.equal(s.events.length,1);assert.equal(EVENTS.length,18);
 assert.deepEqual(restore(JSON.parse(JSON.stringify(s))),s);
 assert.equal(restore({version:1,level:999,stats:{strength:-100},hp:-1}).level,50);
 assert.equal(restore({version:1,hp:-1}).hp,1);
-console.log("story progression, 6 chapters, 17 side events and sparring passed");
+console.log("story progression, 6 chapters, 18 side events and sparring passed");
 
 // Persist fatigue and damage before a player can close/reload the chronicle.
 let f=initial();assert.equal(startBout(f),null);assert(chooseRole(f,"fighter"));
@@ -148,7 +148,7 @@ console.log("bookshop cast stage and save restoration passed");
  assert(!resolveEvent(p,"poster-proof",0,"market"));p=restore(JSON.parse(JSON.stringify(p)));
  const before=p.trust;assert(!resolveEvent(p,"poster-return",1,"market"));assert(resolveEvent(p,"poster-return",1,"theater"));
  assert.equal(p.trust,before+4);assert(!resolveEvent(p,"poster-return",0,"theater"));
- assert(POSTER_ROUTE.every(id=>p.events.includes(id)));assert.deepEqual(restore(p),p);
+ assert(POSTER_ROUTE.slice(0,3).every(id=>p.events.includes(id)));assert.deepEqual(restore(p),p);
  assert.deepEqual(restore({...initial(),role:"runner",events:["poster-proof","poster-return"]}).events,[]);
  console.log("cinema printer location, old save, reward and duplicate prevention passed");
 }
@@ -159,7 +159,7 @@ console.log("bookshop cast stage and save restoration passed");
  assert(resolveEvent(p,"poster-proof",0,"market"));assert.deepEqual(activeCargo(p),{kind:"posters",site:"theater"});
  p=restore(JSON.parse(JSON.stringify(p)));assert.deepEqual(activeCargo(p),{kind:"posters",site:"theater"});
  assert(resolveEvent(p,"book-request",0,"theater"));assert(resolveEvent(p,"book-paper",0,"market"));
- assert.deepEqual(activeCargo(p),{kind:"paper",site:"hq"});
+ assert.deepEqual(activeCargo(p),{kind:"paper",site:"hq"});assert(!resolveEvent(p,"poster-return",0,"theater"));
  assert(resolveEvent(p,"book-return",0,"hq"));assert.deepEqual(activeCargo(p),{kind:"posters",site:"theater"});
  assert(!resolveEvent(p,"poster-return",0,"market"));
  assert(resolveEvent(p,"poster-return",0,"theater"));assert.equal(activeCargo(p),null);
@@ -169,4 +169,26 @@ console.log("bookshop cast stage and save restoration passed");
  assert.equal(parts.filter(x=>x.material==="ink").length,6);
  assert(parts.every(x=>x.size.every(n=>Number.isFinite(n)&&n>0)&&x.center.every(Number.isFinite)));
  console.log("print proof model, saved cargo priority, delivery and cleanup passed");
+}
+
+{
+ let p=initial();assert(!startProof(p,"theater"));chooseRole(p,"runner");assert(!startProof(p,"theater"));
+ for(const id of POSTER_ROUTE.slice(0,3))assert(resolveEvent(p,id,0,EVENTS.find(e=>e.id===id).site));
+ assert(!resolveEvent(p,"poster-inspect",0,"theater"));assert(!startProof(p,"market"));
+ p.stamina=5;assert(!startProof(p,"theater"));p.stamina=50;
+ assert(startProof(p,"theater"));assert.equal(p.stamina,44);assert(!startProof(p,"theater"));
+ assert.equal(proofTurn(p,"market",0),null);assert.equal(proofTurn(p,"theater",2),null);
+ assert.equal(proofTurn(p,"theater",1).hit,false);p=restore(JSON.parse(JSON.stringify(p)));
+ assert.deepEqual(p.proof,{round:1,score:0});assert.equal(proofTurn(p,"theater",0).hit,false);
+ assert.equal(proofTurn(p,"theater",0).status,"lost");assert(!p.events.includes("poster-inspect"));
+ assert(startProof(p,"theater"));assert.equal(proofTurn(p,"theater",0).hit,true);
+ p=restore(JSON.parse(JSON.stringify(p)));assert.deepEqual(p.proof,{round:1,score:1});
+ assert.equal(proofTurn(p,"theater",1).hit,true);const trust=p.trust;
+ assert.equal(proofTurn(p,"theater",1).status,"won");assert.equal(p.trust,trust+3);
+ assert(p.events.includes("poster-inspect"));assert.equal(p.proof,null);assert(!startProof(p,"theater"));
+ assert.equal(proofTurn(p,"theater",0),null);assert.deepEqual(restore(p),p);
+ assert.equal(restore({...p,proof:{round:1,score:1}}).proof,null);
+ assert.equal(restore({...initial(),role:"runner",proof:{round:1,score:1}}).proof,null);
+ assert.equal(PROOF_ROUNDS.length,3);
+ console.log("proofreading location, fatigue, retry, resume, once-only reward and old saves passed");
 }

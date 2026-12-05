@@ -219,7 +219,13 @@ def build(out,geo):
  assert(await chronicle.locator("#story-cargo").count()===0,"Delivered print proof dialog label remained");
  assert(await page.evaluate(()=>{const c=window.__g.wildStory.cargo;return c.kind===null&&!c.visible;}),"Delivered print proofs remained visible");
  assert(await page.evaluate(before=>{const s=JSON.parse(localStorage.getItem("etaverse.wild-rpg.story.v1"));return s.events.includes("poster-return")&&s.trust===Math.min(100,before+4);},printerTrust),"Printer reward not saved");
- assert(await chronicle.locator("#event-poster-return-1").count()===0,"Printer reward repeated");await chronicle.locator("#story-close").click();
+ assert(await chronicle.locator("#event-poster-return-1").count()===0,"Printer reward repeated");
+ await chronicle.locator("#proof-start").click();await chronicle.locator("#proof-choice-0").click();
+ assert(await page.evaluate(()=>{const s=JSON.parse(localStorage.getItem("etaverse.wild-rpg.story.v1"));return s.proof.round===1&&s.proof.score===1;}),"Proof progress not saved");
+ await chronicle.locator("#story-close").click();await goBook("theater");
+ await chronicle.locator("#proof-choice-1").click();await chronicle.locator("#proof-choice-0").click();
+ assert(await page.evaluate(()=>{const s=JSON.parse(localStorage.getItem("etaverse.wild-rpg.story.v1"));return s.events.includes("poster-inspect")&&s.proof===null;}),"Proof reward not saved");
+ assert(await chronicle.locator("#proof-start").count()===0,"Proof reward repeated");await chronicle.locator("#story-close").click();
  await page.screenshot({path:path.join(out,name+"-printer-render.png")});
  console.log(name,"cinema printer actor, proof route and one-time reward passed");
  const urban=await page.evaluate(()=>window.__g.nature?.counts);

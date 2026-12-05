@@ -1,4 +1,4 @@
-import {ROLES,CHAPTERS,EVENTS,BOOK_ROUTE,POSTER_ROUTE,posterSite,bookCast,activeCargo,eventAvailable,resolveEvent,STATS,MOVES,xpNeed,initial,restore,maxHP,maxStamina,chooseRole,spend,visit,finish,award,canStartBout,startBout,intent,playBoutTurn,PAPER_ROUNDS,PAPER_MOVES,startPaper,paperTurn,checkpointArena} from './gameplay/story-state.mjs';
+import {ROLES,CHAPTERS,EVENTS,BOOK_ROUTE,POSTER_ROUTE,posterSite,bookCast,activeCargo,eventAvailable,resolveEvent,STATS,MOVES,xpNeed,initial,restore,maxHP,maxStamina,chooseRole,spend,visit,finish,award,canStartBout,startBout,intent,playBoutTurn,PAPER_ROUNDS,PAPER_MOVES,startPaper,paperTurn,checkpointArena,PROOF_ROUNDS,startProof,proofTurn} from './gameplay/story-state.mjs';
 import {makeNotebookBundle} from './graphics/notebook-bundle.mjs';
 export function installStory(K,guild,profiles){
  const T=K.T,P=K.player,L=window.I18N.L,key="etaverse.wild-rpg.story.v1",sites={...guild.sites};
@@ -113,6 +113,24 @@ export function installStory(K,guild,profiles){
     const available=EVENTS.filter(e=>eventAvailable(state,e)&&eventNear(e));
     for(const e of available){
      el("h3",L(...e.title));el("p",L(...e.scene));
+     if(e.id==="poster-inspect"){
+      const riding=!!K.wildRickshaw?.active;
+      el("p",L("세 장 중 두 장 이상 정정하면 성공. 시작 기력 6.","Correct at least two of three proofs. Costs 6 stamina."));
+      if(state.proof){
+       const round=PROOF_ROUNDS[state.proof.round];
+       el("p",L("교정 ","Proof ")+(state.proof.round+1)+"/3 · "+L("정답 ","Correct ")+state.proof.score);
+       el("p",L(...round.prompt));
+       round.choices.forEach((label,i)=>button(L(...label),()=>{
+        if(eventNear(e)&&!K.wildRickshaw?.active){
+         let result;change(()=>{result=proofTurn(state,"theater",i);return !!result;});
+         if(result)message=result.status==="won"?L("교정 완료! 경험치와 신뢰 획득.","Proofreading complete! XP and trust earned."):result.status==="lost"?L("두 장 이상 정정해야 합니다. 다시 도전하세요.","Correct at least two proofs. Try again."):result.hit?L("정정 성공.","Corrected."):L("원고와 다시 비교하세요.","Compare with the manuscript again.");
+        }
+        render();
+       },riding,"proof-choice-"+i));
+      }else button(L("교정 시작","Start proofreading"),()=>{if(eventNear(e)&&!K.wildRickshaw?.active&&change(()=>startProof(state,"theater")))message="";render();},riding||state.stamina<6,"proof-start");
+      continue;
+     }
+     if(e.id==="poster-return"&&activeCargo(state)?.kind!=="posters"){el("p",L("먼저 현재 운반 중인 꾸러미를 전달하세요.","Deliver the currently carried bundle first."));continue;}
      if(e.id==="paper-bout"){
       el("p",L("선택형 코미디 · 3회 중 2회 뒤집으면 승리. 시작 기력 6.","Optional comedy · Flip two of three tiles to win. Costs 6 stamina."));
       el("p",L("가벼운 딱지는 가볍게, 들린 모서리는 모서리치기, 거친 바닥은 힘차게.","Light tile: tap; raised edge: edge hit; rough ground: strong hit."));

@@ -14,7 +14,7 @@ export const CHAPTERS=[
 // https://contents.history.go.kr/front/km/view.do?levelId=km_002_0060_0010_0030
 export const BOOK_ROUTE=Object.freeze(["book-request","book-paper","book-return","reading-plan","reading-circle","reading-distribute","reading-receipt"]);
 // Independent fictional cinema-printing route; historical context only: Seoul Museum of History, colonial Seoul.
-export const POSTER_ROUTE=Object.freeze(["posters","poster-proof","poster-return"]);
+export const POSTER_ROUTE=Object.freeze(["posters","poster-proof","poster-return","poster-inspect"]);
 export function posterSite(s){
  const done=new Set(s.events||[]);
  return done.has("posters")&&!done.has("poster-proof")?"market":"theater";
@@ -26,6 +26,7 @@ export const EVENTS=[
  {id:"posters",site:"theater",title:["극장 간판 대작전","The poster mix-up"],scene:["허구의 공연 전단이 서로 바뀌었다. 관객이 길을 잘못 들고 있다.","Two fictional show posters have been swapped."],choices:[{label:["전단을 바르게 붙인다","Correct the posters"],xp:30,trust:2},{label:["입구에서 길을 안내한다","Guide visitors at the door"],xp:25,trust:2}]},
  {id:"poster-proof",site:"market",requires:"posters",title:["윤정호의 극장 전단 2 — 인쇄소","Yun Jeong-ho’s theater bills 2 — Proof"],scene:["[창작] 인쇄공 윤정호가 시장에서 교정쇄를 살핀다. 손님이 읽기 쉬운 전단을 골라 단성사로 가져가자. 식민지 경성의 극장 문화는 실제 배경이지만 이 인물과 의뢰는 가상이다.","[Fiction] Printer Yun checks a proof at the market. Choose an accessible bill and carry the proofs back to the theater. Colonial Seoul’s cinema culture is historical; this person and job are invented."],choices:[{label:["글자를 크게 정리한다","Set larger type"],xp:25,trust:2},{label:["상영 시각을 눈에 띄게 한다","Emphasize the show time"],xp:25,trust:2}]},
  {id:"poster-return",site:"theater",requires:"poster-proof",title:["윤정호의 극장 전단 3 — 개막","Yun Jeong-ho’s theater bills 3 — Opening"],scene:["[창작] 단성사 앞의 윤정호에게 돌아왔다. 전단을 나누는 방법을 골라 관객이 길을 잃지 않도록 돕자.","[Fiction] Return to Yun outside Danseongsa. Decide how to help visitors find the show."],choices:[{label:["입구 안내 맡기 (경험치 +45)","Guide at the entrance (+45 base XP)"],xp:45,trust:2},{label:["이웃 상인과 안내 협력 (신뢰 +4)","Coordinate with merchants (+4 trust)"],xp:25,trust:4}]},
+ {id:"poster-inspect",site:"theater",requires:"poster-return",title:["윤정호의 극장 전단 4 — 마지막 교정","Yun Jeong-ho’s theater bills 4 — Final proof"],scene:["[창작] 윤정호와 세 장의 교정쇄를 비교한다. 관객에게 혼동을 주는 오류를 찾아 고쳐 보자.","[Fiction] Compare three proofs with Yun and correct mistakes that could confuse visitors."],choices:[{label:["교정 시작","Start proofreading"],xp:45,trust:3},{label:["나중에","Later"],xp:0,trust:0}]},
  {id:"paper-bout",site:"park",title:["전설의 딱지 대결","The legendary paper game"],scene:["진지한 결투인 줄 알았더니 딱지치기 대회다.","A dramatic challenge turns out to be a paper-flipping contest."],choices:[{label:["규칙을 배우고 도전한다","Learn the rules and play"],xp:30,trust:2},{label:["관객으로 응원한다","Cheer from the crowd"],xp:15,trust:1}]},
  {id:"silent-walk",site:"sirasoni",title:["말 없는 동행","A quiet walk"],scene:["시라소니와 종로의 오래된 거리를 둘러보는 창작 장면이다.","A fictional scene about exploring the old streets with Sirasoni."],choices:[{label:["골목 이야기를 들어본다","Listen to stories of the alleys"],xp:30,trust:2},{label:["길을 먼저 살핀다","Look around the street"],xp:25,trust:1}]},
  {id:"rival-rules",site:"gumajeok",title:["라이벌의 약속","A rival's promise"],scene:["창작 라이벌 모임에서 다음 대회의 규칙을 의논한다.","A fictional group of rivals discusses the rules for the next contest."],choices:[{label:["공정한 규칙부터 정한다","Agree on fair rules first"],xp:35,trust:2},{label:["관객의 재미를 우선한다","Prioritize the audience"],xp:25,trust:1}]},
@@ -67,13 +68,15 @@ export function eventAvailable(s,e){
 }
 export function resolveEvent(s,id,choice,site){
  const e=EVENTS.find(x=>x.id===id);if(!eventAvailable(s,e)||e.site!==site||!(choice===0||choice===1))return false;
+ if(id==="poster-inspect")return false; // rewards require the completed proofreading activity
+ if(id==="poster-return"&&activeCargo(s)?.kind!=="posters")return false;
  if(id==="paper-bout"&&(choice===0||s.paper))return false; // play the actual game or spectate before entering
  const c=e.choices[choice];s.events.push(id);s.trust=Math.min(100,s.trust+c.trust);
  award(s,c.xp+Math.min(10,s.stats.insight-1)*2);if(c.rest){s.hp=maxHP(s);s.stamina=maxStamina(s);}return true;
 }
 export const STATS=["strength","agility","insight"];
 export const xpNeed=level=>80+level*40;
-export function initial(){return {version:1,role:null,level:1,xp:0,points:0,stats:{strength:1,agility:1,insight:1},hp:100,stamina:100,chapter:0,trust:0,ride:0,stamps:[],events:[],wins:0,choices:[],guildBase:0,paper:null};}
+export function initial(){return {version:1,role:null,level:1,xp:0,points:0,stats:{strength:1,agility:1,insight:1},hp:100,stamina:100,chapter:0,trust:0,ride:0,stamps:[],events:[],wins:0,choices:[],guildBase:0,paper:null,proof:null};}
 const num=(v,lo,hi,d)=>Number.isFinite(v)?Math.max(lo,Math.min(hi,v)):d;
 const integer=(v,lo,hi,d)=>Number.isInteger(v)?num(v,lo,hi,d):d;
 export function maxHP(s){return 100+8*(s.level-1)+5*(s.stats.strength-1);}
@@ -89,6 +92,7 @@ export function restore(raw){
  // Keep a valid prefix of the optional route when restoring old or malformed saves.
  for(const route of [BOOK_ROUTE,POSTER_ROUTE])for(let i=1;i<route.length;i++)if(!s.events.includes(route[i-1]))s.events=s.events.filter(id=>id!==route[i]);
  if(s.role&&!s.events.includes("paper-bout")&&raw.paper&&Number.isInteger(raw.paper.round)&&raw.paper.round>=0&&raw.paper.round<3&&Number.isInteger(raw.paper.score)&&raw.paper.score>=0&&raw.paper.score<=raw.paper.round)s.paper={round:raw.paper.round,score:raw.paper.score};
+ if(eventAvailable(s,EVENTS.find(e=>e.id==="poster-inspect"))&&raw.proof&&Number.isInteger(raw.proof.round)&&raw.proof.round>=0&&raw.proof.round<3&&Number.isInteger(raw.proof.score)&&raw.proof.score>=0&&raw.proof.score<=raw.proof.round)s.proof={round:raw.proof.round,score:raw.proof.score};
  s.choices=Array.isArray(raw.choices)?raw.choices.filter(x=>Number.isInteger(x)&&x>=0&&x<=1).slice(0,6):[];return s;
 }
 // Save only arena resource losses, never award XP/wins or restore resources mid-match.
@@ -171,4 +175,24 @@ export function paperTurn(s,site,move){
  const won=score>=2;
  if(won){s.events.push("paper-bout");s.trust=Math.min(100,s.trust+2);award(s,40+Math.min(10,s.stats.insight-1)*2);}
  return {hit,score,round,status:won?"won":"lost"};
+}
+
+// Original proofreading exercise; no archival poster or real screening schedule.
+export const PROOF_ROUNDS=Object.freeze([
+ {prompt:["원고: 오후 3시 / 교정쇄: 오후 5시","Manuscript: 3 PM / Proof: 5 PM"],choices:[["오후 3시로 정정","Correct to 3 PM"],["오후 5시 유지","Keep 5 PM"]],answer:0},
+ {prompt:["원고: 정문 입장 / 교정쇄: 뒷문 입장","Manuscript: front entrance / Proof: rear entrance"],choices:[["뒷문 유지","Keep rear entrance"],["정문으로 정정","Correct to front entrance"]],answer:1},
+ {prompt:["원고: 표 한 장 / 교정쇄: 표 두 장","Manuscript: one ticket / Proof: two tickets"],choices:[["한 장으로 정정","Correct to one ticket"],["두 장 유지","Keep two tickets"]],answer:0}
+]);
+export function startProof(s,site){
+ if(site!=="theater"||s.proof||s.stamina<6||!eventAvailable(s,EVENTS.find(e=>e.id==="poster-inspect")))return false;
+ s.stamina-=6;s.proof={round:0,score:0};return true;
+}
+export function proofTurn(s,site,choice){
+ const e=EVENTS.find(e=>e.id==="poster-inspect");
+ if(site!=="theater"||!s.proof||!eventAvailable(s,e)||!(choice===0||choice===1))return null;
+ const {round,score}=s.proof,hit=choice===PROOF_ROUNDS[round].answer,nextScore=score+Number(hit);
+ if(round+1<PROOF_ROUNDS.length){s.proof={round:round+1,score:nextScore};return {hit,status:"active",score:nextScore};}
+ s.proof=null;const won=nextScore>=2;
+ if(won){s.events.push(e.id);s.trust=Math.min(100,s.trust+e.choices[0].trust);award(s,e.choices[0].xp+Math.min(10,s.stats.insight-1)*2);}
+ return {hit,status:won?"won":"lost",score:nextScore};
 }
