@@ -1,4 +1,4 @@
-import {ROLES,CHAPTERS,EVENTS,BOOK_ROUTE,POSTER_ROUTE,posterSite,bookCast,activeCargo,eventAvailable,resolveEvent,STATS,MOVES,xpNeed,initial,restore,maxHP,maxStamina,chooseRole,spend,visit,finish,award,canStartBout,startBout,intent,playBoutTurn,PAPER_ROUNDS,PAPER_MOVES,startPaper,paperTurn,checkpointArena,PROOF_ROUNDS,startProof,proofTurn,nextRouteEvent,trackRoute,storyObjective} from './gameplay/story-state.mjs';
+import {ROLES,CHAPTERS,EVENTS,BOOK_ROUTE,POSTER_ROUTE,posterSite,apprenticeSite,bookCast,activeCargo,eventAvailable,resolveEvent,STATS,MOVES,xpNeed,initial,restore,maxHP,maxStamina,chooseRole,spend,visit,finish,award,canStartBout,startBout,intent,playBoutTurn,PAPER_ROUNDS,PAPER_MOVES,startPaper,paperTurn,checkpointArena,PROOF_ROUNDS,startProof,proofTurn,nextRouteEvent,trackRoute,storyObjective} from './gameplay/story-state.mjs';
 import {makeNotebookBundle} from './graphics/notebook-bundle.mjs';
 export function installStory(K,guild,profiles){
  const T=K.T,P=K.player,L=window.I18N.L,key="etaverse.wild-rpg.story.v1",sites={...guild.sites};
@@ -35,7 +35,18 @@ export function installStory(K,guild,profiles){
   if(printer.site===site)return;
   const [x,z]=sites[site];printer.mesh.position.set(x-2,K.hAt(x-2,z)+.05,z);printer.site=site;
  }
- syncBookActors();syncPrinter();
+ // Independent fictional NPC, using the same approved avatar hook and save-derived visibility.
+ const apprentice={name:["오재민","Oh Jae-min"],mesh:K.makeStudent("#8c765c"),site:null};
+ apprentice.mesh.name="wild-poster-apprentice";apprentice.mesh.userData.wildNpc="poster-apprentice";
+ if(apprentice.mesh.userData.bag)apprentice.mesh.userData.bag.visible=false;
+ K.scene.add(apprentice.mesh);
+ function syncApprentice(){
+  const site=apprenticeSite(state);apprentice.mesh.visible=!!site;
+  if(!site){apprentice.site=null;return;}
+  if(apprentice.site===site)return;
+  const [x,z]=sites[site];apprentice.mesh.position.set(x,K.hAt(x,z+3)+.05,z+3);apprentice.site=site;
+ }
+ syncBookActors();syncPrinter();syncApprentice();
  const cargo=new T.Group();cargo.name="wild-book-cargo";
  const bundles={paper:makeNotebookBundle(T,"paper"),notebooks:makeNotebookBundle(T,"notebooks"),posters:makeNotebookBundle(T,"posters")};
  for(const bundle of Object.values(bundles))cargo.add(bundle);
@@ -59,7 +70,7 @@ export function installStory(K,guild,profiles){
  syncCargo();
  const bookActorFor=e=>["book-paper","reading-receipt"].includes(e.id)?bookActors.merchant:bookActors.teacher;
  const actorDistance=a=>Math.hypot(P.pos.x-a.mesh.position.x,P.pos.z-a.mesh.position.z);
- const eventActor=e=>POSTER_ROUTE.includes(e.id)?printer:BOOK_ROUTE.includes(e.id)?bookActorFor(e):null;
+ const eventActor=e=>e.id==="poster-apprentice"?apprentice:POSTER_ROUTE.includes(e.id)?printer:BOOK_ROUTE.includes(e.id)?bookActorFor(e):null;
  const eventNear=e=>{const a=eventActor(e);return nearby(e.site)&&(!a||(a.site===e.site&&a.mesh.visible&&actorDistance(a)<=4));};
  const isActorEvent=e=>!!eventActor(e);
  const objectiveNow=()=>storyObjective(state,guild.target?.site);
@@ -72,7 +83,7 @@ export function installStory(K,guild,profiles){
   return sites[o.site]||null;
  }
  const announce=(text)=>K.toast(text);
- const change=(fn)=>{const old=state.level;const ok=fn();if(ok){syncBookActors();syncPrinter();syncCargo();save();if(state.level>old)announce(L("레벨 업! Lv.","Level up! Lv.")+state.level);}return ok;};
+ const change=(fn)=>{const old=state.level;const ok=fn();if(ok){syncBookActors();syncPrinter();syncApprentice();syncCargo();save();if(state.level>old)announce(L("레벨 업! Lv.","Level up! Lv.")+state.level);}return ok;};
  const dialog=document.createElement("dialog");dialog.id="wild-story";dialog.style.cssText="width:min(480px,94vw);max-height:80dvh;overflow:auto;background:#211c18;color:#f4e8d3;border:1px solid #a78a58;border-radius:10px;padding:18px";
  document.body.append(dialog);
  // The browser queues a close event; never clear new movement input from that event.
@@ -196,7 +207,7 @@ export function installStory(K,guild,profiles){
   let c=current();const p=P.pos,ride=K.wildRickshaw?.active;
   syncCargo();
   // Smooth shortest-arc turning of the existing root; never edit the unverified rig.
-  for(const a of [...Object.values(bookActors),printer])if(a.mesh.visible&&actorDistance(a)<12){
+  for(const a of [...Object.values(bookActors),printer,apprentice])if(a.mesh.visible&&actorDistance(a)<12){
    const target=Math.atan2(p.x-a.mesh.position.x,p.z-a.mesh.position.z),yaw=a.mesh.rotation.y;
    const delta=Math.atan2(Math.sin(target-yaw),Math.cos(target-yaw));
    a.mesh.rotation.y=yaw+delta*(1-Math.exp(-8*Math.max(0,Math.min(.1,dt))));
@@ -218,7 +229,7 @@ export function installStory(K,guild,profiles){
   objective.textContent=o?.kind==="cargo"?L("꾸러미 전달 · ","Deliver bundle · ")+loc(o.site)+" · "+Math.round(metres)+"m":sideEvent?L(...sideEvent.title)+" · "+Math.round(metres)+"m":o?.kind==="chapter"&&c?L(...c.title)+" · "+Math.round(metres)+"m":L("본편 완료 / 자유 활동","Story complete / Free activities");
   marker.visible=!!target&&metres<110;if(marker.visible){const [x,z]=target;marker.position.set(x,K.hAt(x,z)+3.1,z);}
  });
- K.wildStory={checkpointArena(hp,stamina){if(checkpointArena(state,hp,stamina))save();},recordArena(outcome,hp,stamina,rank,chapterEligible=true,team=false){state.hp=Math.max(1,Math.min(maxHP(state),hp));state.stamina=Math.max(0,Math.min(maxStamina(state),stamina));if(outcome==="won"){state.wins++;const c=current();if(chapterEligible&&c?.type==="spar"){change(()=>finish(state,"theater",{won:true}));announce(L("실시간 연무 챕터 완료!","Real-time sparring chapter complete!"));}else change(()=>{award(state,(team?55:35)+rank*15);return true;});}save();},get state(){return restore(state)},get cargo(){return {kind:activeCargo(state)?.kind||null,visible:cargo.visible,mode:cargo.parent===K.scene?"foot":"cart",variant:Object.keys(bundles).find(id=>bundles[id].visible)||null}},get sites(){return structuredClone(sites)},get bookActors(){return Object.fromEntries(Object.entries(bookActors).map(([id,a])=>[id,{site:a.site,visible:a.mesh.visible,position:a.mesh.position.toArray()}]));},get printer(){return {site:printer.site,visible:printer.mesh.visible,position:printer.mesh.position.toArray()};},bookPrompt(){const e=EVENTS.find(e=>isActorEvent(e)&&eventAvailable(state,e)&&eventNear(e));return e?L(...eventActor(e).name)+" — E "+L("대화 (창작 인물)","Talk (fictional character)"):null;},open,interact(){const c=current();if(!state.role&&nearby("hq")){open();return true;}if(c&&nearby(c.site)&&c.type!=="guild"){open();return true;}if(state.role&&EVENTS.some(e=>eventNear(e)&&eventAvailable(state,e))){open();return true;}return false;}};
+ K.wildStory={checkpointArena(hp,stamina){if(checkpointArena(state,hp,stamina))save();},recordArena(outcome,hp,stamina,rank,chapterEligible=true,team=false){state.hp=Math.max(1,Math.min(maxHP(state),hp));state.stamina=Math.max(0,Math.min(maxStamina(state),stamina));if(outcome==="won"){state.wins++;const c=current();if(chapterEligible&&c?.type==="spar"){change(()=>finish(state,"theater",{won:true}));announce(L("실시간 연무 챕터 완료!","Real-time sparring chapter complete!"));}else change(()=>{award(state,(team?55:35)+rank*15);return true;});}save();},get state(){return restore(state)},get cargo(){return {kind:activeCargo(state)?.kind||null,visible:cargo.visible,mode:cargo.parent===K.scene?"foot":"cart",variant:Object.keys(bundles).find(id=>bundles[id].visible)||null}},get sites(){return structuredClone(sites)},get bookActors(){return Object.fromEntries(Object.entries(bookActors).map(([id,a])=>[id,{site:a.site,visible:a.mesh.visible,position:a.mesh.position.toArray()}]));},get printer(){return {site:printer.site,visible:printer.mesh.visible,position:printer.mesh.position.toArray()};},get apprentice(){return {site:apprentice.site,visible:apprentice.mesh.visible,position:apprentice.mesh.position.toArray()};},bookPrompt(){const e=EVENTS.find(e=>isActorEvent(e)&&eventAvailable(state,e)&&eventNear(e));return e?L(...eventActor(e).name)+" — E "+L("대화 (창작 인물)","Talk (fictional character)"):null;},open,interact(){const c=current();if(!state.role&&nearby("hq")){open();return true;}if(c&&nearby(c.site)&&c.type!=="guild"){open();return true;}if(state.role&&EVENTS.some(e=>eventNear(e)&&eventAvailable(state,e))){open();return true;}return false;}};
  // The marker is also drawn on the existing minimap (via build adapter).
  K.wildQuestTarget=()=>objectivePosition(objectiveNow());
  return K.wildStory;

@@ -41,6 +41,7 @@ S.avatar={
  lookFor(rig){const id=rig?.userData?.wildNpc;
   // Original fictional bookshop cast; existing CC0 modular parts and period wardrobe.
   if(id==="book-teacher")return {body:"f",head:"f-formal-head",top:"f-suit-top",legs:"f-casual-legs",feet:"f-formal-feet",face:9,brow:1,colors:{top:"#f3efe3",bottom:"#2e3a63",shoes:WHITE,hair:"#1d1b1a",skin:"#e0b48d"},style:["chima-indigo","goreum"]};
+  if(id==="poster-apprentice")return {body:"m",head:"m-farmer-head",top:"m-farmer-top",legs:"m-farmer-legs",feet:"m-farmer-feet",face:4,brow:1,colors:{top:"#a49377",bottom:"#4b5050",shoes:"#463a30",hair:"#24201c",skin:"#e8bd98"},style:["headband"]};
   if(id==="poster-printer")return {body:"m",head:"m-farmer-head",top:"m-farmer-top",legs:"m-farmer-legs",feet:"m-farmer-feet",face:10,brow:2,colors:{top:"#77796b",bottom:"#45483f",shoes:"#352e25",hair:"#1d1b1a",skin:"#e0b48d"},style:["newsboy"]};
   if(id==="book-merchant")return {body:"m",head:"m-farmer-head",top:"m-farmer-top",legs:"m-farmer-legs",feet:"m-farmer-feet",face:12,brow:3,colors:{top:"#d9d1bd",bottom:"#6b6253",shoes:"#4a3b2c",hair:"#1d1b1a",skin:"#cead87"},style:["headband"]};
   if(id==="duhan")return {body:"m",head:"m-suit-head",top:"m-suit-top",legs:"m-suit-legs",feet:"m-suit-feet",face:3,brow:1,colors:{top:"#2f363c",bottom:"#2b2d31",shoes:"#1d1d1d",hair:"#1d1b1a",skin:"#e0b48d"},style:["fedora"]};

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {posterParts} from "../graphics/notebook-bundle.mjs";
-import {CHAPTERS,EVENTS,BOOK_ROUTE,POSTER_ROUTE,posterSite,bookCast,bookCargo,activeCargo,eventAvailable,initial,restore,chooseRole,finish,visit,spend,award,xpNeed,newBout,intent,boutTurn,resolveEvent,maxHP,canStartBout,startBout,playBoutTurn,startPaper,paperTurn,checkpointArena,PROOF_ROUNDS,startProof,proofTurn,nextRouteEvent,trackRoute,storyObjective} from "../gameplay/story-state.mjs";
+import {CHAPTERS,EVENTS,BOOK_ROUTE,POSTER_ROUTE,posterSite,apprenticeSite,bookCast,bookCargo,activeCargo,eventAvailable,initial,restore,chooseRole,finish,visit,spend,award,xpNeed,newBout,intent,boutTurn,resolveEvent,maxHP,canStartBout,startBout,playBoutTurn,startPaper,paperTurn,checkpointArena,PROOF_ROUNDS,startProof,proofTurn,nextRouteEvent,trackRoute,storyObjective} from "../gameplay/story-state.mjs";
 let s=initial();
 assert(!finish(s,"duhan",{choice:0}));
 assert(chooseRole(s,"runner",3));assert.equal(s.stats.agility,2);assert(!chooseRole(s,"fighter"));
@@ -207,14 +207,26 @@ console.log("bookshop cast stage and save restoration passed");
  assert(trackRoute(s,"printer"));assert.equal(storyObjective(s).eventId,"poster-inspect");
  assert(!resolveEvent(s,"poster-apprentice",0,"market"));
  s.stamina=50;assert(startProof(s,"theater"));proofTurn(s,"theater",0);proofTurn(s,"theater",1);assert.equal(proofTurn(s,"theater",0).status,"won");
- assert.equal(posterSite(s),"market");assert.equal(storyObjective(s).eventId,"poster-apprentice");
+ assert.equal(posterSite(s),"market");assert.equal(apprenticeSite(s),"market");assert.equal(storyObjective(s).eventId,"poster-apprentice");
  assert(!resolveEvent(s,"poster-apprentice",0,"theater"));
  s=restore(JSON.parse(JSON.stringify(s)));assert.equal(s.trackedRoute,"printer");
  const trust=s.trust;assert(resolveEvent(s,"poster-apprentice",1,"market"));assert.equal(s.trust,trust+4);
- assert(!resolveEvent(s,"poster-apprentice",1,"market"));assert.equal(posterSite(s),"theater");assert.equal(s.trackedRoute,null);
+ assert(!resolveEvent(s,"poster-apprentice",1,"market"));assert.equal(posterSite(s),"theater");assert.equal(apprenticeSite(s),null);assert.equal(s.trackedRoute,null);
  assert(!trackRoute(s,"printer"));assert.deepEqual(restore({...s,trackedRoute:"printer"}),s);
  assert(trackRoute(s,"book"));assert(trackRoute(s,null));assert.equal(storyObjective(s).kind,"chapter");
  assert.equal(restore({...s,trackedRoute:"invalid"}).trackedRoute,null);
  assert.equal(restore({...initial(),trackedRoute:"book"}).trackedRoute,null);
  console.log("tracked route, cargo priority, apprentice follow-up, save migration and once-only rewards passed");
+}
+
+// Apprentice presence derives from the existing save and cannot appear before proof completion.
+{
+ const s=initial();assert.equal(apprenticeSite(s),null);chooseRole(s,"runner");assert.equal(apprenticeSite(s),null);
+ for(const id of POSTER_ROUTE.slice(0,3))assert(resolveEvent(s,id,0,EVENTS.find(e=>e.id===id).site));
+ assert.equal(apprenticeSite(s),null);s.stamina=50;assert(startProof(s,"theater"));proofTurn(s,"theater",0);proofTurn(s,"theater",1);proofTurn(s,"theater",0);
+ assert.equal(apprenticeSite(restore(JSON.parse(JSON.stringify(s)))),"market");
+ assert(!resolveEvent(s,"poster-apprentice",0,"theater"));assert(resolveEvent(s,"poster-apprentice",0,"market"));
+ assert.equal(apprenticeSite(restore(JSON.parse(JSON.stringify(s)))),null);assert(!resolveEvent(s,"poster-apprentice",0,"market"));
+ assert.equal(apprenticeSite(restore({...initial(),role:"runner",events:["poster-inspect"]})),null);
+ console.log("apprentice presence, old saves, location and one-time completion passed");
 }
