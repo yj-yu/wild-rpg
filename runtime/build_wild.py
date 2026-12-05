@@ -209,6 +209,8 @@ def build(out,geo):
  console.log(name,"notebook delivery actor, visible cargo, delivery waypoint, cleanup and save passed");
  await goBook("market");assert(await chronicle.locator("#event-poster-proof-0").count()===0,"Printer proof unlocked early");await chronicle.locator("#story-close").click();
  await goBook("theater");assert(await page.evaluate(()=>{const k=window.__g,a=k.wildStory.printer;return a.visible&&a.site==="theater"&&k.scene.getObjectByName("wild-poster-printer")?.userData.wildNpc==="poster-printer";}),"Printer actor missing");
+ await chronicle.locator("#track-printer").click();
+ assert(await page.evaluate(()=>{const k=window.__g,a=k.wildStory.printer;const p=k.wildQuestTarget();return k.wildStory.state.trackedRoute==="printer"&&p[0]===a.position[0]&&p[1]===a.position[2];}),"Tracked printer actor target missing");
  await chronicle.locator("#event-posters-0").click();await chronicle.locator("#story-close").click();
  await goBook("market");assert(await page.evaluate(()=>{const k=window.__g,a=k.wildStory.printer;return a.site==="market"&&Math.hypot(k.player.pos.x-a.position[0],k.player.pos.z-a.position[2])<=4;}),"Printer did not relocate");
  await chronicle.locator("#event-poster-proof-0").click();assert(await chronicle.locator('#story-cargo[data-kind="posters"]').isVisible(),"Print proof cargo dialog label missing");await chronicle.locator("#story-close").click();
@@ -226,8 +228,14 @@ def build(out,geo):
  await chronicle.locator("#proof-choice-1").click();await chronicle.locator("#proof-choice-0").click();
  assert(await page.evaluate(()=>{const s=JSON.parse(localStorage.getItem("etaverse.wild-rpg.story.v1"));return s.events.includes("poster-inspect")&&s.proof===null;}),"Proof reward not saved");
  assert(await chronicle.locator("#proof-start").count()===0,"Proof reward repeated");await chronicle.locator("#story-close").click();
+ await goBook("market");
+ assert(await page.evaluate(()=>{const k=window.__g,a=k.wildStory.printer,p=k.wildQuestTarget();return a.site==="market"&&k.wildStory.state.trackedRoute==="printer"&&p[0]===a.position[0]&&p[1]===a.position[2];}),"Apprentice actor or tracked waypoint missing");
+ await chronicle.locator("#event-poster-apprentice-1").click();
+ assert(await page.evaluate(()=>{const s=JSON.parse(localStorage.getItem("etaverse.wild-rpg.story.v1"));return s.events.includes("poster-apprentice")&&s.trackedRoute===null;}),"Apprentice completion not saved");
+ assert(await chronicle.locator("#event-poster-apprentice-1").count()===0,"Apprentice reward repeated");
+ await chronicle.locator("#story-close").click();
  await page.screenshot({path:path.join(out,name+"-printer-render.png")});
- console.log(name,"cinema printer actor, proof route and one-time reward passed");
+ console.log(name,"cinema printer actor, proof route, tracked apprentice and one-time reward passed");
  const urban=await page.evaluate(()=>window.__g.nature?.counts);
  assert(urban&&urban.street===0&&urban.trees<=45,JSON.stringify(urban));
  console.log(name,"WILD urban vegetation budget",JSON.stringify(urban));

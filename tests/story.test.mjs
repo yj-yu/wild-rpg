@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {posterParts} from "../graphics/notebook-bundle.mjs";
-import {CHAPTERS,EVENTS,BOOK_ROUTE,POSTER_ROUTE,posterSite,bookCast,bookCargo,activeCargo,eventAvailable,initial,restore,chooseRole,finish,visit,spend,award,xpNeed,newBout,intent,boutTurn,resolveEvent,maxHP,canStartBout,startBout,playBoutTurn,startPaper,paperTurn,checkpointArena,PROOF_ROUNDS,startProof,proofTurn} from "../gameplay/story-state.mjs";
+import {CHAPTERS,EVENTS,BOOK_ROUTE,POSTER_ROUTE,posterSite,bookCast,bookCargo,activeCargo,eventAvailable,initial,restore,chooseRole,finish,visit,spend,award,xpNeed,newBout,intent,boutTurn,resolveEvent,maxHP,canStartBout,startBout,playBoutTurn,startPaper,paperTurn,checkpointArena,PROOF_ROUNDS,startProof,proofTurn,nextRouteEvent,trackRoute,storyObjective} from "../gameplay/story-state.mjs";
 let s=initial();
 assert(!finish(s,"duhan",{choice:0}));
 assert(chooseRole(s,"runner",3));assert.equal(s.stats.agility,2);assert(!chooseRole(s,"fighter"));
@@ -12,11 +12,11 @@ let b=newBout(s);const counter={strike:"guard",guard:"feint",feint:"strike"};for
 assert.equal(b.status,"won");assert(finish(s,"theater",{won:true}));
 assert(!finish(s,"hq"));s.ride=120;assert(finish(s,"hq"));assert(finish(s,"gumajeok",{choice:0}));assert.equal(s.chapter,CHAPTERS.length);assert(!finish(s,"gumajeok",{choice:1}));
 assert(visit(s,"market"));assert(!visit(s,"market"));
-assert(!resolveEvent(s,"ledger",0,"hq"));assert(resolveEvent(s,"ledger",0,"market"));assert(!resolveEvent(s,"ledger",0,"market"));assert.equal(s.events.length,1);assert.equal(EVENTS.length,18);
+assert(!resolveEvent(s,"ledger",0,"hq"));assert(resolveEvent(s,"ledger",0,"market"));assert(!resolveEvent(s,"ledger",0,"market"));assert.equal(s.events.length,1);assert.equal(EVENTS.length,19);
 assert.deepEqual(restore(JSON.parse(JSON.stringify(s))),s);
 assert.equal(restore({version:1,level:999,stats:{strength:-100},hp:-1}).level,50);
 assert.equal(restore({version:1,hp:-1}).hp,1);
-console.log("story progression, 6 chapters, 18 side events and sparring passed");
+console.log("story progression, 6 chapters, 19 side events and sparring passed");
 
 // Persist fatigue and damage before a player can close/reload the chronicle.
 let f=initial();assert.equal(startBout(f),null);assert(chooseRole(f,"fighter"));
@@ -191,4 +191,30 @@ console.log("bookshop cast stage and save restoration passed");
  assert.equal(restore({...initial(),role:"runner",proof:{round:1,score:1}}).proof,null);
  assert.equal(PROOF_ROUNDS.length,3);
  console.log("proofreading location, fatigue, retry, resume, once-only reward and old saves passed");
+}
+
+// The chosen character route overrides the main chapter, except actual cargo.
+{
+ let s=initial();assert.equal(storyObjective(s),null);assert(!trackRoute(s,"book"));
+ assert(chooseRole(s,"runner"));assert.deepEqual(storyObjective(s),{kind:"chapter",site:"duhan"});
+ assert(!trackRoute(s,"bad"));assert(trackRoute(s,"printer"));
+ assert.deepEqual(storyObjective(s),{kind:"side",site:"theater",eventId:"posters"});
+ s=restore(JSON.parse(JSON.stringify(s)));assert.equal(s.trackedRoute,"printer");
+ assert(resolveEvent(s,"posters",0,"theater"));assert.equal(storyObjective(s).site,"market");
+ assert(resolveEvent(s,"poster-proof",0,"market"));assert.deepEqual(storyObjective(s),{kind:"cargo",site:"theater"});
+ assert(trackRoute(s,"book"));assert.deepEqual(storyObjective(s),{kind:"cargo",site:"theater"});
+ assert(resolveEvent(s,"poster-return",0,"theater"));assert.equal(storyObjective(s).eventId,"book-request");
+ assert(trackRoute(s,"printer"));assert.equal(storyObjective(s).eventId,"poster-inspect");
+ assert(!resolveEvent(s,"poster-apprentice",0,"market"));
+ s.stamina=50;assert(startProof(s,"theater"));proofTurn(s,"theater",0);proofTurn(s,"theater",1);assert.equal(proofTurn(s,"theater",0).status,"won");
+ assert.equal(posterSite(s),"market");assert.equal(storyObjective(s).eventId,"poster-apprentice");
+ assert(!resolveEvent(s,"poster-apprentice",0,"theater"));
+ s=restore(JSON.parse(JSON.stringify(s)));assert.equal(s.trackedRoute,"printer");
+ const trust=s.trust;assert(resolveEvent(s,"poster-apprentice",1,"market"));assert.equal(s.trust,trust+4);
+ assert(!resolveEvent(s,"poster-apprentice",1,"market"));assert.equal(posterSite(s),"theater");assert.equal(s.trackedRoute,null);
+ assert(!trackRoute(s,"printer"));assert.deepEqual(restore({...s,trackedRoute:"printer"}),s);
+ assert(trackRoute(s,"book"));assert(trackRoute(s,null));assert.equal(storyObjective(s).kind,"chapter");
+ assert.equal(restore({...s,trackedRoute:"invalid"}).trackedRoute,null);
+ assert.equal(restore({...initial(),trackedRoute:"book"}).trackedRoute,null);
+ console.log("tracked route, cargo priority, apprentice follow-up, save migration and once-only rewards passed");
 }

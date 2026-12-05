@@ -14,10 +14,10 @@ export const CHAPTERS=[
 // https://contents.history.go.kr/front/km/view.do?levelId=km_002_0060_0010_0030
 export const BOOK_ROUTE=Object.freeze(["book-request","book-paper","book-return","reading-plan","reading-circle","reading-distribute","reading-receipt"]);
 // Independent fictional cinema-printing route; historical context only: Seoul Museum of History, colonial Seoul.
-export const POSTER_ROUTE=Object.freeze(["posters","poster-proof","poster-return","poster-inspect"]);
+export const POSTER_ROUTE=Object.freeze(["posters","poster-proof","poster-return","poster-inspect","poster-apprentice"]);
 export function posterSite(s){
  const done=new Set(s.events||[]);
- return done.has("posters")&&!done.has("poster-proof")?"market":"theater";
+ return (done.has("posters")&&!done.has("poster-proof"))||(done.has("poster-inspect")&&!done.has("poster-apprentice"))?"market":"theater";
 }
 export const EVENTS=[
  {id:"lost-ticket",site:"hq",title:["사라진 극장 표","The missing ticket"],scene:["극장 앞 어린 관객이 표를 잃었다. 상영이 곧 시작된다.","A young visitor lost their ticket just before the show."],choices:[{label:["매표소에 함께 문의한다","Ask at the ticket booth"],xp:25,trust:2},{label:["자리 양보를 부탁한다","Ask someone to give up a seat"],xp:15,trust:1}]},
@@ -27,6 +27,7 @@ export const EVENTS=[
  {id:"poster-proof",site:"market",requires:"posters",title:["윤정호의 극장 전단 2 — 인쇄소","Yun Jeong-ho’s theater bills 2 — Proof"],scene:["[창작] 인쇄공 윤정호가 시장에서 교정쇄를 살핀다. 손님이 읽기 쉬운 전단을 골라 단성사로 가져가자. 식민지 경성의 극장 문화는 실제 배경이지만 이 인물과 의뢰는 가상이다.","[Fiction] Printer Yun checks a proof at the market. Choose an accessible bill and carry the proofs back to the theater. Colonial Seoul’s cinema culture is historical; this person and job are invented."],choices:[{label:["글자를 크게 정리한다","Set larger type"],xp:25,trust:2},{label:["상영 시각을 눈에 띄게 한다","Emphasize the show time"],xp:25,trust:2}]},
  {id:"poster-return",site:"theater",requires:"poster-proof",title:["윤정호의 극장 전단 3 — 개막","Yun Jeong-ho’s theater bills 3 — Opening"],scene:["[창작] 단성사 앞의 윤정호에게 돌아왔다. 전단을 나누는 방법을 골라 관객이 길을 잃지 않도록 돕자.","[Fiction] Return to Yun outside Danseongsa. Decide how to help visitors find the show."],choices:[{label:["입구 안내 맡기 (경험치 +45)","Guide at the entrance (+45 base XP)"],xp:45,trust:2},{label:["이웃 상인과 안내 협력 (신뢰 +4)","Coordinate with merchants (+4 trust)"],xp:25,trust:4}]},
  {id:"poster-inspect",site:"theater",requires:"poster-return",title:["윤정호의 극장 전단 4 — 마지막 교정","Yun Jeong-ho’s theater bills 4 — Final proof"],scene:["[창작] 윤정호와 세 장의 교정쇄를 비교한다. 관객에게 혼동을 주는 오류를 찾아 고쳐 보자.","[Fiction] Compare three proofs with Yun and correct mistakes that could confuse visitors."],choices:[{label:["교정 시작","Start proofreading"],xp:45,trust:3},{label:["나중에","Later"],xp:0,trust:0}]},
+ {id:"poster-apprentice",site:"market",requires:"poster-inspect",title:["윤정호의 극장 전단 5 — 새 일손","Yun Jeong-ho’s theater bills 5 — A new apprentice"],scene:["[창작] 교정을 마친 윤정호가 시장에서 새 일손을 만난다. 초보자가 글자를 잘못 골랐다. 함께 배울 방법을 정하자.","[Fiction] After the proofs, Yun meets a new apprentice at the market. The beginner has picked the wrong type. Decide how to help them learn."],choices:[{label:["활자를 함께 분류한다 (경험치 +40)","Sort the type together (+40 base XP)"],xp:40,trust:2},{label:["천천히 읽고 서로 확인한다 (신뢰 +4)","Read slowly and check together (+4 trust)"],xp:25,trust:4}]},
  {id:"paper-bout",site:"park",title:["전설의 딱지 대결","The legendary paper game"],scene:["진지한 결투인 줄 알았더니 딱지치기 대회다.","A dramatic challenge turns out to be a paper-flipping contest."],choices:[{label:["규칙을 배우고 도전한다","Learn the rules and play"],xp:30,trust:2},{label:["관객으로 응원한다","Cheer from the crowd"],xp:15,trust:1}]},
  {id:"silent-walk",site:"sirasoni",title:["말 없는 동행","A quiet walk"],scene:["시라소니와 종로의 오래된 거리를 둘러보는 창작 장면이다.","A fictional scene about exploring the old streets with Sirasoni."],choices:[{label:["골목 이야기를 들어본다","Listen to stories of the alleys"],xp:30,trust:2},{label:["길을 먼저 살핀다","Look around the street"],xp:25,trust:1}]},
  {id:"rival-rules",site:"gumajeok",title:["라이벌의 약속","A rival's promise"],scene:["창작 라이벌 모임에서 다음 대회의 규칙을 의논한다.","A fictional group of rivals discusses the rules for the next contest."],choices:[{label:["공정한 규칙부터 정한다","Agree on fair rules first"],xp:35,trust:2},{label:["관객의 재미를 우선한다","Prioritize the audience"],xp:25,trust:1}]},
@@ -66,17 +67,37 @@ export function activeCargo(s){
 export function eventAvailable(s,e){
  return !!s.role&&!!e&&!s.events.includes(e.id)&&(!e.requires||s.events.includes(e.requires));
 }
+// Explicitly tracked character routes follow the next eligible episode across saves.
+export function nextRouteEvent(s,route){
+ const ids=route==="book"?BOOK_ROUTE:route==="printer"?POSTER_ROUTE:null;
+ return ids?.map(id=>EVENTS.find(e=>e.id===id)).find(e=>eventAvailable(s,e))||null;
+}
+export function trackRoute(s,route){
+ if(!s.role||(route!==null&&!nextRouteEvent(s,route)))return false;
+ s.trackedRoute=route;return true;
+}
+export function storyObjective(s,guildSite=null){
+ if(!s.role)return null;
+ const cargo=activeCargo(s);
+ if(cargo)return {kind:"cargo",site:cargo.site};
+ const tracked=nextRouteEvent(s,s.trackedRoute);
+ if(tracked)return {kind:"side",site:tracked.site,eventId:tracked.id};
+ const c=CHAPTERS[s.chapter];
+ if(c)return {kind:"chapter",site:c.type==="guild"&&guildSite?guildSite:c.site};
+ const side=nextRouteEvent(s,"book")||nextRouteEvent(s,"printer");
+ return side?{kind:"side",site:side.site,eventId:side.id}:null;
+}
 export function resolveEvent(s,id,choice,site){
  const e=EVENTS.find(x=>x.id===id);if(!eventAvailable(s,e)||e.site!==site||!(choice===0||choice===1))return false;
  if(id==="poster-inspect")return false; // rewards require the completed proofreading activity
  if(id==="poster-return"&&activeCargo(s)?.kind!=="posters")return false;
  if(id==="paper-bout"&&(choice===0||s.paper))return false; // play the actual game or spectate before entering
  const c=e.choices[choice];s.events.push(id);s.trust=Math.min(100,s.trust+c.trust);
- award(s,c.xp+Math.min(10,s.stats.insight-1)*2);if(c.rest){s.hp=maxHP(s);s.stamina=maxStamina(s);}return true;
+ award(s,c.xp+Math.min(10,s.stats.insight-1)*2);if(s.trackedRoute&&!nextRouteEvent(s,s.trackedRoute))s.trackedRoute=null;if(c.rest){s.hp=maxHP(s);s.stamina=maxStamina(s);}return true;
 }
 export const STATS=["strength","agility","insight"];
 export const xpNeed=level=>80+level*40;
-export function initial(){return {version:1,role:null,level:1,xp:0,points:0,stats:{strength:1,agility:1,insight:1},hp:100,stamina:100,chapter:0,trust:0,ride:0,stamps:[],events:[],wins:0,choices:[],guildBase:0,paper:null,proof:null};}
+export function initial(){return {version:1,role:null,level:1,xp:0,points:0,stats:{strength:1,agility:1,insight:1},hp:100,stamina:100,chapter:0,trust:0,ride:0,stamps:[],events:[],wins:0,choices:[],guildBase:0,paper:null,proof:null,trackedRoute:null};}
 const num=(v,lo,hi,d)=>Number.isFinite(v)?Math.max(lo,Math.min(hi,v)):d;
 const integer=(v,lo,hi,d)=>Number.isInteger(v)?num(v,lo,hi,d):d;
 export function maxHP(s){return 100+8*(s.level-1)+5*(s.stats.strength-1);}
@@ -93,6 +114,7 @@ export function restore(raw){
  for(const route of [BOOK_ROUTE,POSTER_ROUTE])for(let i=1;i<route.length;i++)if(!s.events.includes(route[i-1]))s.events=s.events.filter(id=>id!==route[i]);
  if(s.role&&!s.events.includes("paper-bout")&&raw.paper&&Number.isInteger(raw.paper.round)&&raw.paper.round>=0&&raw.paper.round<3&&Number.isInteger(raw.paper.score)&&raw.paper.score>=0&&raw.paper.score<=raw.paper.round)s.paper={round:raw.paper.round,score:raw.paper.score};
  if(eventAvailable(s,EVENTS.find(e=>e.id==="poster-inspect"))&&raw.proof&&Number.isInteger(raw.proof.round)&&raw.proof.round>=0&&raw.proof.round<3&&Number.isInteger(raw.proof.score)&&raw.proof.score>=0&&raw.proof.score<=raw.proof.round)s.proof={round:raw.proof.round,score:raw.proof.score};
+ s.trackedRoute=nextRouteEvent(s,raw.trackedRoute)?raw.trackedRoute:null;
  s.choices=Array.isArray(raw.choices)?raw.choices.filter(x=>Number.isInteger(x)&&x>=0&&x<=1).slice(0,6):[];return s;
 }
 // Save only arena resource losses, never award XP/wins or restore resources mid-match.
