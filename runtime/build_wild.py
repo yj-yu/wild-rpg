@@ -192,6 +192,19 @@ def build(out,geo):
  assert(await page.evaluate(()=>!window.__g.wildFight.active&&!window.__g.combat.down));
  assert(!await page.locator("#wild-fight-controls").isVisible());
  console.log(name,"shared duel, 1v2 and 3v3 controls, target switching and cleanup passed");
+ await page.evaluate(()=>{const k=window.__g,p=k.wildGuild.sites.hq;k.player.pos.set(p[0],k.hAt(...p),p[1]);k.player.clearInput();});
+ await page.locator("#b-story").click();await page.locator("#story-rest").click();await page.locator("#story-close").click();
+ await page.locator("#b-guild").click();
+ const factionLedger=page.locator("#wild-guild");
+ await factionLedger.locator("#guild-recruit").click();await factionLedger.locator("#guild-recruit").click();
+ await factionLedger.locator("#guild-train-0").click();
+ assert(await page.evaluate(()=>{const g=window.__g.wildGuild;return g.state.crew===3&&g.squad.length===2&&g.squad[0].training===1&&g.state.cash===2;}),"Named crew training or cost not persisted");
+ await factionLedger.locator("#guild-campaign-hq").click();
+ await page.waitForFunction(()=>window.__g.wildFight.state?.mode==="faction");
+ assert(await page.evaluate(()=>{const k=window.__g,a=k.wildFight.state.actors;return k.wildGuild.state.campaign?.site==="hq"&&a.filter(x=>x.team===0&&x.member!==null).length===2&&a.some(x=>x.member===0&&x.maxHP===90);}),"Faction roster did not enter shared combat");
+ await page.locator("#fight-exit").click();
+ assert(await page.evaluate(()=>{const g=window.__g.wildGuild;return !window.__g.wildFight.active&&g.state.campaign===null&&g.state.cash===2&&g.state.factionWins===0;}),"Faction forfeit granted reward or left active ticket");
+ console.log(name,"organization recruitment, training, real squad deployment and campaign cleanup passed");
  """
     patch(test,'await page.screenshot({path:path.join(out,name+".png")});',fight_check+'await page.screenshot({path:path.join(out,name+".png")});')
     # Exercise actual input and rival cart state via the copied WORLD smoke harness.
