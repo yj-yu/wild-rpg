@@ -1,5 +1,12 @@
 // Original period cart adapter for WORLD's existing player/vehicle interface.
 // Terrain alignment uses the verbatim Gwanak vehicle-pose.js module.
+// WORLD input.x: A/left=-1, D/right=+1; yaw 0 faces +Z (south).
+// The chase camera looks along +Z at yaw 0, so screen-right is -X.
+// Positive yaw rotates toward +X (screen-left). Reverse steering mirrors forward.
+export function rickshawYaw(yaw,steer,seconds,speed){
+ const direction=Math.abs(speed)>.1?Math.sign(speed):.45;
+ return yaw-Math.max(-1,Math.min(1,steer))*seconds*1.9*direction;
+}
 export function installRickshaws(K){
  const T=K.T,P=K.player,scene=K.scene,L=window.I18N.L;
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),spec={length:3.4,width:1.45,height:1.85};
@@ -32,12 +39,12 @@ export function installRickshaws(K){
  function near(){return carts.filter(c=>c!==active).map(c=>({c,d:Math.hypot(P.pos.x-c.x,P.pos.z-c.z)})).sort((a,b)=>a.d-b.d)[0];}
  function occupiedAt(x,z){return carts.some(c=>c!==active&&Math.hypot(c.x-x,c.z-z)<1.25);}
  function land(c){for(const s of [1.8,-1.8,2.5,-2.5]){const [x,z]=local(c,c.x,c.z,c.yaw,s,0);if(!P.blocked(x,z)&&!occupiedAt(x,z)&&Math.hypot(x-c.x,z-c.z)>1.3)return [x,z];}return null;}
- function mount(c){if(active||P.jumping||blocked(c,c.x,c.z,c.yaw))return false;active=c;c.v=0;P.clearInput();if(c.owned&&!c.claimed){c.claimed=true;rep--;K.toast(L("라이벌 인력거 인수! 평판 -1 (창작 이벤트)","Rival cart taken over! Reputation -1 (fictional event)"));}else K.toast(L("인력거 운행 시작","Rickshaw ready"));c.puller.visible=true;P.pos.set(c.x,K.hAt(c.x,c.z),c.z);P.yaw=c.yaw;P.mesh.visible=false;return true;}
+ function mount(c){if(active||P.jumping||blocked(c,c.x,c.z,c.yaw))return false;active=c;c.v=0;P.clearInput();if(c.owned&&!c.claimed){c.claimed=true;rep--;K.toast(L("라이벌 인력거 인수! 평판 -1 (창작 이벤트)","Rival cart taken over! Reputation -1 (fictional event)"));}else K.toast(L("인력거 운행 시작","Rickshaw ready"));c.puller.visible=true;P.pos.set(c.x,K.hAt(c.x,c.z),c.z);P.yaw=c.yaw;P.cam.yaw=c.yaw+Math.PI;P.mesh.visible=false;return true;}
  function dismount(){if(!active)return false;const c=active,spot=land(c);if(!spot){K.toast(L("내릴 공간이 부족합니다.","No clear space to get out."));return true;}active=null;c.v=0;c.puller.visible=false;P.clearInput();P.pos.set(spot[0],K.walkHeightAt(spot[0],spot[1]),spot[1]);P.speed=0;P.mesh.visible=true;K.toast(L("인력거를 세웠습니다.","Rickshaw parked."));return true;}
  function interact(){if(active)return dismount();const n=near();if(!n||n.d>3.6)return false;return mount(n.c);}
  function drive(dt,steer,throttle,brake){if(!active)return;const c=active;dt=clamp(dt,0,.12);steer=clamp(steer,-1,1);throttle=clamp(throttle,-1,1);const target=brake?0:throttle*(throttle>=0?8:2.5)*window.VehPose.mul(c.mesh);
    c.v+=clamp(target-c.v,-(brake?16:8)*dt,8*dt);let n=Math.max(1,Math.ceil(dt/.02)),h=dt/n,travel=0;
-   for(let i=0;i<n;i++){const yaw=c.yaw+steer*h*1.9*(Math.abs(c.v)>.1?Math.sign(c.v):.45),ds=c.v*h,x=c.x+Math.sin(yaw)*ds,z=c.z+Math.cos(yaw)*ds;if(blocked(c,x,z,yaw)){c.v=0;break;}c.x=x;c.z=z;c.yaw=yaw;travel+=ds;}
+   for(let i=0;i<n;i++){const yaw=rickshawYaw(c.yaw,steer,h,c.v),ds=c.v*h,x=c.x+Math.sin(yaw)*ds,z=c.z+Math.cos(yaw)*ds;if(blocked(c,x,z,yaw)){c.v=0;break;}c.x=x;c.z=z;c.yaw=yaw;travel+=ds;}
    pose(c,travel);P.pos.set(c.x,K.hAt(c.x,c.z),c.z);P.yaw=c.yaw;P.speed=Math.abs(c.v);c.puller.position.y=.025*Math.abs(Math.sin(performance.now()*.015))*Math.min(1,Math.abs(c.v));
  }
  function update(dt){for(const c of carts){if(c===active)continue; // rival cart slowly travels on the illustrative street until claimed
