@@ -1,12 +1,12 @@
 # ACTIVE-WORK — WILD RPG
 Updated: 2026-12-05
 
-- ID: WILD-FIGHT-003 / QA-001 (P1), verify. RIG-004 (P0), blocked.
-- Baseline main: 814c95b4e3a5c5fc10093b0e3800efa69495139b; public push permission verified, no open PR.
-- Scope: story-state, story runtime, fight runtime, story tests and existing browser gate. No change to pinned WORLD engine, map, assets, other repos or hub.
-- Change SHA: commit containing this checkpoint (git log -- ACTIVE-WORK.md). Persist arena HP/stamina low-water marks on action, hits, guard drain and pagehide; never reward an interrupted match.
-- Last known good Pages: run 47481409813, SHA 814c95b4e3a5c5fc10093b0e3800efa69495139b, job 145553008048. Native Node model/story/guild/fight/material, actual desktop/mobile chronicle and arena input/visibility smoke, Pages deploy all passed in logs.
-- RIG-004: KAIST candidate run 47483988363 failed the Avatar syntax and actual browser smoke step; deploy skipped. WORLD upstream/player.js and WILD runtime/engine/player.js remain blob 21472abe380ff9cd31e35fbc90d19d44f57a149a. No unverified propagation.
-- New verification: 153 story/fight assertion calls passed in V8 with equivalent assert bindings; both runtime JS modules parsed. Added real input browser persistence assertion; native Node and actual browser/Pages new run pending.
-- Next single task: inspect new run step logs and Pages SHA; address arena regressions first, then inspect validated upstream rig candidate if available.
-- Blockers: no new actual browser/rig screenshot verification in this environment; no independent PvP deployment, full match playthrough or measured historical geometry. No session reset claimed.
+- ID: WILD-FIGHT-003 / QA-001 (P1), verify. RIG-004 (P0), blocked pending validated WORLD RIG-003.
+- Scope: unified battle actors for duel, 1v2 and 3v3; gameplay/fight-state.mjs, runtime/fight.mjs, runtime/story.mjs, runtime/build_wild.py and tests/fight.test.mjs. Copied engine unchanged.
+- Baseline main: 1fa90594ff7780fcf448f82e294a192f6be52c18 (includes resource checkpoint); prior Pages 47481409813 success. No open PR at start.
+- Change SHA: resolve using git log -- ACTIVE-WORK.md. Same controls and rules for every mode, shared team outcome and target selection, no attacks on nonparticipants. Group encounters at existing story sites. Tab/touch target cycle; team reward and safe cleanup.
+- Verification: pure combat test body and actual runtime mock passed in V8; simulated six-actor battle produced damage. Desktop/mobile smoke expanded; new native CI and Pages unverified.
+- Next: inspect CI and Pages SHA, repair any regression before expansion. Tune target switching and AI fairness using real play captures. Preserve existing historical and RPG systems; no copied engine edits without validated upstream changes.
+- Blockers: independent online PvP server not deployed, new visual playtest and rig verification pending. No other repository or hub changes.
+
+- Reconciled concurrent resource-persistence changes; preserve story-state and story tests from latest main.
