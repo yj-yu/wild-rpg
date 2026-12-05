@@ -10,6 +10,9 @@ export const CHAPTERS=[
  {id:"finale",title:["6. 종로의 새 얼굴","6. A new face in Jongno"],site:"gumajeok",type:"choice",prompt:["이제 연락소의 미래를 선택하자. 이웃의 신뢰와 조직의 명성을 쌓을 시간이다.","Choose the future of your office."],options:[["상인들과 협력한다","Cooperate with merchants"],["연무 대회를 연다","Organize a sparring tournament"]],xp:100}
 ];
 // Small original neighborhood episodes, each offers a distinct choice and outcome.
+// Book route: fictional people and scenes; background only: NIKH, Third Choson Education Ordinance (1938–1942).
+// https://contents.history.go.kr/front/km/view.do?levelId=km_002_0060_0010_0030
+export const BOOK_ROUTE=Object.freeze(["book-request","book-paper","book-return"]);
 export const EVENTS=[
  {id:"lost-ticket",site:"hq",title:["사라진 극장 표","The missing ticket"],scene:["극장 앞 어린 관객이 표를 잃었다. 상영이 곧 시작된다.","A young visitor lost their ticket just before the show."],choices:[{label:["매표소에 함께 문의한다","Ask at the ticket booth"],xp:25,trust:2},{label:["자리 양보를 부탁한다","Ask someone to give up a seat"],xp:15,trust:1}]},
  {id:"ledger",site:"market",title:["장부의 천재","The ledger genius"],scene:["포목 3필이 각 5전, 쌀 2되가 각 3전이다. 총액은?","Three cloth bundles cost 5 each; two rice measures cost 3 each. Total?"],choices:[{label:["21전","21 jeon"],xp:35,trust:2},{label:["25전","25 jeon"],xp:10,trust:0}]},
@@ -18,10 +21,16 @@ export const EVENTS=[
  {id:"paper-bout",site:"park",title:["전설의 딱지 대결","The legendary paper game"],scene:["진지한 결투인 줄 알았더니 딱지치기 대회다.","A dramatic challenge turns out to be a paper-flipping contest."],choices:[{label:["규칙을 배우고 도전한다","Learn the rules and play"],xp:30,trust:2},{label:["관객으로 응원한다","Cheer from the crowd"],xp:15,trust:1}]},
  {id:"silent-walk",site:"sirasoni",title:["말 없는 동행","A quiet walk"],scene:["시라소니와 종로의 오래된 거리를 둘러보는 창작 장면이다.","A fictional scene about exploring the old streets with Sirasoni."],choices:[{label:["골목 이야기를 들어본다","Listen to stories of the alleys"],xp:30,trust:2},{label:["길을 먼저 살핀다","Look around the street"],xp:25,trust:1}]},
  {id:"rival-rules",site:"gumajeok",title:["라이벌의 약속","A rival's promise"],scene:["창작 라이벌 모임에서 다음 대회의 규칙을 의논한다.","A fictional group of rivals discusses the rules for the next contest."],choices:[{label:["공정한 규칙부터 정한다","Agree on fair rules first"],xp:35,trust:2},{label:["관객의 재미를 우선한다","Prioritize the audience"],xp:25,trust:1}]},
- {id:"office-night",site:"hq",title:["늦은 밤의 연락소","The late-night office"],scene:["하루 일을 마치고 장부와 내일 계획을 정리한다.","The day's work ends; prepare tomorrow's ledger and plans."],choices:[{label:["일을 정리하고 휴식한다","Finish the ledger and rest"],xp:20,trust:1,rest:true},{label:["새 의뢰를 준비한다","Prepare a new contract"],xp:25,trust:2}]}
+ {id:"office-night",site:"hq",title:["늦은 밤의 연락소","The late-night office"],scene:["하루 일을 마치고 장부와 내일 계획을 정리한다.","The day's work ends; prepare tomorrow's ledger and plans."],choices:[{label:["일을 정리하고 휴식한다","Finish the ledger and rest"],xp:20,trust:1,rest:true},{label:["새 의뢰를 준비한다","Prepare a new contract"],xp:25,trust:2}]},
+ {id:"book-request",site:"theater",title:["한서윤의 작은 책방 1 — 부탁","Han Seo-yun’s little bookshop 1 — A request"],scene:["[창작] 가상의 교사 한서윤이 극장 골목에서 말을 건다. 1938년 조선어 교육이 크게 위축된 가운데 이웃 아이들과 읽을 낱말 공책을 만들고 싶다고 한다. 동대문시장의 종이 상인 최문식에게 가 보자.","[Fiction] A fictional teacher, Han Seo-yun, asks for help near the theater. As Korean-language education is being curtailed in 1938, she wants reading notebooks for neighborhood children. Visit paper merchant Choi Mun-sik at the market."],choices:[{label:["어떤 낱말을 담을지 묻고 출발","Ask about the words, then set out"],xp:20,trust:1},{label:["필요한 종이 수량을 확인한다","Confirm the paper quantity"],xp:20,trust:2}]},
+ {id:"book-paper",site:"market",requires:"book-request",title:["한서윤의 작은 책방 2 — 종이","Han Seo-yun’s little bookshop 2 — Paper"],scene:["[창작] 최문식은 남은 종이를 내어 준다. 작은 공책에 어떤 내용을 넣을지 의견을 묻는다. 선택 후 연락소로 가져가자.","[Fiction] Choi offers spare paper and asks what the notebooks should contain. Decide, then take them to the office."],choices:[{label:["시장과 거리의 일상 낱말","Everyday words from the street and market"],xp:25,trust:2},{label:["아이들이 읽을 짧은 이야기","Short stories for children"],xp:25,trust:2}]},
+ {id:"book-return",site:"hq",requires:"book-paper",title:["한서윤의 작은 책방 3 — 함께 읽기","Han Seo-yun’s little bookshop 3 — Reading together"],scene:["[창작] 연락소에서 한서윤과 최문식이 함께 공책을 정리한다. 아이들이 어렵지 않게 읽을 방법을 고른다. 이 사건과 인물은 역사 기록이 아닌 창작이다.","[Fiction] Han and Choi sort the notebooks at the office. Choose an accessible way for children to read. These characters and events are invented, not documented history."],choices:[{label:["낱말과 그림을 함께 넣는다","Pair words with pictures"],xp:45,trust:3},{label:["서로 읽어 주는 시간을 마련한다","Arrange time to read together"],xp:45,trust:3}]}
 ];
+export function eventAvailable(s,e){
+ return !!s.role&&!!e&&!s.events.includes(e.id)&&(!e.requires||s.events.includes(e.requires));
+}
 export function resolveEvent(s,id,choice,site){
- const e=EVENTS.find(x=>x.id===id);if(!s.role||!e||e.site!==site||s.events.includes(id)||!(choice===0||choice===1))return false;
+ const e=EVENTS.find(x=>x.id===id);if(!eventAvailable(s,e)||e.site!==site||!(choice===0||choice===1))return false;
  if(id==="paper-bout"&&(choice===0||s.paper))return false; // play the actual game or spectate before entering
  const c=e.choices[choice];s.events.push(id);s.trust=Math.min(100,s.trust+c.trust);
  award(s,c.xp+Math.min(10,s.stats.insight-1)*2);if(c.rest){s.hp=maxHP(s);s.stamina=maxStamina(s);}return true;
@@ -41,6 +50,8 @@ export function restore(raw){
  s.hp=num(raw.hp,1,maxHP(s),maxHP(s));s.stamina=num(raw.stamina,0,maxStamina(s),maxStamina(s));s.ride=num(raw.ride,0,1000000,0);
  s.stamps=Array.isArray(raw.stamps)?[...new Set(raw.stamps.filter(x=>["hq","market","park","theater","duhan","sirasoni","gumajeok"].includes(x)))]:[];
  s.events=Array.isArray(raw.events)?[...new Set(raw.events.filter(id=>EVENTS.some(e=>e.id===id)))]:[];
+ // Keep a valid prefix of the optional route when restoring old or malformed saves.
+ for(let i=1;i<BOOK_ROUTE.length;i++)if(!s.events.includes(BOOK_ROUTE[i-1]))s.events=s.events.filter(id=>id!==BOOK_ROUTE[i]);
  if(s.role&&!s.events.includes("paper-bout")&&raw.paper&&Number.isInteger(raw.paper.round)&&raw.paper.round>=0&&raw.paper.round<3&&Number.isInteger(raw.paper.score)&&raw.paper.score>=0&&raw.paper.score<=raw.paper.round)s.paper={round:raw.paper.round,score:raw.paper.score};
  s.choices=Array.isArray(raw.choices)?raw.choices.filter(x=>Number.isInteger(x)&&x>=0&&x<=1).slice(0,6):[];return s;
 }

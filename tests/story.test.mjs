@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {CHAPTERS,EVENTS,initial,restore,chooseRole,finish,visit,spend,award,xpNeed,newBout,intent,boutTurn,resolveEvent,maxHP,canStartBout,startBout,playBoutTurn,startPaper,paperTurn,checkpointArena} from "../gameplay/story-state.mjs";
+import {CHAPTERS,EVENTS,BOOK_ROUTE,eventAvailable,initial,restore,chooseRole,finish,visit,spend,award,xpNeed,newBout,intent,boutTurn,resolveEvent,maxHP,canStartBout,startBout,playBoutTurn,startPaper,paperTurn,checkpointArena} from "../gameplay/story-state.mjs";
 let s=initial();
 assert(!finish(s,"duhan",{choice:0}));
 assert(chooseRole(s,"runner",3));assert.equal(s.stats.agility,2);assert(!chooseRole(s,"fighter"));
@@ -11,11 +11,11 @@ let b=newBout(s);const counter={strike:"guard",guard:"feint",feint:"strike"};for
 assert.equal(b.status,"won");assert(finish(s,"theater",{won:true}));
 assert(!finish(s,"hq"));s.ride=120;assert(finish(s,"hq"));assert(finish(s,"gumajeok",{choice:0}));assert.equal(s.chapter,CHAPTERS.length);assert(!finish(s,"gumajeok",{choice:1}));
 assert(visit(s,"market"));assert(!visit(s,"market"));
-assert(!resolveEvent(s,"ledger",0,"hq"));assert(resolveEvent(s,"ledger",0,"market"));assert(!resolveEvent(s,"ledger",0,"market"));assert.equal(s.events.length,1);assert.equal(EVENTS.length,8);
+assert(!resolveEvent(s,"ledger",0,"hq"));assert(resolveEvent(s,"ledger",0,"market"));assert(!resolveEvent(s,"ledger",0,"market"));assert.equal(s.events.length,1);assert.equal(EVENTS.length,11);
 assert.deepEqual(restore(JSON.parse(JSON.stringify(s))),s);
 assert.equal(restore({version:1,level:999,stats:{strength:-100},hp:-1}).level,50);
 assert.equal(restore({version:1,hp:-1}).hp,1);
-console.log("story progression, 6 chapters, 8 side events and sparring passed");
+console.log("story progression, 6 chapters, 11 side events and sparring passed");
 
 // Persist fatigue and damage before a player can close/reload the chronicle.
 let f=initial();assert.equal(startBout(f),null);assert(chooseRole(f,"fighter"));
@@ -55,3 +55,21 @@ assert(checkpointArena(arena,0,0));arena=restore(JSON.parse(JSON.stringify(arena
 assert.equal(arena.hp,1);assert.equal(arena.stamina,0);
 assert.deepEqual({xp:arena.xp,wins:arena.wins,chapter:arena.chapter},beforeArena);
 console.log("arena checkpoint, no healing, invalid input and reload without rewards passed");
+
+ // The original bookshop route is an ordered three-location activity, not three independent rewards.
+ let reader=initial();const [first,second,third]=BOOK_ROUTE;
+ const evt=id=>EVENTS.find(e=>e.id===id);
+ assert(!eventAvailable(reader,evt(first)));assert(chooseRole(reader,"runner"));
+ assert(eventAvailable(reader,evt(first)));assert(!eventAvailable(reader,evt(second)));
+ assert(!resolveEvent(reader,third,0,"hq"));assert(!resolveEvent(reader,second,0,"market"));
+ assert(!resolveEvent(reader,first,0,"market"));assert(resolveEvent(reader,first,1,"theater"));
+ assert(!resolveEvent(reader,first,1,"theater"));assert(eventAvailable(reader,evt(second)));
+ reader=restore(JSON.parse(JSON.stringify(reader)));assert(eventAvailable(reader,evt(second)));
+ assert(!resolveEvent(reader,second,2,"market"));assert(resolveEvent(reader,second,0,"market"));
+ reader=restore(JSON.parse(JSON.stringify(reader)));assert(eventAvailable(reader,evt(third)));
+ assert(!resolveEvent(reader,third,0,"market"));assert(resolveEvent(reader,third,1,"hq"));
+ assert.equal(reader.xp,90);assert.equal(reader.trust,7);assert(BOOK_ROUTE.every(id=>reader.events.includes(id)));
+ assert(!resolveEvent(reader,third,1,"hq"));assert(!eventAvailable(reader,evt(third)));
+ assert.deepEqual(restore(JSON.parse(JSON.stringify(reader))),reader);
+ assert.deepEqual(restore({...initial(),role:"runner",events:[second,third]}).events,[]);
+ console.log("bookshop route prerequisite, location, save, reward and duplicate prevention passed");

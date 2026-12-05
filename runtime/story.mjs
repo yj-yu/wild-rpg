@@ -1,4 +1,4 @@
-import {ROLES,CHAPTERS,EVENTS,resolveEvent,STATS,MOVES,xpNeed,initial,restore,maxHP,maxStamina,chooseRole,spend,visit,finish,award,canStartBout,startBout,intent,playBoutTurn,PAPER_ROUNDS,PAPER_MOVES,startPaper,paperTurn,checkpointArena} from './gameplay/story-state.mjs';
+import {ROLES,CHAPTERS,EVENTS,BOOK_ROUTE,eventAvailable,resolveEvent,STATS,MOVES,xpNeed,initial,restore,maxHP,maxStamina,chooseRole,spend,visit,finish,award,canStartBout,startBout,intent,playBoutTurn,PAPER_ROUNDS,PAPER_MOVES,startPaper,paperTurn,checkpointArena} from './gameplay/story-state.mjs';
 export function installStory(K,guild,profiles){
  const T=K.T,P=K.player,L=window.I18N.L,key="etaverse.wild-rpg.story.v1",sites={...guild.sites};
  for(const p of profiles)sites[p.id]=[p.x,p.z];
@@ -57,7 +57,7 @@ export function installStory(K,guild,profiles){
      if(c.type==="ride"){el("p",Math.floor(state.ride)+" / 120 m");button(L("운행 기록 제출","Submit ride record"),()=>{complete(c.site);render();},!nearby(c.site)||state.ride<120,"story-finish");}
      if(c.type==="spar")button(L("친선 연무 시작","Start friendly bout"),()=>begin(true),!nearby("theater")||!canStartBout(state)||!!K.wildRickshaw?.active,"story-bout");
     }else el("h3",L("종로의 새 얼굴 — 본편 완료","A new face in Jongno — Story complete"));
-    const available=EVENTS.filter(e=>!state.events.includes(e.id)&&nearby(e.site));
+    const available=EVENTS.filter(e=>eventAvailable(state,e)&&nearby(e.site));
     for(const e of available){
      el("h3",L(...e.title));el("p",L(...e.scene));
      if(e.id==="paper-bout"){
@@ -74,10 +74,13 @@ export function installStory(K,guild,profiles){
       }
       continue;
      }
-     e.choices.forEach((c,i)=>button(L(...c.label),()=>{if(nearby(e.site)&&change(()=>resolveEvent(state,e.id,i,e.site))){message=L("사건 해결!","Episode resolved!");announce(message);}render();},false,"event-"+e.id+"-"+i));
+     e.choices.forEach((c,i)=>button(L(...c.label),()=>{if(nearby(e.site)&&(!BOOK_ROUTE.includes(e.id)||!K.wildRickshaw?.active)&&change(()=>resolveEvent(state,e.id,i,e.site))){message=L("사건 해결!","Episode resolved!");announce(message);}render();},BOOK_ROUTE.includes(e.id)&&!!K.wildRickshaw?.active,"event-"+e.id+"-"+i));
     }
     el("p",L("골목 사건 ","Neighborhood episodes ")+state.events.length+"/"+EVENTS.length);
-    const pending=EVENTS.filter(e=>!state.events.includes(e.id)&&!nearby(e.site));if(pending.length)el("p",L("다른 장소의 사건: ","Episodes elsewhere: ")+[...new Set(pending.map(e=>loc(e.site)))].join(" / "));
+    const bookNext=BOOK_ROUTE.map(id=>EVENTS.find(e=>e.id===id)).find(e=>eventAvailable(state,e));
+    if(bookNext)el("p",L("작은 책방 · 다음: ","Little bookshop · Next: ")+loc(bookNext.site)+" · "+Math.round(distance(bookNext.site))+"m");
+    else if(BOOK_ROUTE.every(id=>state.events.includes(id)))el("p",L("작은 책방 · 완료","Little bookshop · Complete"));
+    const pending=EVENTS.filter(e=>eventAvailable(state,e)&&!nearby(e.site));if(pending.length)el("p",L("다른 장소의 사건: ","Episodes elsewhere: ")+[...new Set(pending.map(e=>loc(e.site)))].join(" / "));
     el("p",L("명소 기록 ","Landmark stamps ")+state.stamps.length+"/7 · "+L("연무 승리 ","Sparring wins ")+state.wins);
     button(L("친선 연무","Friendly sparring"),()=>begin(false),!nearby("theater")||!canStartBout(state)||!!K.wildRickshaw?.active,"repeat-bout");
     button(L("연락소에서 휴식","Rest at office"),()=>{state.hp=maxHP(state);state.stamina=maxStamina(state);save();render();},!nearby("hq"),"story-rest");
@@ -111,7 +114,7 @@ export function installStory(K,guild,profiles){
   objective.textContent=c?L(...c.title)+" · "+Math.round(distance(nextSite))+"m":L("본편 완료 / 자유 활동","Story complete / Free activities");
   marker.visible=!!state.role&&!!c&&distance(nextSite)<110;if(marker.visible){const [x,z]=sites[nextSite];marker.position.set(x,K.hAt(x,z)+3.1,z);}
  });
- K.wildStory={checkpointArena(hp,stamina){if(checkpointArena(state,hp,stamina))save();},recordArena(outcome,hp,stamina,rank,chapterEligible=true,team=false){state.hp=Math.max(1,Math.min(maxHP(state),hp));state.stamina=Math.max(0,Math.min(maxStamina(state),stamina));if(outcome==="won"){state.wins++;const c=current();if(chapterEligible&&c?.type==="spar"){change(()=>finish(state,"theater",{won:true}));announce(L("실시간 연무 챕터 완료!","Real-time sparring chapter complete!"));}else change(()=>{award(state,(team?55:35)+rank*15);return true;});}save();},get state(){return restore(state)},get sites(){return structuredClone(sites)},open,interact(){const c=current();if(!state.role&&nearby("hq")){open();return true;}if(c&&nearby(c.site)&&c.type!=="guild"){open();return true;}if(state.role&&EVENTS.some(e=>nearby(e.site)&&!state.events.includes(e.id))){open();return true;}return false;}};
+ K.wildStory={checkpointArena(hp,stamina){if(checkpointArena(state,hp,stamina))save();},recordArena(outcome,hp,stamina,rank,chapterEligible=true,team=false){state.hp=Math.max(1,Math.min(maxHP(state),hp));state.stamina=Math.max(0,Math.min(maxStamina(state),stamina));if(outcome==="won"){state.wins++;const c=current();if(chapterEligible&&c?.type==="spar"){change(()=>finish(state,"theater",{won:true}));announce(L("실시간 연무 챕터 완료!","Real-time sparring chapter complete!"));}else change(()=>{award(state,(team?55:35)+rank*15);return true;});}save();},get state(){return restore(state)},get sites(){return structuredClone(sites)},open,interact(){const c=current();if(!state.role&&nearby("hq")){open();return true;}if(c&&nearby(c.site)&&c.type!=="guild"){open();return true;}if(state.role&&EVENTS.some(e=>nearby(e.site)&&eventAvailable(state,e))){open();return true;}return false;}};
  // The marker is also drawn on the existing minimap (via build adapter).
  K.wildQuestTarget=()=>{const c=current();if(!state.role||!c)return null;const target=c.type==="guild"&&guild.target?guild.target.site:c.site;return sites[target]||null;};
  return K.wildStory;
