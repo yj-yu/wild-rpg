@@ -44,6 +44,7 @@ jobs:
           node tests/guild.test.mjs
           node tests/story.test.mjs
           node tests/fight.test.mjs
+          node tests/rickshaw.test.mjs
           node tests/period-materials.test.mjs
           python runtime/acquire_geography.py "$RUNNER_TEMP/wild-geography"
       - uses: actions/upload-artifact@v4
