@@ -1,0 +1,10 @@
+import assert from "node:assert/strict";
+import {fighter,start,tick,phase,strike,result} from "../gameplay/fight-state.mjs";
+const p=fighter(),e=fighter();
+assert(start(p,"jab"));assert.equal(p.stamina,93);assert(!start(p,"heavy"));assert.equal(phase(p),"windup");assert.equal(strike(p,e,1),null);
+tick(p,.1);tick(p,.03);assert.equal(phase(p),"active");assert.equal(strike(p,e,1),"hit");assert.equal(e.hp,91);assert.equal(strike(p,e,1),null);assert.equal(p.combo,1);
+for(let i=0;i<5;i++)tick(p,.1);assert.equal(p.move,null);assert(start(p,"heavy"));for(let i=0;i<4;i++)tick(p,.09);e.guard=true;e.stun=0;assert.equal(strike(p,e,1),"block");assert(e.hp<91&&e.hp>80);
+const d=fighter(),a=fighter();assert(start(a,"jab"));tick(a,.1);tick(a,.03);assert(start(d,"dodge"));tick(d,.03);assert.equal(strike(a,d,1),"evaded");assert.equal(d.hp,100);
+const m=fighter(),n=fighter();assert(start(m,"jab"));tick(m,.1);tick(m,.03);assert.equal(strike(m,n,4),"miss");assert.equal(n.hp,100);
+const x=fighter(),y=fighter();y.hp=1;assert(start(x,"jab"));tick(x,.1);tick(x,.03);assert.equal(strike(x,y,1),"hit");assert.equal(result(x,y),"won");assert.equal(y.hp,0);assert(!start(y,"jab"));
+console.log("real-time fight action, range, guard, dodge, cooldown and KO tests passed");

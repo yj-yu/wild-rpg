@@ -86,7 +86,7 @@ export function installStory(K,guild,profiles){
   }
   if(message)el("p",message).setAttribute("role","status");button(L("닫기","Close"),closeStory,false,"story-close");
  }
- function open(){P.clearInput();render();if(!dialog.open)dialog.showModal();}
+ function open(){if(K.wildFight?.active)return;P.clearInput();render();if(!dialog.open)dialog.showModal();}
  K.addButton("b-story",L("인물","Story"),L("인물 성장·챕터","Character progression and chapters"),open);
  const panel=document.createElement("div");panel.id="wild-rpg-hud";panel.style.cssText="position:absolute;top:12px;left:12px;margin-top:100px;max-width:min(200px,49vw);padding:8px 10px;background:#211c18df;color:#f4e8d3;border:1px solid #9c8051;border-radius:7px;font-size:12px;pointer-events:none";
  const heading=el("strong","",panel),bars={};for(const [id,color] of [["hp","#b75c51"],["stamina","#789c68"],["xp","#c5a35c"]]){const line=el("div","",panel),label=el("span","",line),bar=el("div","",line);bar.style.cssText="height:4px;background:#41382f;border-radius:2px;margin:3px 0 5px;overflow:hidden";const fill=el("div","",bar);fill.style.cssText="height:100%;background:"+color+";width:0%";bars[id]={label,fill};}
@@ -98,7 +98,7 @@ export function installStory(K,guild,profiles){
   let c=current();const p=P.pos,ride=K.wildRickshaw?.active;
   if(c?.type==='guild'&&state.role&&guild.state.completed>state.guildBase){const done=c;change(()=>finish(state,done.site,{guildCompleted:guild.state.completed}));announce(L('시장 챕터 완료! XP +','Market chapter complete! XP +')+done.xp);c=current();}
   if(bout?.status==='active'&&!nearby('theater')){state.hp=Math.max(1,bout.player);bout=null;save();}
-  if(state.role&&!dialog.open&&!document.querySelector("dialog[open]")){
+  if(state.role&&!K.wildFight?.active&&!dialog.open&&!document.querySelector("dialog[open]")){
    if(ride&&ride===lastRide){const d=Math.hypot(p.x-last[0],p.z-last[1]);if(d<4)state.ride=Math.min(1000000,state.ride+d);}
    if(!ride&&P.run&&P.speed>1)state.stamina=Math.max(0,state.stamina-dt*2.7);else state.stamina=Math.min(maxStamina(state),state.stamina+dt*1.7);
    K.speedMul=(state.stamina<10?.72:1)*(1+Math.min(10,state.stats.agility-1)*.018);
@@ -111,7 +111,7 @@ export function installStory(K,guild,profiles){
   objective.textContent=c?L(...c.title)+" · "+Math.round(distance(nextSite))+"m":L("본편 완료 / 자유 활동","Story complete / Free activities");
   marker.visible=!!state.role&&!!c&&distance(nextSite)<110;if(marker.visible){const [x,z]=sites[nextSite];marker.position.set(x,K.hAt(x,z)+3.1,z);}
  });
- K.wildStory={get state(){return restore(state)},get sites(){return structuredClone(sites)},open,interact(){const c=current();if(!state.role&&nearby("hq")){open();return true;}if(c&&nearby(c.site)&&c.type!=="guild"){open();return true;}if(state.role&&EVENTS.some(e=>nearby(e.site)&&!state.events.includes(e.id))){open();return true;}return false;}};
+ K.wildStory={recordArena(outcome,hp,stamina,rank){state.hp=Math.max(1,Math.min(maxHP(state),hp));state.stamina=Math.max(0,Math.min(maxStamina(state),stamina));if(outcome==="won"){state.wins++;const c=current();if(c?.type==="spar"){change(()=>finish(state,"theater",{won:true}));announce(L("실시간 연무 챕터 완료!","Real-time sparring chapter complete!"));}else change(()=>{award(state,35+rank*15);return true;});}save();},get state(){return restore(state)},get sites(){return structuredClone(sites)},open,interact(){const c=current();if(!state.role&&nearby("hq")){open();return true;}if(c&&nearby(c.site)&&c.type!=="guild"){open();return true;}if(state.role&&EVENTS.some(e=>nearby(e.site)&&!state.events.includes(e.id))){open();return true;}return false;}};
  // The marker is also drawn on the existing minimap (via build adapter).
  K.wildQuestTarget=()=>{const c=current();if(!state.role||!c)return null;const target=c.type==="guild"&&guild.target?guild.target.site:c.site;return sites[target]||null;};
  return K.wildStory;
