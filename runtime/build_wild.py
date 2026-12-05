@@ -54,6 +54,8 @@ def build(out,geo):
     shutil.copy2(ROOT/"vendor/three.min.js",out/"three.min.js")
     shutil.copy2(ROOT/"runtime/wild-content.mjs",out/"wild-content.mjs")
     shutil.copy2(ROOT/"runtime/rickshaw.mjs",out/"rickshaw.mjs")
+    shutil.copy2(ROOT/"runtime/guild.mjs",out/"guild.mjs")
+    shutil.copytree(ROOT/"gameplay",out/"gameplay")
     shutil.copy2(geo/"historical-reference.png",out/"historical-reference.png")
     for folder in ("graphics","review","vendor","historical-map"):
         shutil.copytree(ROOT/folder,out/folder)
@@ -102,6 +104,20 @@ def build(out,geo):
     patch(test,'const after=await page.evaluate(()=>window.__g.player.pos.toArray());','const content=await page.evaluate(()=>window.__g.wildContent);assert(content?.characters===3&&content.facadeParts===259&&content.tramParts===92&&content.bosingak?.frontBays===3&&content.bosingak?.sideBays===2&&content.pagoda?.standingTiers===7&&content.pagoda?.batches<=3&&content.danseongsa?.documentedEarlierStoreys===3&&content.danseongsa?.batches<=8&&content.umigwan?.documentedEarlierStoreys===2&&content.umigwan?.batches<=9&&content.tapgolPavilion?.roofSides===8&&content.tapgolPavilion?.stoneCourses===5&&content.tapgolPavilion?.drawBatches<=14&&content.overhead?.segments>0&&content.overhead?.batches<=2,JSON.stringify(content));\n const after=await page.evaluate(()=>window.__g.player.pos.toArray());')
     patch(test,'".json":"application/json"','".json":"application/json",".png":"image/png"')
     patch(test,'const after=await page.evaluate(()=>window.__g.player.pos.toArray());','const geo=await page.evaluate(()=>{const k=window.__g;return {real:k.D.realTerrain,roads:k.D.r.length,range:Math.max(...k.D.hm.v)-Math.min(...k.D.hm.v),history:k.wildHistoricMap?.naturalWidth||0};});assert(geo.real&&geo.roads>=30&&geo.range>.5&&geo.history>0,JSON.stringify(geo));\n const after=await page.evaluate(()=>window.__g.player.pos.toArray());')
+    guild_check="""await page.evaluate(()=>{const k=window.__g,p=k.wildGuild.sites.market;k.player.pos.set(p[0],k.hAt(...p),p[1]);k.player.clearInput();});
+ await page.locator("#b-guild").click();
+ const ledger=page.locator("#wild-guild");await ledger.waitFor({state:"visible"});
+ const buy=ledger.getByRole("button",{name:name==="mobile"?"Buy Cloth 5전":"구매 포목 5전",exact:true});
+ await buy.click();await buy.click();
+ await ledger.getByRole("button",{name:name==="mobile"?"Accept: Cloth delivery":"수락: 포목 운송",exact:true}).click();
+ await ledger.getByRole("button",{name:name==="mobile"?"Close":"닫기",exact:true}).click();
+ await page.evaluate(()=>{const k=window.__g,p=k.wildGuild.sites.hq;k.player.pos.set(p[0],k.hAt(...p),p[1]);k.player.clearInput();});
+ await page.locator("#b-guild").click();
+ await ledger.getByRole("button",{name:name==="mobile"?"Complete job":"의뢰 완료",exact:true}).click();
+ assert(await page.evaluate(()=>{const k=window.__g,s=k.wildGuild.state;return s.completed===1&&s.cash===40&&s.trust===2&&s.stock.cloth===0&&JSON.parse(localStorage.getItem("etaverse.wild-rpg.guild.v1")).completed===1&&k.wildGuild.visual.stalls>0&&k.wildGuild.visual.batches<=4;}));
+ await ledger.getByRole("button",{name:name==="mobile"?"Close":"닫기",exact:true}).click();
+ """
+    patch(test,'await page.screenshot({path:path.join(out,name+".png")});',guild_check+'await page.screenshot({path:path.join(out,name+".png")});')
     # Exercise actual input and rival cart state via the copied WORLD smoke harness.
     check = """const rick=await page.evaluate(()=>window.__g.wildRickshaw.carts);assert.equal(rick.length,2);
  const interact=async()=>{if(name==="desktop")await page.keyboard.press("e");else await page.locator("#b-act").tap();};
