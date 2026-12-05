@@ -76,7 +76,11 @@ def build(out,geo):
     patch(out/"world.js","for (const r of D.r) if (/primary|secondary|tertiary/.test(r.t) && !r.tu)","for (const r of D.r) if (!D.historicalPreview && /primary|secondary|tertiary/.test(r.t) && !r.tu)")
     patch(out/"index.html","<strong>WORLD RPG</strong>","<strong>WILD RPG — 종로 1938</strong>")
     patch(out/"index.html","<title>WORLD RPG</title>","<title>WILD RPG — 종로 1938</title>")
-    patch(out/"index.html",'<script src="city-main.js"></script>','<script src="vehicle-pose.js"></script><script type="module" src="wild-content.mjs"></script>')
+    # Shared character kit copied verbatim from yj-yu/univ-rpg-template (runtime/avatar/SOURCE.md); 1938 outfits in runtime/wild-avatar.js.
+    for name in ("campus-style.js","campus-avatar.js","avatar-gltf-loader.js"):shutil.copy2(ROOT/"runtime/avatar"/name,out/name)
+    shutil.copytree(ROOT/"runtime/avatar/avatar-assets",out/"avatar-assets")
+    shutil.copy2(ROOT/"runtime/wild-avatar.js",out/"wild-avatar.js")
+    patch(out/"index.html",'<script src="city-main.js"></script>','<script src="wild-avatar.js"></script><script src="campus-style.js"></script><script src="avatar-gltf-loader.js"></script><script src="campus-avatar.js"></script><script src="vehicle-pose.js"></script><script type="module" src="wild-content.mjs"></script>')
     patch(out/"index.html",'<a id="attr" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors (ODbL)</a>','<a id="attr" href="map-provenance.json">서울역사박물관 소장 / Map Warper / © OpenStreetMap contributors (ODbL) / Mapzen DEM</a>')
     patch(out/"city-main.js",'L("실제 지형을 불러오는 중","Loading real terrain")','L("실제 고도와 종로 지도 불러오는 중","Loading Jongno map and real DEM")')
     patch(out/"city-runtime.js",'L("실제 지도 및 고도 / 건물 높이 대부분 추정","Real map and terrain / mostly estimated building heights")','L("1936 지도 / 현대 DEM·도로 참고 / 건물 추정","1936 map / modern DEM and roads / estimated buildings")')
