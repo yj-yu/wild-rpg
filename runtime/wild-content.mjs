@@ -10,6 +10,7 @@ import {buildPartMeshes} from './graphics/part-meshes.mjs';
 import {installRickshaws} from './rickshaw.mjs';
 import {installGuild} from './guild.mjs';
 import {installStory} from './story.mjs';
+import {installFight} from './fight.mjs';
 import {installPeriodSurfaces} from './graphics/period-materials.mjs';
 import {installPeriodLights} from './graphics/period-lighting.mjs';
 import {buildRailMeshes,createTramMotion} from './graphics/tram-rails.mjs';
@@ -50,7 +51,8 @@ K.onBuilt(()=>{
  const rickshaws=installRickshaws(K);
  const guild=installGuild(K);
  const story=installStory(K,guild,profiles);
- K.wildTalk=()=>rickshaws.interact()||story.interact()||talk()||guild.interact();
+ const fight=installFight(K,story);
+ K.wildTalk=()=>fight.active||rickshaws.interact()||story.interact()||talk()||guild.interact();
  // Keep collision in the template's building footprints; add only facade details, not a second shell.
  const source=buildHwashinComplex(),facade=buildPartMeshes(THREE,{...source,parts:source.parts.filter(p=>!['shell','east-shell'].includes(p.id))});
  const [hx,hz]=placement.hwasin;facade.position.set(hx,K.hAt(hx,hz),hz);scene.add(facade);
