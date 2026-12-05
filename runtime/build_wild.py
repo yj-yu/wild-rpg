@@ -193,6 +193,7 @@ def build(out,geo):
  assert(!await page.locator("#wild-fight-controls").isVisible());
  console.log(name,"shared duel, 1v2 and 3v3 controls, target switching and cleanup passed");
  await page.evaluate(()=>{const k=window.__g,p=k.wildGuild.sites.hq;k.player.pos.set(p[0],k.hAt(...p),p[1]);k.player.clearInput();});
+ await page.locator("#b-story").click();await page.locator("#story-rest").click();await page.locator("#story-close").click();
  await page.locator("#b-guild").click();
  const factionLedger=page.locator("#wild-guild");
  await factionLedger.locator("#guild-recruit").click();await factionLedger.locator("#guild-recruit").click();
