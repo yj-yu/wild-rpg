@@ -24,7 +24,7 @@ const named={
 export const NPC_IDS=[...RESIDENTS.map(p=>p.id),...Object.keys(named)];
 export function dayPhase(hour){return hour>=6&&hour<11?0:hour>=11&&hour<18?1:2;}
 export function topics(id){return (RESIDENTS.find(p=>p.id===id)||named[id])?.topics||[];}
-export function restoreSocial(raw){const out={};for(const id of NPC_IDS){const a=raw?.[id];out[id]={visits:Number.isInteger(a?.visits)?Math.max(0,Math.min(9999,a.visits)):0,bond:Number.isInteger(a?.bond)?Math.max(0,Math.min(100,a.bond)):0,day:Number.isInteger(a?.day)?Math.max(-1,a.day):-1,heard:Array.isArray(a?.heard)?[...new Set(a.heard.filter(i=>i===0||i===1))]:[],followDay:Number.isInteger(a?.followDay)?Math.max(-1,a.followDay):-1,choice:["ledger","later"].includes(a?.choice)?a.choice:null};}return out;}
+export function restoreSocial(raw){const out={};for(const id of NPC_IDS){const a=raw?.[id];out[id]={visits:Number.isInteger(a?.visits)?Math.max(0,Math.min(9999,a.visits)):0,bond:Number.isInteger(a?.bond)?Math.max(0,Math.min(100,a.bond)):0,day:Number.isInteger(a?.day)?Math.max(-1,a.day):-1,heard:Array.isArray(a?.heard)?[...new Set(a.heard.filter(i=>i===0||i===1))]:[],followDay:Number.isInteger(a?.followDay)?Math.max(-1,a.followDay):-1,choice:["ledger","later"].includes(a?.choice)?a.choice:null,tradeDay:Number.isInteger(a?.tradeDay)?Math.max(-1,a.tradeDay):-1};}return out;}
 export function greet(s,id){const a=s[id];if(!a)return false;a.visits=Math.min(9999,a.visits+1);return true;}
 export function converse(s,id,index,hour,day){const a=s[id],t=topics(id)[index];if(!a||!t)return null;const d=Number.isInteger(day)?Math.max(0,day):0;if(d!==a.day){a.day=d;a.heard=[];}if(!a.heard.includes(index)){a.heard.push(index);a.bond=Math.min(100,a.bond+1);}return t[2+dayPhase(hour)];}
 export function routeStep(position,target,dt,speed,clear){const dx=target[0]-position[0],dz=target[1]-position[1],d=Math.hypot(dx,dz);if(d<.12)return {position:[...position],arrived:true,moved:0};const len=Math.min(d,Math.max(0,Math.min(.1,dt))*speed);const next=[position[0]+dx/d*len,position[1]+dz/d*len];return clear(...next)?{position:next,arrived:d-len<.12,moved:len}:{position:[...position],arrived:false,moved:0};}
@@ -37,3 +37,13 @@ export function followUp(s,id,choice,day){
 }
 // A social encounter requires visible neighbors, actual proximity and a clear intervening segment.
 export function canMeet(a,b,player,clear){const d=Math.hypot(a[0]-b[0],a[1]-b[1]);return d>=1.5&&d<=4&&Math.hypot(a[0]-player[0],a[1]-player[1])>3&&Math.hypot(b[0]-player[0],b[1]-player[1])>3&&clear(a,b);}
+
+// Original simulated market routine; no transfer of player cash or historical claim.
+export function residentPlan(hour,kind){
+ const phase=dayPhase(hour),wet=kind==="rain"||kind==="snow";
+ return {phase,wet,speed:wet?.65:phase===2?.85:1.1,homeOnly:wet};
+}
+export function completeMarketTrade(s,day){
+ if(!Number.isInteger(day)||day<0||!s.cloth||!s.porter||Math.max(s.cloth.tradeDay,s.porter.tradeDay)>=day)return false;
+ s.cloth.tradeDay=s.porter.tradeDay=day;return true;
+}

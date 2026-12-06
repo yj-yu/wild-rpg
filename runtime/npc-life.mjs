@@ -1,4 +1,5 @@
-import {RESIDENTS,restoreSocial,greet,converse,topics,dayPhase,routeStep,followUp,canMeet} from './gameplay/npc-life.mjs';
+import {RESIDENTS,restoreSocial,greet,converse,topics,dayPhase,routeStep,followUp,canMeet,residentPlan,completeMarketTrade} from './gameplay/npc-life.mjs';
+import {makeClothBundle} from './graphics/cloth-bundle.mjs';
 // Resident routes are small local pedestrian loops, not invented historical home addresses.
 export function installNpcLife(K,guild,people){
  const P=K.player,L=window.I18N.L,scene=K.scene,key="etaverse.wild-rpg.social.v1";
@@ -26,13 +27,17 @@ export function installNpcLife(K,guild,people){
  const d=a=>Math.hypot(P.pos.x-a.mesh.position.x,P.pos.z-a.mesh.position.z);
  const closest=(onlyResidents=false)=>{const list=(onlyResidents?residents:actors).filter(a=>a.mesh.visible&&d(a)<(onlyResidents?2.8:4));return list.sort((a,b)=>d(a)-d(b))[0]||null;};
  const hour=()=>K.clock?.hour??12,day=()=>K.clock?.day??0;
+ const plan=()=>residentPlan(hour(),K.weather?.kind);
+ const bundle=makeClothBundle(K.T);scene.add(bundle);
+ const activity=a=>plan().wet?["비·눈이 내려 가까운 자리에서 쉬는 중","Pausing nearby in wet weather"]:a.p.schedule?[a.p.schedule[dayPhase(hour())],["Morning routine","Daytime routine","Evening routine"][dayPhase(hour())]]:null;
  const el=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;dialog.append(e);return e};
  function close(){P.clearInput();dialog.close();current=null;reply=null;topicSelected=false;}
  dialog.addEventListener("cancel",e=>{e.preventDefault();close();});
  function btn(id,label,fn){const b=el("button",label);b.id=id;b.type="button";b.style.cssText="display:block;width:100%;margin:7px 0;text-align:left;background:#51402f;color:#f7e8cd;border:1px solid #8d7754;padding:10px;border-radius:5px";b.onclick=fn;return b;}
  function render(){if(!current)return;dialog.replaceChildren();const p=current.p,a=social[p.id];
   el("h2",L(...p.name));el("p",L(...p.role)+" · "+L("친밀도 ","Bond ")+a.bond);
-  if(p.schedule)el("p",L("현재: ","Now: ")+L(p.schedule[dayPhase(hour())],["Morning routine","Daytime routine","Evening routine"][dayPhase(hour())]));
+  if(p.schedule)el("p",L("현재: ","Now: ")+L(...activity(current)));
+  if(["cloth","porter"].includes(p.id)&&a.tradeDay===day())el("p",L("오늘 포목 운송 약속을 마쳤어요.","Today’s cloth delivery arrangement is settled."));
   const progress=K.wildStory?.state,g=guild.state;
   if(p.id==="duhan"&&g.crew>=3)el("p",L("동료들이 늘었군. 서로 잘 살피게.","Your group has grown. Look after one another."));
   if(p.id==="porter"&&g.completed>0)el("p",L("지난번 의뢰를 마쳤다는 소식을 들었어요.","I heard you finished a delivery."));
@@ -58,30 +63,36 @@ export function installNpcLife(K,guild,people){
  const face=(a,x,z,dt)=>{const m=a.mesh,yaw=Math.atan2(x-m.position.x,z-m.position.z),delta=Math.atan2(Math.sin(yaw-m.rotation.y),Math.cos(yaw-m.rotation.y));m.rotation.y+=delta*Math.min(1,dt*7);};
  function update(dt){
   dt=Math.max(0,Math.min(.1,dt));
-  const ph=dayPhase(hour());
+  const {phase:ph,wet,speed,homeOnly}=plan();
   const [porter,cloth]=marketPair;
   cooldown=Math.max(0,cooldown-dt);
-  const eligible=ph===1&&porter&&cloth&&!occupied()&&d(porter)<85&&d(cloth)<85&&canMeet(coords(porter),coords(cloth),[P.pos.x,P.pos.z],segment)&&!(dialog.open&&(current===porter||current===cloth));
-  if(meeting>0){meeting=eligible?Math.max(0,meeting-dt):0;if(!meeting)cooldown=12;}
+  const eligible=ph===1&&!wet&&porter&&cloth&&social.cloth.tradeDay<day()&&!occupied()&&d(porter)<85&&d(cloth)<85&&canMeet(coords(porter),coords(cloth),[P.pos.x,P.pos.z],segment)&&!(dialog.open&&(current===porter||current===cloth));
+  if(meeting>0){const previous=meeting;meeting=eligible?Math.max(0,meeting-dt):0;if(!meeting){cooldown=12;if(eligible&&previous<=dt&&completeMarketTrade(social,day()))save();}}
   else if(eligible&&!cooldown){meeting=4;meetings++;}
 
+  bundle.visible=false;
+  if(porter&&cloth&&ph===1&&!wet&&d(porter)<45&&d(cloth)<45){
+   if(meeting>0){const x=(porter.mesh.position.x+cloth.mesh.position.x)/2,z=(porter.mesh.position.z+cloth.mesh.position.z)/2;bundle.position.set(x,K.hAt(x,z)+.02,z);bundle.rotation.y=cloth.mesh.rotation.y;bundle.visible=true;}
+   else if(social.cloth.tradeDay===day()){const m=porter.mesh;bundle.position.set(m.position.x-Math.sin(m.rotation.y)*.27,m.position.y+.83,m.position.z-Math.cos(m.rotation.y)*.27);bundle.rotation.y=m.rotation.y;bundle.visible=true;}
+  }
   for(const a of residents){
    const mesh=a.mesh,dist=d(a);mesh.visible=dist<85;
    if(dist>85){a.moving=false;continue;}
    if(meeting>0&&marketPair.includes(a)){const other=a===porter?cloth:porter;face(a,other.mesh.position.x,other.mesh.position.z,dt);K.humanGait?.(mesh,a.travel*3,false,false,0);a.moving=false;continue;}
    const chatting=current===a&&dialog.open;
    if(chatting||dist<2.2){K.humanGait?.(mesh,a.travel*3,false,false,0);const yaw=Math.atan2(P.pos.x-mesh.position.x,P.pos.z-mesh.position.z),delta=Math.atan2(Math.sin(yaw-mesh.rotation.y),Math.cos(yaw-mesh.rotation.y));mesh.rotation.y+=delta*Math.min(1,dt*7);a.moving=false;continue;}
-   if(a.phase!==ph){a.phase=ph;a.index=(ph+a.points.length-1)%a.points.length;a.wait=0;}
+   const mode=ph+(wet?3:0);
+   if(a.phase!==mode){a.phase=mode;a.index=homeOnly?0:(ph+a.points.length-1)%a.points.length;a.wait=0;}
    if(a.wait>0){a.wait=Math.max(0,a.wait-dt);a.moving=false;K.humanGait?.(mesh,a.travel*3,false,false,0);continue;}
    const q=a.points[a.index],pos=[mesh.position.x,mesh.position.z];
    const clear=(x,z)=>nearPoint(x,z)&&residents.every(other=>other===a||Math.hypot(x-other.mesh.position.x,z-other.mesh.position.z)>1.2);
-   const next=routeStep(pos,q,dt,ph===2?.85:1.1,clear);a.moving=next.moved>0;
+   const next=routeStep(pos,q,dt,speed,clear);a.moving=next.moved>0;
    if(next.moved){const [x,z]=next.position,yaw=Math.atan2(x-pos[0],z-pos[1]),delta=Math.atan2(Math.sin(yaw-mesh.rotation.y),Math.cos(yaw-mesh.rotation.y));mesh.rotation.y+=delta*Math.min(1,dt*7);mesh.position.set(x,K.hAt(x,z)+.04,z);a.travel+=next.moved;K.humanGait?.(mesh,a.travel*3,false,false,.75);}
    if(!next.moved)K.humanGait?.(mesh,a.travel*3,false,false,0);
-   if(next.arrived||!next.moved){a.index=(a.index+1)%a.points.length;a.wait=next.arrived?(ph===1?3:6):2;}
+   if(next.arrived||!next.moved){a.index=homeOnly?0:(a.index+1)%a.points.length;a.wait=next.arrived?(homeOnly?10:ph===1?3:6):2;}
   }
  }
  K.onFrame(update);
- K.wildNpcLife={interactResidents:()=>open(closest(true)),interactNamed:()=>{const a=closest();return !!a?.fixed&&open(a);},get prompt(){const a=closest(true);return a?L(...a.p.name)+" — E "+L("대화","Talk"):null;},get actors(){return residents.map(a=>({id:a.p.id,name:a.p.name,position:a.mesh.position.toArray(),visible:a.mesh.visible,moving:a.moving,travel:a.travel,points:a.points.map(p=>[...p]),activity:meeting>0&&marketPair.includes(a)?"운송 약속을 의논하는 중":a.p.schedule[dayPhase(hour())]}));},get encounter(){return {active:meeting>0,count:meetings}},get social(){return restoreSocial(social)}};
+ K.wildNpcLife={interactResidents:()=>open(closest(true)),interactNamed:()=>{const a=closest();return !!a?.fixed&&open(a);},get prompt(){const a=closest(true);return a?L(...a.p.name)+" — E "+L("대화","Talk"):null;},get actors(){return residents.map(a=>({id:a.p.id,name:a.p.name,position:a.mesh.position.toArray(),visible:a.mesh.visible,moving:a.moving,travel:a.travel,points:a.points.map(p=>[...p]),activity:meeting>0&&marketPair.includes(a)?"운송 약속을 의논하는 중":activity(a)[0]}));},get encounter(){return {active:meeting>0,count:meetings,tradeDay:social.cloth.tradeDay,bundleVisible:bundle.visible}},get weatherPlan(){return plan()},get social(){return restoreSocial(social)}};
  return K.wildNpcLife;
 }

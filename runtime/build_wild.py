@@ -343,7 +343,13 @@ def build(out,geo):
  assert(await page.evaluate(()=>{const s=JSON.parse(localStorage.getItem("etaverse.wild-rpg.social.v1"));return s.tea.bond===2&&s.tea.choice==="later";}),"NPC follow-up choice was not saved");
  await page.screenshot({path:path.join(out,name+"-resident-followup.png")});
  await npcDialog.locator("#npc-close").click();assert(!await npcDialog.isVisible());
- await page.evaluate(()=>window.__g.clock.setTime(12,0));
+ await page.evaluate(()=>{const k=window.__g;k.clock.setTime(12,0);if(!k.weather)throw Error("weather API unavailable");window.__wildOldWeather=k.weather.kind;k.weather.kind="rain";});
+ await page.waitForFunction(()=>window.__g.wildNpcLife.weatherPlan.homeOnly&&window.__g.wildNpcLife.actors.find(a=>a.id==="tea").activity.includes("쉬는"));
+ await page.waitForFunction(()=>!window.__g.wildNpcLife.encounter.active&&!window.__g.wildNpcLife.encounter.bundleVisible);
+ await page.screenshot({path:path.join(out,name+"-resident-wet-routine.png")});
+ await page.evaluate(()=>{const k=window.__g;k.weather.kind=window.__wildOldWeather;});
+ await page.waitForFunction(()=>!window.__g.wildNpcLife.weatherPlan.homeOnly);
+ console.log(name,"resident wet weather routine passed");
  console.log(name,"resident proximity, contextual conversation and relationship persistence passed");
  """
     patch(test,'await page.screenshot({path:path.join(out,name+".png")});',npc_check+'await page.screenshot({path:path.join(out,name+".png")});')

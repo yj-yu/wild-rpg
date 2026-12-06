@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {RESIDENTS,NPC_IDS,dayPhase,topics,restoreSocial,greet,converse,routeStep,followUp,canMeet} from "../gameplay/npc-life.mjs";
+import {RESIDENTS,NPC_IDS,dayPhase,topics,restoreSocial,greet,converse,routeStep,followUp,canMeet,residentPlan,completeMarketTrade} from "../gameplay/npc-life.mjs";
 assert.equal(RESIDENTS.length,5);assert.equal(NPC_IDS.length,8);
 for(const id of NPC_IDS){assert.equal(topics(id).length,2);for(const t of topics(id)){assert.equal(t.length,5);assert.equal(new Set(t.slice(2).map(x=>x[0])).size,3);}}
 assert.equal(dayPhase(8),0);assert.equal(dayPhase(13),1);assert.equal(dayPhase(22),2);
@@ -20,3 +20,12 @@ assert(!canMeet([0,0],[2.8,0],[6,6],()=>false));
 assert(!canMeet([0,0],[.5,0],[6,6],()=>true));
 assert(!canMeet([0,0],[5,0],[6,6],()=>true));
 console.log("NPC follow-up memory and encounter proximity passed");
+
+assert.equal(restoreSocial({cloth:{tradeDay:"bad"}}).cloth.tradeDay,-1);
+assert(completeMarketTrade(s,2));assert.equal(s.cloth.tradeDay,2);assert.equal(s.porter.tradeDay,2);
+assert(!completeMarketTrade(s,2));assert(!completeMarketTrade(s,1));assert(!completeMarketTrade(s,-1));
+assert.deepEqual(restoreSocial(JSON.parse(JSON.stringify(s))),s);
+assert.deepEqual(residentPlan(12,"rain"),{phase:1,wet:true,speed:.65,homeOnly:true});
+assert.equal(residentPlan(8,"snow").homeOnly,true);assert.equal(residentPlan(22,"clear").speed,.85);
+assert.equal(residentPlan(12,"none").homeOnly,false);
+console.log("NPC weather plan and once-per-day market trade persistence passed");

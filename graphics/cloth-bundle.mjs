@@ -1,0 +1,26 @@
+// Original illustrative fabric bundle, not a replica of an archival object. Metres.
+// Folded cloth layers, irregular edges and two woven ties. Four material batches.
+export function clothParts(){
+ const parts=[],add=(material,x,y,z,w,h,d)=>parts.push({material,center:[x,y,z],size:[w,h,d]});
+ for(let i=0;i<6;i++){
+  const y=.012+i*.022,shade=["linen","indigo","linen","brown","indigo","linen"][i];
+  add(shade,(i%3-1)*.004,y,(i%2)*.003,.32-(i%2)*.009,.022,.42-(i%3)*.006);
+  add(shade,(i%3-1)*.004,y+.009,.205-(i%3)*.003,.30,.004,.016);
+ }
+ for(const x of [-.105,.105]){
+  add("tie",x,.133,0,.013,.005,.431);add("tie",x,-.003,0,.013,.005,.431);
+  for(const z of [-.213,.213])add("tie",x,.065,z,.013,.14,.005);
+ }
+ return parts;
+}
+export function makeClothBundle(T){
+ const group=new T.Group();group.name="wild-market-cloth-bundle";
+ const geometry=new T.BoxGeometry(1,1,1);
+ for(const [key,color] of Object.entries({linen:0xc5b69b,indigo:0x37495a,brown:0x78604b,tie:0x847252})){
+  const parts=clothParts().filter(p=>p.material===key),mat=new T.MeshStandardMaterial({color,roughness:.96});
+  const mesh=new T.InstancedMesh(geometry,mat,parts.length),d=new T.Object3D();
+  parts.forEach((p,i)=>{d.position.set(...p.center);d.scale.set(...p.size);d.updateMatrix();mesh.setMatrixAt(i,d.matrix);});
+  mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);
+ }
+ group.visible=false;return group;
+}
