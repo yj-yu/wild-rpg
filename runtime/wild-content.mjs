@@ -12,6 +12,9 @@ import {installGuild} from './guild.mjs';
 import {installStory} from './story.mjs';
 import {installFight} from './fight.mjs';
 import {installNpcLife} from './npc-life.mjs';
+import {installShelter} from './shelter.mjs';
+import {installWildMusic} from './wild-music.mjs';
+import {buildHorizon} from './graphics/terrain-horizon.mjs';
 import {installPeriodSurfaces} from './graphics/period-materials.mjs';
 import {installPeriodLights} from './graphics/period-lighting.mjs';
 import {buildRailMeshes,createTramMotion} from './graphics/tram-rails.mjs';
@@ -49,7 +52,10 @@ K.onBuilt(()=>{
  const story=installStory(K,guild,profiles);
  const fight=installFight(K,story);
  const npcLife=installNpcLife(K,guild,people);
- K.wildTalk=()=>fight.active||rickshaws.interact()||story.interact()||npcLife.interactResidents()||npcLife.interactNamed()||guild.interact();
+ const shelter=installShelter(K,guild);
+ const horizon=buildHorizon(K);K.wildTerrain={vertices:horizon.vertices,range:horizon.range,source:horizon.source};
+ installWildMusic(K);
+ K.wildTalk=()=>fight.active||rickshaws.interact()||story.interact()||shelter.interact()||npcLife.interactResidents()||npcLife.interactNamed()||guild.interact();
  // Keep collision in the template's building footprints; add only facade details, not a second shell.
  const source=buildHwashinComplex(),facade=buildPartMeshes(THREE,{...source,parts:source.parts.filter(p=>!['shell','east-shell'].includes(p.id))});
  const [hx,hz]=placement.hwasin;facade.position.set(hx,K.hAt(hx,hz),hz);scene.add(facade);
