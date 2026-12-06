@@ -351,6 +351,19 @@ def build(out,geo):
  await page.evaluate(()=>{const k=window.__g;k.weather.kind=window.__wildOldWeather;});
  await page.waitForFunction(()=>!window.__g.wildNpcLife.weatherPlan.homeOnly);
  console.log(name,"resident wet weather routine passed");
+ const visitMarketResident=async id=>{
+  await page.evaluate(id=>{const k=window.__g,a=k.wildNpcLife.actors.find(a=>a.id===id);if(!a)throw Error("Missing market resident "+id);k.player.pos.set(a.position[0],k.hAt(a.position[0],a.position[2]),a.position[2]);k.player.clearInput();},id);
+  await page.waitForFunction(id=>{const k=window.__g,a=k.wildNpcLife.actors.find(a=>a.id===id);return a.visible&&Math.hypot(k.player.pos.x-a.position[0],k.player.pos.z-a.position[2])<2;},id);
+  await page.locator("#b-npc-talk").click();await npcDialog.waitFor({state:"visible"});
+  assert((await npcDialog.locator("h2").textContent()).includes(id==="cloth"?"한복례":"이만복")||(await npcDialog.locator("h2").textContent()).includes(id==="cloth"?"Han Bok-rye":"Lee Man-bok"));
+ };
+ await visitMarketResident("cloth");await npcDialog.locator("#npc-market-errand").click();await npcDialog.locator("#npc-close").click();
+ await visitMarketResident("porter");await npcDialog.locator("#npc-market-errand").click();await npcDialog.locator("#npc-close").click();
+ await visitMarketResident("cloth");await npcDialog.locator("#npc-market-errand").click();
+ assert(await page.evaluate(()=>{const s=JSON.parse(localStorage.getItem("etaverse.wild-rpg.social.v1"));return s.cloth.errandStage===3&&s.cloth.bond===2&&s.porter.bond===2;}),"Market errand or bond reward not persisted");
+ assert.equal(await npcDialog.locator("#npc-market-errand").count(),0);
+ await page.screenshot({path:path.join(out,name+"-market-errand.png")});await npcDialog.locator("#npc-close").click();
+ console.log(name,"market two-resident errand and saved once-only bond passed");
  console.log(name,"resident proximity, contextual conversation and relationship persistence passed");
  """
     patch(test,'await page.screenshot({path:path.join(out,name+".png")});',npc_check+'await page.screenshot({path:path.join(out,name+".png")});')

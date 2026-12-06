@@ -24,3 +24,9 @@ export function makeClothBundle(T){
  }
  group.visible=false;return group;
 }
+
+ // Original illustrative lift along a smooth arc; no claim of hand contact or IK.
+export function clothTransferPose(ground,back,remaining){
+ const t=Math.max(0,Math.min(1,1-remaining/1.2)),u=t*t*(3-2*t);
+ return ground.map((v,i)=>v+(back[i]-v)*u+(i===1?.16*Math.sin(Math.PI*u):0));
+}

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {RESIDENTS,NPC_IDS,dayPhase,topics,restoreSocial,greet,converse,routeStep,followUp,canMeet,residentPlan,completeMarketTrade} from "../gameplay/npc-life.mjs";
+import {RESIDENTS,NPC_IDS,dayPhase,topics,restoreSocial,greet,converse,routeStep,followUp,canMeet,residentPlan,completeMarketTrade,marketErrandStage,advanceMarketErrand} from "../gameplay/npc-life.mjs";
 assert.equal(RESIDENTS.length,5);assert.equal(NPC_IDS.length,8);
 for(const id of NPC_IDS){assert.equal(topics(id).length,2);for(const t of topics(id)){assert.equal(t.length,5);assert.equal(new Set(t.slice(2).map(x=>x[0])).size,3);}}
 assert.equal(dayPhase(8),0);assert.equal(dayPhase(13),1);assert.equal(dayPhase(22),2);
@@ -29,3 +29,20 @@ assert.deepEqual(residentPlan(12,"rain"),{phase:1,wet:true,speed:.65,homeOnly:tr
 assert.equal(residentPlan(8,"snow").homeOnly,true);assert.equal(residentPlan(22,"clear").speed,.85);
 assert.equal(residentPlan(12,"none").homeOnly,false);
 console.log("NPC weather plan and once-per-day market trade persistence passed");
+
+import {clothTransferPose} from "../graphics/cloth-bundle.mjs";
+const e=restoreSocial(null);
+assert.equal(marketErrandStage(e,0),0);assert(!advanceMarketErrand(e,"porter",0));
+assert(advanceMarketErrand(e,"cloth",0));assert.equal(marketErrandStage(e,0),1);assert(!advanceMarketErrand(e,"cloth",0));
+const resumed=restoreSocial(JSON.parse(JSON.stringify(e)));
+assert(advanceMarketErrand(resumed,"porter",0));assert.equal(marketErrandStage(resumed,0),2);
+assert(advanceMarketErrand(resumed,"cloth",0));assert.equal(resumed.cloth.bond,2);assert.equal(resumed.porter.bond,2);
+assert(!advanceMarketErrand(resumed,"cloth",0));assert.equal(resumed.cloth.bond,2);
+assert.equal(marketErrandStage(resumed,1),0);assert(advanceMarketErrand(resumed,"cloth",1));assert.equal(marketErrandStage(resumed,0),-1);
+assert(!advanceMarketErrand(resumed,"porter",0));assert.deepEqual(restoreSocial(JSON.parse(JSON.stringify(resumed))),resumed);
+assert.equal(restoreSocial({cloth:{errandStage:9}}).cloth.errandStage,0);
+const ground=[0,0,0],back=[2,.83,1];
+assert.deepEqual(clothTransferPose(ground,back,4),ground);
+const middle=clothTransferPose(ground,back,.6);assert(middle[0]>0&&middle[0]<2&&middle[1]>.4);
+assert(Math.abs(clothTransferPose(ground,back,0)[1]-.83)<1e-9);
+console.log("NPC daily two-resident errand, order, resume, reward and cloth transfer interpolation passed");
