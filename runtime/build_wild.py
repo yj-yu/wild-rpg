@@ -53,6 +53,7 @@ def build(out,geo):
         if name!="smoke_city.cjs":shutil.copy2(ENGINE/name,out/name)
     shutil.copy2(ROOT/"vendor/three.min.js",out/"three.min.js")
     shutil.copy2(ROOT/"runtime/wild-content.mjs",out/"wild-content.mjs")
+    for name in ("etaverse-photo.js","world-photo.js"):shutil.copy2(ROOT/"runtime"/name,out/name)
     shutil.copy2(ROOT/"runtime/rickshaw.mjs",out/"rickshaw.mjs")
     shutil.copy2(ROOT/"runtime/guild.mjs",out/"guild.mjs")
     shutil.copy2(ROOT/"runtime/story.mjs",out/"story.mjs")
@@ -93,7 +94,7 @@ def build(out,geo):
     for name in ("campus-style.js","campus-avatar.js","avatar-gltf-loader.js"):shutil.copy2(ROOT/"runtime/avatar"/name,out/name)
     shutil.copytree(ROOT/"runtime/avatar/avatar-assets",out/"avatar-assets")
     shutil.copy2(ROOT/"runtime/wild-avatar.js",out/"wild-avatar.js")
-    patch(out/"index.html",'<script src="city-main.js"></script>','<script src="wild-avatar.js"></script><script src="campus-style.js"></script><script src="avatar-gltf-loader.js"></script><script src="campus-avatar.js"></script><script src="vehicle-pose.js"></script><script type="module" src="wild-content.mjs"></script>')
+    patch(out/"index.html",'<script src="city-main.js"></script>','<script src="wild-avatar.js"></script><script src="campus-style.js"></script><script src="avatar-gltf-loader.js"></script><script src="campus-avatar.js"></script><script src="vehicle-pose.js"></script><script src="etaverse-photo.js"></script><script src="world-photo.js"></script><script type="module" src="wild-content.mjs"></script>')
     patch(out/"index.html",'<a id="attr" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors (ODbL)</a>','<a id="attr" href="map-provenance.json">서울역사박물관 소장 / Map Warper / © OpenStreetMap contributors (ODbL) / Mapzen DEM</a>')
     patch(out/"city-main.js",'L("실제 지형을 불러오는 중","Loading real terrain")','L("실제 고도와 종로 지도 불러오는 중","Loading Jongno map and real DEM")')
     patch(out/"city-runtime.js",'L("실제 지도 및 고도 / 건물 높이 대부분 추정","Real map and terrain / mostly estimated building heights")','L("1936 지도 / 현대 DEM·도로 참고 / 건물 추정","1936 map / modern DEM and roads / estimated buildings")')
@@ -393,5 +394,30 @@ def build(out,geo):
  assert(await page.evaluate(()=>!window.__g.player.blocked(window.__g.player.pos.x,window.__g.player.pos.z)));
  """
     patch(test,'await page.screenshot({path:path.join(out,name+".png")});',check+'await page.screenshot({path:path.join(out,name+".png")});')
+    photo_check=r'''
+
+// Player gallery contract: intercept every write, never publish QA images to production.
+{
+ const endpoint="https://univ-world.youngjae4yu.workers.dev/photos",posted=[];
+ await page.route(endpoint,async route=>{if(route.request().method()!=="POST"){await route.abort();return}posted.push(route.request().postDataJSON());await route.fulfill({status:200,contentType:"application/json",headers:{"Access-Control-Allow-Origin":"*"},body:JSON.stringify({id:987654321,del:"0123456789abcdef0123456789abcdef"})})});
+ try {
+  await page.evaluate(()=>{document.activeElement?.blur();const c=document.getElementById("card");if(c)c.hidden=true;});
+  if(name==="desktop")await page.keyboard.press("p");else await page.locator("#etav-photo-btn").click();
+  const d=page.locator("#etav-photo-dialog");await d.waitFor({state:"visible",timeout:30000});
+  assert.equal(posted.length,0,"capturing must not publish automatically");
+  assert(await d.locator("img").evaluate(im=>im.src.startsWith("data:image/jpeg;base64,")&&im.complete&&im.naturalWidth>0));
+  await d.locator(".etav-photo-fields input").nth(1).fill("QA capture");
+  await d.locator(".etav-photo-controls .etav-photo-row button").click();
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem("univ.myphotos")||"{}")["987654321"]==="0123456789abcdef0123456789abcdef",{},{timeout:15000});
+  assert.equal(posted.length,1);assert.equal(posted[0].school,"wild-rpg");assert.equal(posted[0].caption,"QA capture");assert(posted[0].w>0&&posted[0].h>0&&posted[0].w<=1280&&posted[0].h<=1280&&posted[0].img.startsWith("data:image/jpeg;base64,"));
+  await page.screenshot({path:path.join(out,name+"-photo-preview.png")});
+  await d.locator(":scope > .etav-photo-row button").click();
+  await page.evaluate(()=>{const k="univ.myphotos",v=JSON.parse(localStorage.getItem(k)||"{}");delete v["987654321"];localStorage.setItem(k,JSON.stringify(v))});
+  console.log(name+" real canvas capture and mocked explicit gallery upload passed");
+ } finally {await page.unroute(endpoint)}
+}
+
+    '''
+    patch(test,'await page.screenshot({path:path.join(out,name+".png")});',photo_check+'await page.screenshot({path:path.join(out,name+".png")});')
     print("WORLD template source blobs verified:",len(FILES),"; WILD illustrative buildings:",len(buildings))
 if __name__=="__main__":build(sys.argv[1],sys.argv[2])
