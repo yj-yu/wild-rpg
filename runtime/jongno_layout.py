@@ -72,6 +72,21 @@ def build_layout(root,geography):
         if any(abs(x-a)<w/2+c and abs(z-b)<d/2+e for a,b,c,e in reserved):return False
         if near_road(x,z,math.hypot(w,d)/2+1):return False
         return True
+    # Interpretive shanty cluster, not a documented 1938 address. Choose open land
+    # on the southern side of the corridor without occupying a modern road/waterway.
+    shelter=None
+    for z in range(140,290,8):
+        for x in range(-120,950,8):
+            if clear(x,z,18,14) and near_road(x,z,40):
+                shelter=[x,z];break
+        if shelter:break
+    if not shelter:raise ValueError("No safe illustrative shelter parcel")
+    sx,sz=shelter
+    reserved.append((sx,sz,11,10))
+    for i,(dx,dz) in enumerate([(-4,-3),(4,-3)]):
+        add("shelter-hut-"+str(i),sx+dx,sz+dz,5.2,4.2,2.8,"","",1,"#806b51","other")
+        buildings[-1]["periodModel"]="shelterHut"
+        buildings[-1]["historicalEvidence"]="fictional location and estimated hut geometry; colonial housing context only"
     for i,x in enumerate(range(-500,1201,24)):
         for j,z in enumerate([axis(x)-108,axis(x)-60,axis(x)-24,axis(x)+25,axis(x)+71,117,230,286]):
             w=14+(i%3)*2;d=10+(j%2)*3
@@ -89,11 +104,14 @@ def build_layout(root,geography):
         raise ValueError("No safe approach near "+str(x))
     spawn=safe_road(0,8,4)
     placement={"spawn":spawn,"hwasin":[hx,hz],"umigwan":[0,0],"npc":{"duhan":safe_road(-11,12),"sirasoni":safe_road(165,-12),"gumajeok":safe_road(465,12)},"rickshaw":{"rival":safe_road(-40,5,5),"practice":safe_road(34,5,5)},"tramPath":[[x,axis(x)] for x in range(-500,1201,12)]}
+    placement["shelter"]=[sx,sz+3.5]
+    assert open_at(*placement["shelter"],1)
     places=[]
     for a in anchors.values():
         x,z=a["local"]
         # Mark a public approach instead of a point inside a building.
         places.append({"id":a["id"],"name":{"ko":a["ko"],"en":a["en"]},"coordinates":None,"local":safe_road(x,12 if z>=axis(x) else -12),"referenceCoordinates":[a["lon"],a["lat"]],"status":"approximate approach based on modern address; historical map registration pending"})
+    places.append({"id":"shelter","name":{"ko":"거지촌 · 창작 토막촌","en":"Fictional shelter quarter"},"coordinates":None,"local":placement["shelter"],"status":"fictional location; historical housing context only"})
     places.append({"id":"cheonggye","name":{"ko":"청계천","en":"Cheonggyecheon"},"coordinates":None,"status":"historical crossing position unregistered"})
     places.append({"id":"unregistered","name":{"ko":"1938년 미확인 필지","en":"Unregistered historic parcels"},"coordinates":None,"status":"unlocated"})
     data={"worldType":"neighborhood","historicalPreview":True,"bounds":bounds,"hm":hm,"b":buildings,"r":roads,"a":areas,"campus":[],"wildPlacement":placement,"historicalRegistration":False,"historicalReference":True,"realTerrain":True,"modernRoadComparison":True}

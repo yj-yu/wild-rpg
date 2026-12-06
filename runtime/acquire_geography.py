@@ -49,6 +49,32 @@ def assemble_dem(stage,origin,bounds):
     if min(values)<-50 or max(values)>500 or max(values)-min(values)<.5:raise ValueError("invalid or flat DEM")
     report.update({"grid":N,"sampleCount":len(values),"min_m":min(values),"max_m":max(values),"world_bounds_m":bounds,"sampleSpacing_m":[(x1-x0)/(N-1),(z1-z0)/(N-1)],"citation":"https://registry.opendata.aws/terrain-tiles/","attribution":"https://github.com/tilezen/joerd/blob/master/docs/attribution.md","limitation":"Modern sampled bare-earth terrain proxy, not a 1938 surface survey or surveyed riverbed."})
     return {"n":N,"v":values},report
+def horizon_dem(stage,origin,bounds):
+    # Wider modern DEM, lower-resolution at zoom 12; separate nonplayable visual context.
+    zoom=12; pad=3500; n=81
+    x0,z0,x1,z1=bounds; outer=[x0-pad,z0-pad,x1+pad,z1+pad]
+    w,north=ll(origin,outer[0]-40,outer[1]-40);e,south=ll(origin,outer[2]+40,outer[3]+40)
+    u0,v0=merc(w,north,zoom);u1,v1=merc(e,south,zoom)
+    tiles={}; records=[]; raw=stage/"horizon-dem";raw.mkdir()
+    for x in range(math.floor(u0/256),math.floor(u1/256)+1):
+        for y in range(math.floor(v0/256),math.floor(v1/256)+1):
+            if len(tiles)>=16:raise ValueError("Horizon tile budget exceeded")
+            url=f"https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{zoom}/{x}/{y}.png"
+            b=get(url,limit=2_000_000)
+            with Image.open(io.BytesIO(b)) as im:
+                if im.format!="PNG" or im.size!=(256,256):raise ValueError("Invalid horizon DEM tile")
+                tiles[x,y]=im.convert("RGB").copy()
+            path=raw/f"{zoom}-{x}-{y}.png";path.write_bytes(b);records.append({"url":url,"sha256":sha(b),"file":path.name})
+    def value(i,j):
+        r,g,b=tiles[i//256,j//256].getpixel((i%256,j%256));return r*256+g+b/256-32768
+    def sample(x,z):
+        u,v=merc(*ll(origin,x,z),zoom);u-=.5;v-=.5
+        i,j=math.floor(u),math.floor(v);a,b=u-i,v-j
+        return (value(i,j)*(1-a)+value(i+1,j)*a)*(1-b)+(value(i,j+1)*(1-a)+value(i+1,j+1)*a)*b
+    values=[round(sample(outer[0]+(outer[2]-outer[0])*i/(n-1),outer[1]+(outer[3]-outer[1])*j/(n-1)),3) for j in range(n) for i in range(n)]
+    if not all(math.isfinite(v) and -50<=v<=1200 for v in values):raise ValueError("Invalid horizon heights")
+    return {"n":n,"v":values,"bounds":outer},{"zoom":zoom,"tiles":records,"bounds":outer,"range":[min(values),max(values)],"limitation":"Modern regional DEM, approximate historical skyline; not a historical survey."}
+
 def historic(stage,origin,bounds):
     w,n=ll(origin,bounds[0],bounds[1]);e,s=ll(origin,bounds[2],bounds[3])
     u0,v0=merc(w,n,HIST_ZOOM);u1,v1=merc(e,s,HIST_ZOOM)
@@ -181,7 +207,8 @@ def run(stage):
     src=json.loads((ROOT/"historical-map/jongno-anchors.json").read_text(encoding="utf-8"))
     origin,bounds=src["origin"],src["bounds"]
     hm,dem=assemble_dem(stage,origin,bounds);history=historic(stage,origin,bounds);roads,osm=osm_roads(stage,origin,bounds)
+    horizon,horizon_report=horizon_dem(stage,origin,bounds)
     optional=optional_archive_sources(stage)
-    dump(stage/"geography.json",{"hm":hm,"roads":roads,"provenance":{"acquiredAt":datetime.now(timezone.utc).isoformat(),"dem":dem,"historic":history,"osm":osm,"optionalArchiveSources":optional,"origin":origin,"bounds":bounds}})
+    dump(stage/"geography.json",{"hm":hm,"horizon":horizon,"roads":roads,"provenance":{"acquiredAt":datetime.now(timezone.utc).isoformat(),"dem":dem,"horizon":horizon_report,"historic":history,"osm":osm,"optionalArchiveSources":optional,"origin":origin,"bounds":bounds}})
     print("actual DEM",dem["sampleCount"],dem["min_m"],dem["max_m"],"historical coverage",history["coverage"],"OSM roads",osm["roads"])
 if __name__=="__main__":run(sys.argv[1])
