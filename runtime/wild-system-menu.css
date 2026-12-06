@@ -1,0 +1,954 @@
+/* V1 Online-Game-Grade 6-Tab System Menu & [1][2][3][4] Quick-Slot Hotbar — 1938 Jongno Noir */
+
+/* --- Bottom-Center Sleek [1][2][3][4] Quick-Slot Hotbar --- */
+#wild-quickbar {
+  position: fixed;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 6px;
+  background: rgba(13, 11, 10, 0.78);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(212, 168, 83, 0.34);
+  border-radius: 7px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.52);
+  pointer-events: auto;
+  z-index: 15;
+}
+
+.wild-qslot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 72px;
+  height: 36px;
+  padding: 4px 8px 4px 20px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(212, 168, 83, 0.28);
+  border-radius: 5px;
+  color: #f4ead6;
+  cursor: pointer;
+  overflow: hidden;
+  transition: transform 0.12s ease, border-color 0.14s ease, background 0.14s ease;
+  box-shadow: none;
+}
+.wild-qslot:hover:not(:disabled) {
+  background: rgba(212, 168, 83, 0.16);
+  border-color: #d4a853;
+  transform: translateY(-1px);
+}
+.wild-qslot.is-depleted {
+  opacity: 0.45;
+}
+.wild-qslot.rarity-common { border-color: rgba(188, 180, 166, 0.42); }
+.wild-qslot.rarity-rare { border-color: rgba(102, 168, 224, 0.65); }
+.wild-qslot.rarity-epic { border-color: rgba(188, 122, 232, 0.72); }
+.wild-qslot.rarity-legendary { border-color: rgba(240, 198, 92, 0.88); box-shadow: inset 0 0 10px rgba(240, 198, 92, 0.18); }
+
+.wild-qslot-key {
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  font-size: 9px;
+  font-weight: 800;
+  color: #d4a853;
+  opacity: 0.9;
+}
+.wild-qslot-icon {
+  font-size: 16px;
+  line-height: 1;
+}
+.wild-qslot-name {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #f0e4cc;
+  white-space: nowrap;
+}
+.wild-qslot-qty {
+  margin-left: auto;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #d4a853;
+  font-variant-numeric: tabular-nums;
+}
+.wild-qslot-cd {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 0%;
+  background: rgba(12, 9, 8, 0.72);
+  pointer-events: none;
+  transition: height 0.08s linear;
+}
+
+body.wild-cutscene-active #wild-quickbar {
+  display: none !important;
+}
+
+/* --- 6-Tab Online-Game System Menu Modal --- */
+#wild-sysmenu-backdrop {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: radial-gradient(ellipse at center, rgba(16, 12, 10, 0.56) 0%, rgba(8, 6, 5, 0.82) 100%);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  pointer-events: auto;
+  z-index: 48;
+}
+
+#wild-sysmenu {
+  width: min(940px, 95vw);
+  height: min(610px, 90vh);
+  display: flex;
+  flex-direction: column;
+  background: rgba(16, 13, 12, 0.94);
+  border: 1px solid rgba(212, 168, 83, 0.55);
+  border-radius: 9px;
+  box-shadow: 0 24px 72px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 240, 206, 0.09);
+  color: #f4ead6;
+  overflow: hidden;
+  font-family: "Noto Sans CJK KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+}
+
+.wild-sm-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  background: linear-gradient(180deg, rgba(36, 26, 20, 0.96) 0%, rgba(20, 16, 14, 0.96) 100%);
+  border-bottom: 1px solid rgba(212, 168, 83, 0.34);
+  flex-shrink: 0;
+}
+.wild-sm-brand {
+  display: flex;
+  flex-direction: column;
+  min-width: 148px;
+}
+.wild-sm-era {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  color: #d4a853;
+}
+.wild-sm-title {
+  margin: 0;
+  font-family: "Noto Serif CJK KR", Georgia, serif;
+  font-size: 15px;
+  font-weight: 800;
+  color: #fff4db;
+  letter-spacing: 0.04em;
+}
+
+.wild-sm-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1 1 auto;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.wild-sm-tabs::-webkit-scrollbar {
+  display: none;
+}
+.wild-sm-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(212, 168, 83, 0.2);
+  color: #cabca4;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: none;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+.wild-sm-tab kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: rgba(212, 168, 83, 0.16);
+  color: #d4a853;
+  font-size: 10px;
+  font-family: inherit;
+  font-weight: 700;
+}
+.wild-sm-tab:hover {
+  background: rgba(212, 168, 83, 0.14);
+  color: #fff4db;
+  border-color: rgba(212, 168, 83, 0.5);
+}
+.wild-sm-tab.is-active {
+  background: linear-gradient(180deg, rgba(168, 44, 32, 0.72) 0%, rgba(112, 26, 18, 0.85) 100%);
+  border-color: #d4a853;
+  color: #fff7e4;
+}
+
+.wild-sm-close {
+  padding: 6px 10px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(212, 168, 83, 0.35);
+  color: #f4ead6;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-shadow: none;
+}
+.wild-sm-close:hover {
+  background: rgba(192, 57, 43, 0.45);
+  border-color: #e4ba64;
+}
+
+.wild-sm-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 14px;
+}
+
+.wild-sm-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 14px;
+  background: rgba(10, 8, 7, 0.9);
+  border-top: 1px solid rgba(212, 168, 83, 0.22);
+  font-size: 10.5px;
+  color: #9e8e78;
+  flex-shrink: 0;
+}
+.wild-sm-footer a {
+  color: #d4a853;
+  text-decoration: none;
+}
+.wild-sm-footer a:hover {
+  text-decoration: underline;
+}
+
+/* --- Shared Cards & Controls --- */
+.wild-sm-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.wild-sm-grid-inv {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: 12px;
+}
+.wild-sm-card {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(212, 168, 83, 0.24);
+  border-radius: 7px;
+  padding: 12px;
+}
+.wild-sm-section-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #d4a853;
+  margin-bottom: 8px;
+  text-transform: uppercase;
+}
+.wild-sm-btn,
+.wild-sm-legacy-btn {
+  padding: 6px 10px !important;
+  border-radius: 5px !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+  border: 1px solid rgba(212, 168, 83, 0.3) !important;
+  color: #f4ead6 !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  cursor: pointer;
+  box-shadow: none !important;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+.wild-sm-btn:hover:not(:disabled),
+.wild-sm-legacy-btn:hover:not(:disabled) {
+  background: rgba(212, 168, 83, 0.2) !important;
+  border-color: #e6bd6b !important;
+}
+.wild-sm-btn.is-equipped {
+  background: rgba(212, 168, 83, 0.22) !important;
+  border-color: #f0c96e !important;
+  color: #fff6df !important;
+}
+.wild-sm-btn.is-danger:hover {
+  background: rgba(192, 57, 43, 0.42) !important;
+  border-color: #e05a48 !important;
+}
+.wild-sm-primary-btn {
+  width: 100%;
+  padding: 9px 14px;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #b83728 0%, #872016 100%);
+  border: 1px solid #d4a853;
+  color: #fff6e0;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: none;
+}
+.wild-sm-primary-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.wild-sm-tool-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* --- Tab 1: Character --- */
+.wild-sm-profile-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.wild-sm-crest {
+  width: 44px;
+  height: 44px;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(145deg, #d4a853, #7c5618);
+  color: #16110c;
+  font-family: "Noto Serif CJK KR", Georgia, serif;
+  font-size: 14px;
+  font-weight: 800;
+}
+.wild-sm-profile-name {
+  font-family: "Noto Serif CJK KR", Georgia, serif;
+  font-size: 16px;
+  font-weight: 800;
+  color: #fff5df;
+}
+.wild-sm-profile-sub {
+  font-size: 11.5px;
+  color: #bfa988;
+}
+.wild-sm-exp-bar {
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  margin-bottom: 10px;
+}
+.wild-sm-exp-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #a67624, #f0cc75);
+}
+.wild-sm-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.wild-sm-stat {
+  padding: 7px 8px;
+  border-radius: 5px;
+  background: rgba(0, 0, 0, 0.34);
+  border: 1px solid rgba(212, 168, 83, 0.18);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.wild-sm-stat span {
+  font-size: 9.5px;
+  color: #a99880;
+}
+.wild-sm-stat strong {
+  font-size: 13px;
+  color: #fff2d6;
+  font-variant-numeric: tabular-nums;
+}
+.wild-sm-buffs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.wild-sm-buffs span {
+  font-size: 10.5px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: rgba(212, 168, 83, 0.18);
+  border: 1px solid rgba(212, 168, 83, 0.45);
+  color: #ffd97a;
+}
+
+.wild-sm-choice-list {
+  display: grid;
+  gap: 6px;
+}
+.wild-sm-choice {
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(212, 168, 83, 0.25);
+  color: #f4ead6;
+  cursor: pointer;
+  box-shadow: none;
+}
+.wild-sm-choice.is-equipped {
+  background: rgba(212, 168, 83, 0.16);
+  border-color: #f0c96e;
+}
+.wild-sm-choice-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12.5px;
+}
+.wild-sm-choice-top span {
+  font-size: 10.5px;
+  color: #d4a853;
+}
+.wild-sm-choice small {
+  display: block;
+  margin-top: 2px;
+  font-size: 10.5px;
+  color: #b7a790;
+}
+.wild-sm-title-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.wild-sm-title-btn {
+  text-align: left;
+  padding: 7px 9px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(212, 168, 83, 0.24);
+  color: #f4ead6;
+  cursor: pointer;
+  box-shadow: none;
+}
+.wild-sm-title-btn.is-equipped {
+  background: rgba(192, 57, 43, 0.26);
+  border-color: #f0c96e;
+}
+.wild-sm-title-btn strong {
+  display: block;
+  font-size: 12px;
+}
+.wild-sm-title-btn small {
+  display: block;
+  font-size: 10px;
+  color: #b7a790;
+}
+
+/* --- Tab 2: Inventory --- */
+.wild-sm-inv-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.wild-sm-inv-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 6px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1.5px solid rgba(190, 180, 165, 0.35);
+  color: #f4ead6;
+  cursor: pointer;
+  box-shadow: none;
+}
+.wild-sm-inv-cell.rarity-common { border-color: rgba(188, 180, 166, 0.5); }
+.wild-sm-inv-cell.rarity-rare { border-color: rgba(102, 168, 224, 0.72); }
+.wild-sm-inv-cell.rarity-epic { border-color: rgba(188, 122, 232, 0.78); }
+.wild-sm-inv-cell.rarity-legendary { border-color: rgba(240, 198, 92, 0.92); background: rgba(240, 198, 92, 0.08); }
+.wild-sm-inv-cell.is-selected {
+  box-shadow: 0 0 0 2px #f0c96e;
+  background: rgba(212, 168, 83, 0.16);
+}
+.wild-sm-inv-cell.is-zero { opacity: 0.45; }
+.wild-sm-inv-icon { font-size: 24px; }
+.wild-sm-inv-name { font-size: 11px; font-weight: 600; text-align: center; }
+.wild-sm-inv-qty { font-size: 10.5px; color: #d4a853; font-weight: 700; }
+
+.wild-sm-qpreview {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.wild-sm-qpreview-cell {
+  padding: 5px 8px;
+  border-radius: 5px;
+  background: rgba(0, 0, 0, 0.32);
+  border: 1px solid rgba(212, 168, 83, 0.2);
+  font-size: 11px;
+}
+.wild-sm-qpreview-cell kbd {
+  color: #d4a853;
+  font-weight: 800;
+  margin-right: 4px;
+}
+.wild-sm-detail-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.wild-sm-detail-icon { font-size: 32px; }
+.wild-sm-detail-name {
+  font-family: "Noto Serif CJK KR", Georgia, serif;
+  font-size: 16px;
+  font-weight: 800;
+}
+.wild-sm-detail-rarity { font-size: 11px; font-weight: 700; }
+.wild-sm-detail-rarity.rarity-common { color: #c7bdb0; }
+.wild-sm-detail-rarity.rarity-rare { color: #7ac0ff; }
+.wild-sm-detail-rarity.rarity-epic { color: #d29aff; }
+.wild-sm-detail-rarity.rarity-legendary { color: #ffd97a; }
+.wild-sm-detail-desc {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #dfd3bf;
+  margin: 0 0 10px;
+}
+.wild-sm-detail-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: #b7a790;
+  margin-bottom: 10px;
+}
+.wild-sm-assign-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+/* --- Tab 3: Quests --- */
+.wild-sm-quest-top {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.wild-sm-medal-card,
+.wild-sm-activities-box {
+  padding: 10px 12px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(212, 168, 83, 0.24);
+}
+.wild-sm-medal-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.wild-sm-medal-badge {
+  width: 44px;
+  height: 44px;
+  border-radius: 6px;
+  border: 2px solid #d4a853;
+  display: grid;
+  place-items: center;
+  font-family: "Noto Serif CJK KR", Georgia, serif;
+  font-size: 22px;
+  font-weight: 900;
+  background: rgba(0, 0, 0, 0.38);
+}
+.wild-sm-medal-card strong { display: block; font-size: 12.5px; color: #fff4db; }
+.wild-sm-medal-card small { display: block; font-size: 11px; color: #b7a790; margin-top: 2px; }
+
+.wild-sm-quest-list {
+  display: grid;
+  gap: 7px;
+}
+.wild-sm-quest-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(212, 168, 83, 0.22);
+}
+.wild-sm-quest-item.is-tracked {
+  border-color: #f0c96e;
+  background: rgba(212, 168, 83, 0.1);
+}
+.wild-sm-quest-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+.wild-sm-quest-cat {
+  font-size: 9.5px;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: rgba(212, 168, 83, 0.18);
+  color: #e6c273;
+}
+.wild-sm-badge-done {
+  font-size: 9.5px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: rgba(74, 160, 102, 0.3);
+  color: #9be8b4;
+}
+.wild-sm-badge-track {
+  font-size: 9.5px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: rgba(192, 57, 43, 0.35);
+  color: #ffd97a;
+}
+.wild-sm-quest-main p {
+  margin: 3px 0 2px;
+  font-size: 11.5px;
+  color: #d7cab5;
+}
+.wild-sm-quest-main small {
+  font-size: 10.5px;
+  color: #a99880;
+}
+
+/* --- Tab 4: World Map --- */
+.wild-sm-map-layout {
+  display: grid;
+  grid-template-columns: 1.45fr 1fr;
+  gap: 12px;
+}
+.wild-sm-map-canvas {
+  position: relative;
+  min-height: 360px;
+  border-radius: 7px;
+  background:
+    radial-gradient(circle at 42% 45%, rgba(212, 168, 83, 0.14), transparent 58%),
+    linear-gradient(160deg, #1b1612 0%, #120f0d 100%);
+  border: 1px solid rgba(212, 168, 83, 0.38);
+  overflow: hidden;
+}
+.wild-sm-map-road {
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  top: 43%;
+  height: 10px;
+  background: rgba(212, 168, 83, 0.16);
+  border-top: 1px dashed rgba(212, 168, 83, 0.45);
+  border-bottom: 1px dashed rgba(212, 168, 83, 0.45);
+  transform: rotate(3deg);
+  pointer-events: none;
+}
+.wild-sm-map-title {
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: rgba(212, 168, 83, 0.72);
+  pointer-events: none;
+}
+.wild-sm-map-pin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 5px;
+  background: rgba(16, 12, 10, 0.82);
+  border: 1px solid rgba(212, 168, 83, 0.48);
+  border-radius: 4px;
+  color: #f4ead6;
+  cursor: pointer;
+  box-shadow: none;
+}
+.wild-sm-map-pin:hover {
+  background: rgba(212, 168, 83, 0.25);
+  border-color: #ffd97a;
+  z-index: 4;
+}
+.wild-sm-map-pin.is-here {
+  border-color: #7ee2ff;
+}
+.wild-sm-map-pin.is-tracked {
+  border-color: #ffd97a;
+  box-shadow: 0 0 12px rgba(240, 201, 110, 0.65);
+}
+.wild-sm-pin-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #d4a853;
+}
+.wild-sm-pin-label {
+  font-size: 9.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.wild-sm-npc-pin {
+  position: absolute;
+  transform: translate(-50%, -140%);
+  font-size: 9px;
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: rgba(138, 34, 24, 0.85);
+  color: #ffe8b6;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.wild-sm-player-pin {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: #6ee7ff;
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 10px rgba(110, 231, 255, 0.9);
+  pointer-events: none;
+  z-index: 5;
+}
+.wild-sm-venue-list {
+  display: grid;
+  gap: 6px;
+}
+.wild-sm-venue-btn {
+  justify-content: flex-start !important;
+}
+.wild-sm-district-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.wild-sm-district-grid .wild-sm-btn {
+  font-size: 10.5px !important;
+  padding: 5px 4px !important;
+}
+
+/* --- Tab 5: Controls --- */
+.wild-sm-key-list {
+  display: grid;
+  gap: 6px;
+}
+.wild-sm-key-list > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  padding: 5px 7px;
+  border-radius: 5px;
+  background: rgba(0, 0, 0, 0.28);
+}
+.wild-sm-key-list kbd {
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(212, 168, 83, 0.18);
+  border: 1px solid rgba(212, 168, 83, 0.45);
+  color: #ffe4a8;
+  font-size: 10.5px;
+  font-weight: 700;
+  font-family: inherit;
+}
+.wild-sm-key-list span {
+  margin-left: auto;
+  color: #dfd2be;
+  font-size: 11.5px;
+  text-align: right;
+}
+.wild-sm-combo-cards {
+  display: grid;
+  gap: 7px;
+}
+.wild-sm-combo-row {
+  padding: 7px 9px;
+  border-radius: 5px;
+  background: rgba(0, 0, 0, 0.3);
+  border-left: 3px solid #d4a853;
+}
+.wild-sm-combo-row strong {
+  display: block;
+  font-size: 12px;
+  color: #ffd97a;
+}
+.wild-sm-combo-row span {
+  font-size: 11px;
+  color: #dfd2be;
+}
+
+/* --- Tab 6: Settings --- */
+.wild-sm-setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 9px;
+  font-size: 12px;
+}
+.wild-sm-setting-row input[type='range'] {
+  width: 148px;
+  accent-color: #d4a853;
+}
+.wild-sm-seg {
+  display: inline-flex;
+  gap: 4px;
+}
+.wild-sm-seg-btn {
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(212, 168, 83, 0.28);
+  color: #d7cab5;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: none;
+}
+.wild-sm-seg-btn.is-active {
+  background: rgba(212, 168, 83, 0.26);
+  border-color: #f0c96e;
+  color: #fff6df;
+}
+
+/* --- Responsive Mobile Portrait (< 640px) --- */
+@media (max-width: 640px) {
+  #wild-quickbar {
+    bottom: 8px;
+    gap: 4px;
+    padding: 3px 5px;
+    max-width: calc(100vw - 16px);
+  }
+  .wild-qslot {
+    min-width: 48px;
+    height: 34px;
+    padding: 3px 6px 3px 15px;
+    gap: 3px;
+  }
+  .wild-qslot-name {
+    display: none;
+  }
+  .wild-qslot-icon {
+    font-size: 15px;
+  }
+
+  #wild-sysmenu-backdrop {
+    padding: 8px;
+  }
+  #wild-sysmenu {
+    width: calc(100vw - 16px);
+    height: min(88vh, 740px);
+  }
+  .wild-sm-header {
+    flex-wrap: wrap;
+    padding: 8px 10px;
+    gap: 6px;
+  }
+  .wild-sm-brand {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+  .wild-sm-title {
+    font-size: 13.5px;
+  }
+  .wild-sm-tabs {
+    order: 3;
+    flex-basis: 100%;
+    padding-top: 2px;
+  }
+  .wild-sm-tab {
+    padding: 5px 7px;
+    font-size: 11px;
+  }
+  .wild-sm-tab kbd {
+    display: none;
+  }
+  .wild-sm-body {
+    padding: 10px;
+  }
+  .wild-sm-grid-2,
+  .wild-sm-grid-inv,
+  .wild-sm-quest-top,
+  .wild-sm-map-layout {
+    grid-template-columns: 1fr;
+  }
+  .wild-sm-inv-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .wild-sm-map-canvas {
+    min-height: 220px;
+  }
+  .wild-sm-footer {
+    flex-direction: column;
+    align-items: flex-start;
+    font-size: 9.5px;
+    padding: 6px 10px;
+  }
+  .wild-sm-footer-keys {
+    display: none;
+  }
+}
+
+/* --- Responsive Compact Landscape (e.g. 844x390) --- */
+@media (max-height: 460px) {
+  #wild-quickbar {
+    bottom: 6px;
+    padding: 2px 5px;
+    gap: 4px;
+  }
+  .wild-qslot {
+    min-width: 48px;
+    height: 30px;
+    padding: 2px 6px 2px 15px;
+  }
+  .wild-qslot-name {
+    display: none;
+  }
+  #wild-sysmenu-backdrop {
+    padding: 6px;
+  }
+  #wild-sysmenu {
+    width: calc(100vw - 16px);
+    height: calc(100vh - 12px);
+  }
+  .wild-sm-header {
+    padding: 6px 10px;
+  }
+  .wild-sm-body {
+    padding: 8px 10px;
+  }
+  .wild-sm-map-canvas {
+    min-height: 200px;
+  }
+  .wild-sm-footer {
+    padding: 4px 10px;
+    font-size: 9.5px;
+  }
+}

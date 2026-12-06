@@ -29,20 +29,41 @@ export function classifyScenePBR(scene, renderer, THREE) {
   let outlineCount = 0;
   const skinnedRoots = new Set();
 
-  if (scene?.traverse) {
+  if (typeof scene?.traverse === 'function') {
+    const sceneVisible = scene.visible !== false;
     scene.traverse((obj) => {
+      if (!obj || typeof obj !== 'object') return;
       if (obj.userData?.inkOutline === true) outlineCount++;
-      if (obj.isSkinnedMesh && obj.visible) {
-        let root = obj;
-        while (root.parent && root.parent !== scene) {
-          if (root.name?.startsWith('wild-') || root.userData?.wildAvatarRoot) break;
-          root = root.parent;
+      if (sceneVisible && obj.isSkinnedMesh && obj.visible) {
+        let effectivelyVisible = true;
+        const visitedVis = new Set([obj]);
+        let cur = obj.parent;
+        while (cur && cur !== scene) {
+          if (visitedVis.has(cur)) break;
+          visitedVis.add(cur);
+          if (cur.visible === false) {
+            effectivelyVisible = false;
+            break;
+          }
+          cur = cur.parent;
         }
-        skinnedRoots.add(root);
+        if (effectivelyVisible) {
+          let root = obj;
+          const visitedRoot = new Set([obj]);
+          while (root.parent && root.parent !== scene) {
+            if (visitedRoot.has(root.parent)) break;
+            if ((typeof root.name === 'string' && root.name.startsWith('wild-')) || root.userData?.wildAvatarRoot) {
+              break;
+            }
+            root = root.parent;
+            visitedRoot.add(root);
+          }
+          skinnedRoots.add(root);
+        }
       }
       const mats = Array.isArray(obj.material) ? obj.material : obj.material ? [obj.material] : [];
       for (const m of mats) {
-        if (!m) continue;
+        if (!m || typeof m !== 'object') continue;
         if (m.isMeshToonMaterial) toonCount++;
         else if (m.isMeshStandardMaterial || m.isMeshPhysicalMaterial) standardCount++;
       }
@@ -59,13 +80,13 @@ export function classifyScenePBR(scene, renderer, THREE) {
       ['ACESFilmicToneMapping', 'ACESFilmic'],
     ];
     for (const [key, label] of entries) {
-      if (typeof THREE[key] === 'number') {
+      if (Object.hasOwn(THREE, key) && Number.isFinite(THREE[key])) {
         tmMap.set(THREE[key], label);
       }
     }
   }
   const tmVal = renderer?.toneMapping;
-  const toneMapping = typeof tmVal === 'number' && tmMap.has(tmVal) ? tmMap.get(tmVal) : 'Unknown';
+  const toneMapping = Number.isFinite(tmVal) && tmMap.has(tmVal) ? tmMap.get(tmVal) : 'Unknown';
   const hasEnv = !!scene?.environment;
 
   return {
@@ -278,7 +299,7 @@ export function installWildPBR(K) {
   renderer.outputColorSpace = T.SRGBColorSpace;
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.08;
-  renderer.setPixelRatio(qaMode ? 1 : Math.min(devicePixelRatio || 1, K.mobile ? 1.5 : 2));
+  renderer.setPixelRatio(swiftLow ? 0.75 : qaMode ? 1 : Math.min(devicePixelRatio || 1, K.mobile ? 1.5 : 2));
 
   // 2. Crisp PCFSoftShadowMap with tight texel-snapped player-following frustum
   const shadowCfg = computeShadowConfig(qaMode, K.mobile, swiftLow);
@@ -438,7 +459,11 @@ export function installWildPBR(K) {
     bMap.get('danseongsa') ? [bMap.get('danseongsa')[0], bMap.get('danseongsa')[1] - 17, 4.8] : null,
   ].filter(Boolean);
 
-  const activeLampBudget = qaMode || K.mobile ? Math.min(2, lampSites.length) : Math.min(4, lampSites.length);
+  const activeLampBudget = swiftLow
+    ? 0
+    : qaMode || K.mobile
+      ? Math.min(2, lampSites.length)
+      : Math.min(4, lampSites.length);
   for (let i = 0; i < activeLampBudget; i++) {
     const [lx, lz, ly] = lampSites[i];
     const pt = new T.PointLight(0xffb562, 0, 24, 1.65);
@@ -465,14 +490,13 @@ export function installWildPBR(K) {
   const tunedAvatarMats = new WeakSet();
 
   function tuneAvatars() {
-    const px = K.player?.pos?.x || 0;
-    const pz = K.player?.pos?.z || 0;
+    const pPos = K.player?.pos;
     const wp = new T.Vector3();
     let anyChanged = false;
     scene.traverse((obj) => {
       if (!obj.isSkinnedMesh) return;
       obj.getWorldPosition(wp);
-      const nearPlayer = Math.hypot(wp.x - px, wp.z - pz) < 34;
+      const nearPlayer = pPos ? wp.distanceTo(pPos) < 34 : true;
       const shouldCast = !shadowsDisabled && nearPlayer;
       if (obj.castShadow !== shouldCast) {
         obj.castShadow = shouldCast;
@@ -492,19 +516,99 @@ export function installWildPBR(K) {
     if (anyChanged && deferShadowAuto && !shadowsDisabled) renderer.shadowMap.needsUpdate = true;
   }
 
+  let userExposureScale = 1.0;
+  let userQuality = 'high';
+  let userShadows = true;
+
+  function applyGraphicsSettings(cfg = {}) {
+    if (!cfg || typeof cfg !== 'object') return false;
+    if (typeof cfg.quality === 'string' && (cfg.quality === 'ultra' || cfg.quality === 'high' || cfg.quality === 'balanced')) {
+      userQuality = cfg.quality;
+      const maxDpr = swiftLow ? 0.75 : isSwiftShader || qaMode ? 1 : userQuality === 'ultra' ? 2 : userQuality === 'high' ? 1.5 : 1;
+      const dpr = typeof window !== 'undefined' && Number.isFinite(window.devicePixelRatio) ? window.devicePixelRatio : 1;
+      const targetDpr = Math.min(dpr, maxDpr);
+      renderer.setPixelRatio?.(targetDpr);
+    }
+    if (typeof cfg.exposure === 'number' && Number.isFinite(cfg.exposure)) {
+      const clamped = Math.max(0.8, Math.min(1.45, cfg.exposure));
+      userExposureScale = clamped / 1.08;
+      renderer.toneMappingExposure = clamped;
+    }
+    if (typeof cfg.shadows === 'boolean') {
+      userShadows = cfg.shadows;
+      const enableShadows = userShadows && !shadowsDisabled;
+      if (K.sun) K.sun.castShadow = enableShadows;
+      if (renderer.shadowMap) {
+        renderer.shadowMap.enabled = enableShadows;
+        if (enableShadows) renderer.shadowMap.needsUpdate = true;
+      }
+    }
+    markShadowDirty();
+    return true;
+  }
+
+  // Apply persisted settings if wildSave already loaded them
+  if (K.wildSave?.state?.settings) {
+    applyGraphicsSettings(K.wildSave.state.settings);
+  }
+
+  let wasInside = false;
+  const savedAmbientIntensity = scene.children.find((c) => c.isAmbientLight)?.intensity ?? 0.35;
+
   K.onFrame((dt) => {
     const h = K.clock?.hour ?? 16.25;
     const isNight = !!K.clock?.night;
     const px = K.player?.pos?.x || 0;
     const pz = K.player?.pos?.z || 0;
 
-    // Override campus-clock exposure with calibrated filmic exposure
-    renderer.toneMappingExposure = computeExposure(h, isNight);
+    if (K.inside) {
+      wasInside = true;
+      renderer.toneMappingExposure = +((K.wildInteriors?.activeExposure ?? 1.08) * userExposureScale).toFixed(3);
+      if (scene.background?.setHex) {
+        scene.background.setHex(K.wildInteriors?.activeBgColor ?? 0x18110c);
+      }
+      if (scene.fog) {
+        scene.fog.near = 28;
+        scene.fog.far = 96;
+        if (scene.fog.color?.setHex) {
+          scene.fog.color.setHex(K.wildInteriors?.activeFogColor ?? 0x241912);
+        }
+      }
+      if (K.sun) K.sun.intensity = 0.32;
+      if (K.hemi) K.hemi.intensity = 0.72;
+      for (const child of scene.children) {
+        if (child.isAmbientLight) child.intensity = 0.42;
+      }
+      for (const pt of corridorLights) pt.intensity = 0;
+
+      avatarScanTimer += dt;
+      if (avatarScanTimer >= 0.4) {
+        avatarScanTimer = 0;
+        tuneAvatars();
+      }
+      return;
+    }
+
+    if (wasInside) {
+      wasInside = false;
+      for (const child of scene.children) {
+        if (child.isAmbientLight) child.intensity = savedAmbientIntensity;
+      }
+      if (K.clock?.setTime) {
+        const hh = Math.floor(h);
+        const mm = Math.floor((h - hh) * 60);
+        K.clock.setTime(hh, mm);
+      }
+    }
+
+    // Override campus-clock exposure with calibrated filmic exposure scaled by user slider
+    renderer.toneMappingExposure = +(computeExposure(h, isNight) * userExposureScale).toFixed(3);
 
     // Calibrated warm atmospheric distance haze
     if (scene.fog) {
-      scene.fog.near = 175;
-      scene.fog.far = K.mobile ? 950 : 1450;
+      const qualMul = userQuality === 'ultra' ? 1.15 : userQuality === 'balanced' ? 0.82 : 1.0;
+      scene.fog.near = 175 * qualMul;
+      scene.fog.far = (K.mobile ? 950 : 1450) * qualMul;
       if (!isNight && h >= 15.2 && h <= 18.2 && scene.fog.color) {
         const w = Math.max(0, 1 - Math.abs(h - 16.5) / 1.6);
         scene.fog.color.lerp(goldenFogColor, Math.min(0.18, dt * 0.75 * w));
@@ -524,17 +628,19 @@ export function installWildPBR(K) {
 
     // Modulate warm tungsten corridor lanterns (soft amber at golden hour, rich noir glow at night;
     // keep daytime intensity 0 on lowTier to eliminate daytime fragment shader cost under SwiftShader)
-    const lampIntensity = isNight
-      ? 24.0
-      : h >= 17.2 || h < 6.5
-        ? 18.0
-        : !lowTier && h >= 15.5
-          ? 7.5
-          : 0.0;
+    const lampIntensity = swiftLow
+      ? 0.0
+      : isNight
+        ? 24.0
+        : h >= 17.2 || h < 6.5
+          ? 18.0
+          : !lowTier && h >= 15.5
+            ? 7.5
+            : 0.0;
     for (const pt of corridorLights) pt.intensity = lampIntensity;
 
     // Smart shadow refresh under qaMode / lowTier (boot, >2.5m movement, time change, avatar dress, or renderNow)
-    if (deferShadowAuto && !shadowsDisabled && K.sun) {
+    if (deferShadowAuto && !shadowsDisabled && userShadows && K.sun) {
       if (
         Math.hypot(px - lastShadowX, pz - lastShadowZ) > 2.5 ||
         Math.abs(h - lastShadowHour) > 0.05
@@ -562,16 +668,26 @@ export function installWildPBR(K) {
       const origRender = renderer.render.bind(renderer);
       let inFlightFence = null;
       let fenceSince = 0;
+      let cooldownUntil = 0;
       renderer.render = function swiftShaderFencedRender(s, c) {
         const force = !!renderer._wildForceRender;
         const isMainPass = s === scene && c === K.camera;
-        if (isMainPass && !force && inFlightFence) {
-          const status = gl.getSyncParameter(inFlightFence, gl.SYNC_STATUS);
-          if (status === gl.UNSIGNALED && performance.now() - fenceSince < 4000) {
+        const now = performance.now();
+        if (isMainPass && !force) {
+          if (inFlightFence) {
+            gl.flush();
+            const status = gl.getSyncParameter(inFlightFence, gl.SYNC_STATUS);
+            if (status === gl.UNSIGNALED && now - fenceSince < 12000) {
+              return;
+            }
+            gl.deleteSync(inFlightFence);
+            inFlightFence = null;
+            cooldownUntil = now + (swiftLow ? 250 : 120);
             return;
           }
-          gl.deleteSync(inFlightFence);
-          inFlightFence = null;
+          if (now < cooldownUntil) {
+            return;
+          }
         }
         if (isMainPass && force && inFlightFence) {
           gl.deleteSync(inFlightFence);
@@ -587,6 +703,13 @@ export function installWildPBR(K) {
     }
   }
 
+  function markShadowDirty() {
+    lastShadowX = Infinity;
+    lastShadowZ = Infinity;
+    if (renderer.shadowMap?.enabled) renderer.shadowMap.needsUpdate = true;
+    tuneAvatars();
+  }
+
   K.wildPBR = {
     active: true,
     toneMapping: 'ACESFilmic',
@@ -594,6 +717,14 @@ export function installWildPBR(K) {
     pmremActive: !!scene.environment,
     corridorLights,
     qaMode,
+    markShadowDirty,
+    applyGraphicsSettings,
+    get quality() {
+      return userQuality;
+    },
+    get shadowsEnabled() {
+      return userShadows && !shadowsDisabled;
+    },
     _envRT: envRT,
   };
   return K.wildPBR;

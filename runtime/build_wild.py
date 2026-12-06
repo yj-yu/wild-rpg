@@ -59,7 +59,7 @@ def build(out,geo):
     shutil.copy2(ROOT/"runtime/story.mjs",out/"story.mjs")
     shutil.copy2(ROOT/"runtime/fight.mjs",out/"fight.mjs")
     shutil.copy2(ROOT/"runtime/npc-life.mjs",out/"npc-life.mjs")
-    for name in ("shelter.mjs","wild-music.mjs","wild-pbr.mjs","wild-aaa-hud.mjs","wild-aaa-hud.css","wild-qa.mjs"):shutil.copy2(ROOT/"runtime"/name,out/name)
+    for name in ("shelter.mjs","wild-music.mjs","wild-pbr.mjs","wild-aaa-hud.mjs","wild-aaa-hud.css","wild-system-menu.mjs","wild-system-menu.css","wild-qa.mjs","wild-save.mjs","wild-interiors.mjs","wild-slapstick.mjs","wild-brawl.mjs","wild-cutscene.mjs"):shutil.copy2(ROOT/"runtime"/name,out/name)
     shutil.copytree(ROOT/"gameplay",out/"gameplay")
     shutil.copy2(geo/"historical-reference.png",out/"historical-reference.png")
     for folder in ("graphics","review","vendor","historical-map"):
@@ -67,11 +67,13 @@ def build(out,geo):
     legacy=out/"legacy";legacy.mkdir()
     shutil.copy2(ROOT/"runtime/legacy-index.html",legacy/"index.html")
     shutil.copytree(ROOT/"graphics",legacy/"graphics")
-    # Original WORLD jump adapter, Chromium 159 touch detection, mobile camera pullback, and joystick telemetry.
+    # Original WORLD jump adapter, Chromium 159 touch detection, mobile camera pullback, joystick telemetry, and camera sensitivity.
     patch(out/"player.js","const resetJump = () => { jumpHeight = 0; jumpVelocity = 0; };","const resetJump = () => { jumpHeight = 0; jumpVelocity = 0; };\n    P.cityJump=()=>{if(!P.jumping)jumpVelocity=5.2;};")
     patch(out/"player.js","cam: { yaw: START_YAW + Math.PI, pitch: .3, dist: 14 }","cam: { yaw: START_YAW + Math.PI, pitch: (K.mobile || innerWidth < 760) ? .34 : .3, dist: (K.mobile || innerWidth < 760) ? 16.5 : 14 }")
     patch(out/"player.js",'const touchy = matchMedia("(pointer:coarse)").matches || K.mobile;','const touchy = (navigator.maxTouchPoints > 0) || matchMedia("(pointer:coarse)").matches || K.mobile;')
     patch(out/"player.js",'function resetStick() { sid = null; sv = { x: 0, y: 0 }; knob.style.transform = ""; }','function resetStick() { sid = null; sv = { x: 0, y: 0 }; knob.style.transform = ""; }\n    K.wildStick = () => ({ x: sv.x, y: sv.y });')
+    patch(out/"player.js","P.cam.yaw -= dx * .005; P.cam.pitch = Math.max(.05, Math.min(1.35, P.cam.pitch + dy * .004));","const cs = Number.isFinite(K.camSensitivity) ? K.camSensitivity : 1; P.cam.yaw -= dx * .005 * cs; P.cam.pitch = Math.max(.05, Math.min(1.35, P.cam.pitch + dy * .004 * cs));")
+    patch(out/"player.js","P.cam.yaw -= (t.clientX - o.x) * .006; P.cam.pitch = Math.max(.05, Math.min(1.35, P.cam.pitch + (t.clientY - o.y) * .004));","const cs = Number.isFinite(K.camSensitivity) ? K.camSensitivity : 1; P.cam.yaw -= (t.clientX - o.x) * .006 * cs; P.cam.pitch = Math.max(.05, Math.min(1.35, P.cam.pitch + (t.clientY - o.y) * .004 * cs));")
     patch(out/"world.js","(top - y0) / 3.8 * ws","(b.fl > 0 ? b.fl : (top - y0) / 3.8) * ws")
     patch(out/"world.js", "      let run = 0;\n", "      if (!b.periodModel) {\n      let run = 0;\n")
     patch(out/"world.js", "      let cx = 0, cz = 0;", "      } // custom visual only; retain collision registry\n      let cx = 0, cz = 0;")
@@ -100,7 +102,7 @@ def build(out,geo):
     for name in ("campus-style.js","campus-avatar.js","avatar-gltf-loader.js"):shutil.copy2(ROOT/"runtime/avatar"/name,out/name)
     shutil.copytree(ROOT/"runtime/avatar/avatar-assets",out/"avatar-assets")
     shutil.copy2(ROOT/"runtime/wild-avatar.js",out/"wild-avatar.js")
-    patch(out/"index.html",'<link rel="stylesheet" href="city.css">','<link rel="stylesheet" href="city.css"><link rel="stylesheet" href="wild-aaa-hud.css">')
+    patch(out/"index.html",'<link rel="stylesheet" href="city.css">','<link rel="stylesheet" href="city.css"><link rel="stylesheet" href="wild-aaa-hud.css"><link rel="stylesheet" href="wild-system-menu.css">')
     patch(out/"index.html",'<script src="city-main.js"></script>','<script src="wild-avatar.js"></script><script src="campus-style.js"></script><script src="avatar-gltf-loader.js"></script><script src="campus-avatar.js"></script><script src="vehicle-pose.js"></script><script src="etaverse-photo.js"></script><script src="world-photo.js"></script><script type="module" src="wild-content.mjs"></script>')
     patch(out/"index.html",'<a id="attr" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors (ODbL)</a>','<a id="attr" href="map-provenance.json">서울역사박물관 소장 / Map Warper / © OpenStreetMap contributors (ODbL) / Mapzen DEM</a>')
     patch(out/"city-main.js",'L("실제 지형을 불러오는 중","Loading real terrain")','L("실제 고도와 종로 지도 불러오는 중","Loading Jongno map and real DEM")')
@@ -133,9 +135,11 @@ def build(out,geo):
     patch(out/"city-runtime.js",'    const P=K.player;\\n    document.title='.replace("\\n","\n"),'    const P=K.player;\\n    K.addButton("b-history","1936",L("1936년 지도 / 현대 도로 미니맵 전환","Switch 1936 map / modern road minimap"),()=>{K.wildHistoricEnabled=K.wildHistoricEnabled===false;K.toast(K.wildHistoricEnabled?L("1936 지도 (보정 오차 미검증)","1936 map (registration unverified)"):L("현대 도로 참고","Modern road reference"));});\\n    document.title='.replace("\\n","\n"))
     # Active chapter waypoint on existing historical/modern minimap.
     patch(out/"city-runtime.js",'    if(destination){const [u,v]=xy(destination.local);','    const quest=K.wildQuestTarget?.();if(quest){const [u,v]=xy(quest);g.fillStyle="#bd792d";g.beginPath();g.arc(Math.max(6,Math.min(w-6,u)),Math.max(6,Math.min(h-6,v)),5,0,Math.PI*2);g.fill();}\\n    if(destination){const [u,v]=xy(destination.local);'.replace("\\n","\n"))
-    # Retain source-level smoke test; adapt only WILD-specific search and MIME type.
+    # Retain source-level smoke test; adapt only WILD-specific search, decluttered 6-Tab System Menu navigation, and MIME type.
     test=out/"smoke_wild.cjs";shutil.copy2(ENGINE/"smoke_city.cjs",test)
-    patch(test,'await page.waitForFunction(()=>window.__g?.cityPlacesReady&&window.__g?.renderer.info.render.calls>0,{},{timeout:90000});','await page.waitForFunction(()=>window.__g?.cityPlacesReady&&window.__g?.renderer.info.render.calls>0,{},{timeout:90000});\n if(await page.locator(\'[data-testid="btn-start"]\').isVisible()){await page.locator(\'[data-testid="btn-start"]\').click();await page.locator(\'[data-testid="title-screen"]\').waitFor({state:"hidden",timeout:15000});}\n await page.waitForFunction(()=>window.__GAME_QA__?.getState()?.render?.riggedAvatarCount>0,{},{timeout:30000});\n const qaPbr=await page.evaluate(()=>window.__GAME_QA__?.getState()?.render);assert(qaPbr&&qaPbr.pbrRealistic===true&&qaPbr.celShaded===false&&qaPbr.toneMapping==="ACESFilmic"&&qaPbr.riggedAvatarCount>0,JSON.stringify(qaPbr));')
+    patch(test,'await page.waitForFunction(()=>window.__g?.cityPlacesReady&&window.__g?.renderer.info.render.calls>0,{},{timeout:90000});','page.setDefaultTimeout(60000);\n await page.waitForFunction(()=>window.__g?.cityPlacesReady&&window.__g?.renderer.info.render.calls>0,{},{timeout:90000});\n if(await page.locator(\'[data-testid="btn-start"]\').isVisible()){await page.locator(\'[data-testid="btn-start"]\').click();await page.locator(\'[data-testid="title-screen"]\').waitFor({state:"hidden",timeout:15000});}\n const clickMenuTool=async(sel,tab)=>{if(!await page.locator(sel).isVisible()){if(!await page.locator("#wild-sysmenu").isVisible()){await page.locator(\'[data-testid="btn-menu"]\').click();await page.locator("#wild-sysmenu").waitFor({state:"visible",timeout:10000});}if(tab)await page.locator(\'[data-sys-tab="\'+tab+\'"]\').click();}await page.locator(sel).click();};\n await page.waitForFunction(()=>window.__GAME_QA__?.getState()?.render?.riggedAvatarCount>0,{},{timeout:30000});\n const qaPbr=await page.evaluate(()=>window.__GAME_QA__?.getState()?.render);assert(qaPbr&&qaPbr.pbrRealistic===true&&qaPbr.celShaded===false&&qaPbr.toneMapping==="ACESFilmic"&&qaPbr.riggedAvatarCount>0,JSON.stringify(qaPbr));')
+    patch(test,'await page.locator("#b-places").click();','await clickMenuTool("#b-places","worldmap");')
+    patch(test,'await page.locator("#b-clear").click();assert(await page.locator("#b-clear").isHidden());','await clickMenuTool("#b-clear","worldmap");assert(await page.locator("#b-clear").isHidden());if(await page.locator("#wild-sysmenu").isVisible()){await page.locator("#wild-sm-close").click();}')
     patch(test,'".html":"text/html",".js":"text/javascript"','".html":"text/html",".mjs":"text/javascript",".js":"text/javascript"')
     patch(test,'name==="mobile"?"Manggol":"망골"','name==="mobile"?"Umigwan":"우미관"')
     patch(test,'before.b>0&&before.h>100','before.b>=6&&before.h===6561')
@@ -143,14 +147,14 @@ def build(out,geo):
     patch(test,'".json":"application/json"','".json":"application/json",".png":"image/png"')
     patch(test,'const after=await page.evaluate(()=>window.__g.player.pos.toArray());','const geo=await page.evaluate(()=>{const k=window.__g;return {real:k.D.realTerrain,roads:k.D.r.length,range:Math.max(...k.D.hm.v)-Math.min(...k.D.hm.v),history:k.wildHistoricMap?.naturalWidth||0};});assert(geo.real&&geo.roads>=30&&geo.range>.5&&geo.history>0,JSON.stringify(geo));\n const after=await page.evaluate(()=>window.__g.player.pos.toArray());')
     guild_check="""await page.evaluate(()=>{const k=window.__g,p=k.wildGuild.sites.market;k.player.pos.set(p[0],k.hAt(...p),p[1]);k.player.clearInput();});
- await page.locator("#b-guild").click();
+ await clickMenuTool("#b-guild","quests");
  const ledger=page.locator("#wild-guild");await ledger.waitFor({state:"visible"});
  const buy=ledger.getByRole("button",{name:name==="mobile"?"Buy Cloth 5전":"구매 포목 5전",exact:true});
  await buy.click();await buy.click();
  await ledger.getByRole("button",{name:name==="mobile"?"Accept: Cloth delivery":"수락: 포목 운송",exact:true}).click();
  await ledger.getByRole("button",{name:name==="mobile"?"Close":"닫기",exact:true}).click();
  await page.evaluate(()=>{const k=window.__g,p=k.wildGuild.sites.hq;k.player.pos.set(p[0],k.hAt(...p),p[1]);k.player.clearInput();});
- await page.locator("#b-guild").click();
+ await clickMenuTool("#b-guild","quests");
  await ledger.getByRole("button",{name:name==="mobile"?"Complete job":"의뢰 완료",exact:true}).click();
  assert(await page.evaluate(()=>{const k=window.__g,s=k.wildGuild.state;return s.completed===1&&s.cash===40&&s.trust===2&&s.stock.cloth===0&&JSON.parse(localStorage.getItem("etaverse.wild-rpg.guild.v1")).completed===1&&k.wildGuild.visual.stalls>0&&k.wildGuild.visual.batches<=4;}));
  await ledger.getByRole("button",{name:name==="mobile"?"Close":"닫기",exact:true}).click();
@@ -164,7 +168,7 @@ def build(out,geo):
  """
     patch(test,'await page.screenshot({path:path.join(out,name+".png")});',atmosphere_check+'await page.screenshot({path:path.join(out,name+".png")});')
     story_check="""await page.evaluate(()=>{const k=window.__g,p=k.wildStory.sites.duhan;k.player.pos.set(p[0],k.hAt(...p),p[1]);k.player.clearInput();});
- await page.locator("#b-story").click();
+ await clickMenuTool("#b-story","quests");
  const chronicle=page.locator("#wild-story");
  await chronicle.locator("#role-runner").click();
  assert(await chronicle.locator("#story-close").count()===1,"Chronicle render incomplete after role selection");
@@ -172,7 +176,7 @@ def build(out,geo):
  assert(await page.evaluate(()=>{const k=window.__g,s=k.wildStory.state;return s.role==="runner"&&s.chapter===1&&s.xp>=35&&s.stats.agility===2&&JSON.parse(localStorage.getItem("etaverse.wild-rpg.story.v1")).chapter===1;}));
  await chronicle.locator("#story-close").click();
  await page.evaluate(()=>{const k=window.__g,p=k.wildStory.sites.theater;k.player.pos.set(p[0],k.hAt(...p),p[1]);k.player.clearInput();});
- await page.locator("#b-story").click();
+ await clickMenuTool("#b-story","quests");
  const staminaBefore=await page.evaluate(()=>window.__g.wildStory.state.stamina);
  await chronicle.locator("#repeat-bout").click();
  assert(await page.evaluate(before=>{const s=window.__g.wildStory.state,stored=JSON.parse(localStorage.getItem("etaverse.wild-rpg.story.v1"));return s.stamina===before-8&&stored.stamina===s.stamina;},staminaBefore),"Bout cost not committed immediately");
@@ -180,15 +184,15 @@ def build(out,geo):
  assert(await chronicle.locator("#move-guard").isVisible()||await chronicle.locator("#repeat-bout").isVisible());
  await chronicle.locator("#story-close").click();
  assert(!await chronicle.isVisible(),"Chronicle did not close");
- await page.locator("#b-story").click();
+ await clickMenuTool("#b-story","quests");
  assert(await chronicle.locator("#repeat-bout").isVisible(),"Abandoned bout remained active");
  await chronicle.locator("#story-close").click();
  await page.evaluate(()=>{const k=window.__g,p=k.wildStory.sites.park;k.player.pos.set(p[0],k.hAt(...p),p[1]);k.player.clearInput();});
- await page.locator("#b-story").click();
+ await clickMenuTool("#b-story","quests");
  await chronicle.locator("#event-paper-bout-0").click();
  await chronicle.locator("#paper-tap").click();
  await chronicle.locator("#story-close").click();
- await page.locator("#b-story").click();
+ await clickMenuTool("#b-story","quests");
  assert(await page.evaluate(()=>{const s=JSON.parse(localStorage.getItem("etaverse.wild-rpg.story.v1"));return s.paper.round===1&&s.paper.score===1;}),"Paper round not persisted");
  await chronicle.locator("#paper-edge").click();
  await chronicle.locator("#paper-power").click();
@@ -196,7 +200,7 @@ def build(out,geo):
  await chronicle.locator("#story-close").click();
  console.log(name,"chronicle role, choice, sparring cost, cancellation and paper game passed");
  // Actual dialog controls, with QA staging at the three existing world locations.
- const goBook=async site=>{await page.evaluate(site=>{const k=window.__g,p=k.wildStory.sites[site];k.player.pos.set(p[0],k.hAt(...p),p[1]);k.player.clearInput();},site);await page.locator("#b-story").click();};
+ const goBook=async site=>{await page.evaluate(site=>{const k=window.__g,p=k.wildStory.sites[site];k.player.pos.set(p[0],k.hAt(...p),p[1]);k.player.clearInput();},site);await clickMenuTool("#b-story","quests");};
  await goBook("market");assert(await chronicle.locator("#event-book-paper-0").count()===0,"Book route unlocked out of order");await chronicle.locator("#story-close").click();
  await goBook("theater");assert(await page.evaluate(()=>{const k=window.__g,a=k.wildStory.bookActors.teacher,m=k.scene.getObjectByName("wild-book-teacher");return a.site==="theater"&&a.visible&&m?.visible&&m.userData.wildNpc==="book-teacher"&&Math.hypot(k.player.pos.x-a.position[0],k.player.pos.z-a.position[2])<=4;}),"Teacher rig not present at theater");await chronicle.locator("#event-book-request-1").click();await chronicle.locator("#story-close").click();
  await goBook("market");assert(await page.evaluate(()=>{const a=window.__g.wildStory.bookActors;return !a.teacher.visible&&a.merchant.visible&&a.merchant.site==="market";}),"Book cast stage after request incorrect");await chronicle.locator("#event-book-paper-0").click();assert(await chronicle.locator('#story-cargo[data-kind="paper"]').isVisible(),"Paper cargo dialog label missing");await chronicle.locator("#story-close").click();
@@ -248,13 +252,13 @@ def build(out,geo):
  assert(await page.evaluate(()=>{const k=window.__g,a=k.wildStory.apprentice,p=k.wildQuestTarget();return a.visible&&a.site==="market"&&k.wildStory.printer.site==="market"&&k.scene.getObjectByName("wild-poster-apprentice")?.userData.wildNpc==="poster-apprentice"&&k.wildStory.state.trackedRoute==="printer"&&p[0]===a.position[0]&&p[1]===a.position[2];}),"Apprentice actor or tracked waypoint missing");
  await chronicle.locator("#story-close").click();
  await page.evaluate(()=>{const k=window.__g,p=k.wildStory.sites.market;k.player.pos.set(p[0],k.hAt(p[0],p[1]-4),p[1]-4);k.player.clearInput();});
- await page.locator("#b-story").click();
+ await clickMenuTool("#b-story","quests");
  assert(await chronicle.locator("#event-poster-apprentice-1").count()===0,"Apprentice contact allowed from too far");
  await chronicle.locator("#story-close").click();
  await goBook("market");
  await chronicle.locator("#story-close").click();
  await page.screenshot({path:path.join(out,name+"-apprentice-render.png")});
- await page.locator("#b-story").click();
+ await clickMenuTool("#b-story","quests");
  await chronicle.locator("#event-poster-apprentice-1").click();
  assert(await page.evaluate(()=>{const s=JSON.parse(localStorage.getItem("etaverse.wild-rpg.story.v1"));return s.events.includes("poster-apprentice")&&s.trackedRoute==="printer"&&!window.__g.wildStory.apprentice.visible&&window.__g.wildStory.cargo.kind==="posters";}),"Apprentice completion not saved");
  assert(await chronicle.locator("#event-poster-apprentice-1").count()===0,"Apprentice reward repeated");
@@ -264,7 +268,7 @@ def build(out,geo):
  await goBook("theater");await chronicle.locator("#event-poster-edition-1").click();
  assert(await page.evaluate(()=>{const k=window.__g,s=JSON.parse(localStorage.getItem("etaverse.wild-rpg.story.v1"));return s.events.includes("poster-edition")&&s.trackedRoute==="printer"&&k.wildStory.cargo.kind==="posters"&&k.wildStory.apprentice.site==="market";}),"New edition delivery not saved or cargo remained");
  assert(await chronicle.locator("#event-poster-edition-1").count()===0,"New edition reward repeated");await chronicle.locator("#story-close").click();
- await goBook("market");assert(await page.evaluate(()=>{const k=window.__g,a=k.wildStory.apprentice;return a.visible&&a.site==="market"&&Math.hypot(k.player.pos.x-a.position[0],k.player.pos.z-a.position[2])<=4&&k.wildStory.cargo.kind==="posters";}),"Distribution recipient or cargo missing");await chronicle.locator("#story-close").click();await page.screenshot({path:path.join(out,name+"-distribution-cargo.png")});await page.locator("#b-story").click();await chronicle.locator("#event-poster-distribute-1").click();
+ await goBook("market");assert(await page.evaluate(()=>{const k=window.__g,a=k.wildStory.apprentice;return a.visible&&a.site==="market"&&Math.hypot(k.player.pos.x-a.position[0],k.player.pos.z-a.position[2])<=4&&k.wildStory.cargo.kind==="posters";}),"Distribution recipient or cargo missing");await chronicle.locator("#story-close").click();await page.screenshot({path:path.join(out,name+"-distribution-cargo.png")});await clickMenuTool("#b-story","quests");await chronicle.locator("#event-poster-distribute-1").click();
  assert(await page.evaluate(()=>{const k=window.__g,s=JSON.parse(localStorage.getItem("etaverse.wild-rpg.story.v1"));return s.events.includes("poster-distribute")&&s.trackedRoute===null&&k.wildStory.cargo.kind===null&&!k.wildStory.cargo.visible&&!k.wildStory.apprentice.visible;}),"Market distribution not saved or cargo remained");
  assert(await chronicle.locator("#event-poster-distribute-1").count()===0,"Distribution reward repeated");await chronicle.locator("#story-close").click();
  await page.screenshot({path:path.join(out,name+"-printer-render.png")});
@@ -281,7 +285,7 @@ def build(out,geo):
     patch(test,'await page.screenshot({path:path.join(out,name+".png")});',story_check+'await page.screenshot({path:path.join(out,name+".png")});')
     fight_check="""await page.evaluate(()=>{const k=window.__g,p=k.wildStory.sites.theater;k.player.pos.set(p[0],k.hAt(...p),p[1]);k.player.clearInput();});
  assert(!await page.locator("#wild-fight-controls").isVisible(),"Arena controls leaked into free roam");
- await page.locator("#b-fight").click();await page.waitForFunction(()=>window.__g.wildFight.active);
+ await clickMenuTool("#b-fight","settings");await page.waitForFunction(()=>window.__g.wildFight.active);
  assert(await page.locator("#wild-fight-controls").isVisible(),"Arena controls missing");
  assert(await page.locator("#wild-fight-hud").isVisible());
  await page.waitForFunction(()=>window.__g.wildFight.state?.ready===0);
@@ -297,10 +301,10 @@ def build(out,geo):
  assert(await page.evaluate(()=>{const f=window.__g.wildFight.state;return Number.isFinite(f.attackYaw)&&f.actors.some(a=>a.id===f.committedTarget&&a.team===1);}),"Actual attack input did not commit an opposing target and heading");
  await page.locator("#fight-exit").click();assert(await page.evaluate(()=>!window.__g.wildFight.active&&window.__g.wildFight.lastResult==="forfeit"));
  assert(!await page.locator("#wild-fight-controls").isVisible(),"Arena controls remained after forfeit");
- await page.locator("#b-brawl").click();await page.waitForFunction(()=>window.__g.wildFight.state?.mode==="brawl");
+ await clickMenuTool("#b-brawl","settings");await page.waitForFunction(()=>window.__g.wildFight.state?.mode==="brawl");
  assert(await page.evaluate(()=>{const a=window.__g.wildFight.state.actors;return a.filter(x=>x.team===0).length===1&&a.filter(x=>x.team===1).length===2;}));
  await page.locator("#fight-exit").click();
- await page.locator("#b-team").click();await page.waitForFunction(()=>window.__g.wildFight.state?.mode==="team");
+ await clickMenuTool("#b-team","settings");await page.waitForFunction(()=>window.__g.wildFight.state?.mode==="team");
  assert(await page.evaluate(()=>{const a=window.__g.wildFight.state.actors;return a.filter(x=>x.team===0).length===3&&a.filter(x=>x.team===1).length===3&&new Set(a.filter(x=>x.team===1).map(x=>x.style)).size===3&&new Set(a.filter(x=>x.team===1).map(x=>x.name)).size===3&&new Set(a.filter(x=>x.team===1).map(x=>x.jacket)).size===3&&a.filter(x=>x.team===1).every(x=>/^[0-9a-f]{6}$/.test(x.jacket));}),"Team rivals must have three distinct original identities, combat styles and rendered body-material colors");
  await page.waitForFunction(()=>window.__g.wildFight.state?.ready===0);
  const prevTarget=await page.evaluate(()=>window.__g.wildFight.state.target);
@@ -313,8 +317,8 @@ def build(out,geo):
  assert(!await page.locator("#wild-fight-controls").isVisible());
  console.log(name,"shared duel, 1v2 and 3v3 controls, target switching and cleanup passed");
  await page.evaluate(()=>{const k=window.__g,p=k.wildGuild.sites.hq;k.player.pos.set(p[0],k.hAt(...p),p[1]);k.player.clearInput();});
- await page.locator("#b-story").click();await page.locator("#story-rest").click();await page.locator("#story-close").click();
- await page.locator("#b-guild").click();
+ await clickMenuTool("#b-story","quests");await page.locator("#story-rest").click();await page.locator("#story-close").click();
+ await clickMenuTool("#b-guild","quests");
  const factionLedger=page.locator("#wild-guild");
  await factionLedger.locator("#guild-recruit").click();await factionLedger.locator("#guild-recruit").click();
  await factionLedger.locator("#guild-train-0").click();
@@ -326,19 +330,19 @@ def build(out,geo):
  assert(await page.evaluate(()=>{const g=window.__g.wildGuild;return !window.__g.wildFight.active&&g.state.campaign===null&&g.state.cash===2&&g.state.factionWins===0;}),"Faction forfeit granted reward or left active ticket");
  console.log(name,"organization recruitment, training, real squad deployment and campaign cleanup passed");
  await page.evaluate(()=>{const k=window.__g,p=k.wildGuild.sites.hq;k.player.pos.set(p[0],k.hAt(...p),p[1]);k.player.clearInput();});
- await page.locator("#b-guild").click();
+ await clickMenuTool("#b-guild","quests");
  await factionLedger.locator("#guild-envoy-market").click();
  assert(await page.evaluate(()=>window.__g.wildGuild.envoyTarget==="market"));
  assert(await factionLedger.locator("#guild-envoy-pledge").isDisabled());
  await factionLedger.getByRole("button",{name:/닫기|Close/}).click();
  await page.evaluate(()=>{const k=window.__g,p=k.wildGuild.sites.market;k.player.pos.set(p[0],k.hAt(...p),p[1]);k.player.clearInput();});
- await page.locator("#b-guild").click();
+ await clickMenuTool("#b-guild","quests");
  await factionLedger.locator("#guild-envoy-pledge").click();
  assert(await page.evaluate(()=>window.__g.wildGuild.envoyTarget==="hq"&&JSON.parse(localStorage.getItem("etaverse.wild-rpg.guild.v1")).envoy.stage==="return"));
  assert(await factionLedger.locator("#guild-envoy-finish").isDisabled());
  await factionLedger.getByRole("button",{name:/닫기|Close/}).click();
  await page.evaluate(()=>{const k=window.__g,p=k.wildGuild.sites.hq;k.player.pos.set(p[0],k.hAt(...p),p[1]);k.player.clearInput();});
- await page.locator("#b-guild").click();
+ await clickMenuTool("#b-guild","quests");
  await factionLedger.locator("#guild-envoy-finish").click();
  assert(await page.evaluate(()=>{const s=window.__g.wildGuild.state;return s.accords.market&&s.envoy===null&&s.cash===8&&s.influence.market===10;}));
  assert(await factionLedger.locator("#guild-envoy-market").isDisabled());
@@ -349,7 +353,7 @@ def build(out,geo):
     npc_check="""const npc=await page.evaluate(()=>window.__g.wildNpcLife.actors.find(a=>a.id==="tea"));assert(npc&&npc.points.length>0);
  await page.evaluate(()=>{const k=window.__g,a=k.wildNpcLife.actors.find(a=>a.id==="tea");k.player.pos.set(a.position[0],k.hAt(a.position[0],a.position[2]),a.position[2]);k.player.clearInput();k.clock.setTime(8,0);});
  await page.waitForFunction(()=>window.__g.wildNpcLife.actors.find(a=>a.id==="tea").visible);
- await page.locator("#b-npc-talk").click();const npcDialog=page.locator("#wild-npc-chat");await npcDialog.waitFor({state:"visible"});
+ await clickMenuTool("#b-npc-talk","quests");const npcDialog=page.locator("#wild-npc-chat");await npcDialog.waitFor({state:"visible"});
  await npcDialog.locator("#npc-topic-0").click();const morning=await npcDialog.locator("#npc-reply").textContent();
  await page.evaluate(()=>window.__g.clock.setTime(20,0));await npcDialog.locator("#npc-topic-0").click();
  assert(morning!==await npcDialog.locator("#npc-reply").textContent(),"Time-dependent NPC reply did not change");
@@ -368,7 +372,7 @@ def build(out,geo):
  const visitMarketResident=async id=>{
   await page.evaluate(id=>{const k=window.__g,a=k.wildNpcLife.actors.find(a=>a.id===id);if(!a)throw Error("Missing market resident "+id);k.player.pos.set(a.position[0],k.hAt(a.position[0],a.position[2]),a.position[2]);k.player.clearInput();},id);
   await page.waitForFunction(id=>{const k=window.__g,a=k.wildNpcLife.actors.find(a=>a.id===id);return a.visible&&Math.hypot(k.player.pos.x-a.position[0],k.player.pos.z-a.position[2])<2;},id);
-  await page.locator("#b-npc-talk").click();await npcDialog.waitFor({state:"visible"});
+  await clickMenuTool("#b-npc-talk","quests");await npcDialog.waitFor({state:"visible"});
   assert((await npcDialog.locator("h2").textContent()).includes(id==="cloth"?"한복례":"이만복")||(await npcDialog.locator("h2").textContent()).includes(id==="cloth"?"Han Bok-rye":"Lee Man-bok"));
  };
  await visitMarketResident("cloth");await npcDialog.locator("#npc-market-errand").click();await npcDialog.locator("#npc-close").click();
@@ -393,16 +397,16 @@ def build(out,geo):
     patch(test,'await page.screenshot({path:path.join(out,name+".png")});',npc_check+'await page.screenshot({path:path.join(out,name+".png")});')
     shelter_check="""assert(await page.evaluate(()=>{const k=window.__g;return k.wildTerrain.vertices>10000&&k.D.horizon.v.length===6561&&!k.scene.getObjectByName("nature-mountains")&&k.wildShelter.actors.length===2;}),"Regional terrain or shelter absent");
  await page.evaluate(()=>{const k=window.__g,p=k.wildShelter.site;k.player.pos.set(p[0],k.hAt(...p),p[1]);k.player.clearInput();});
- await page.locator("#b-shelter").click();const sh=page.locator("#wild-shelter");await sh.locator("#shelter-meet").click();await sh.locator("#shelter-close").click();
+ await clickMenuTool("#b-shelter","quests");const sh=page.locator("#wild-shelter");await sh.locator("#shelter-meet").click();await sh.locator("#shelter-close").click();
  await page.evaluate(()=>{const k=window.__g,p=k.wildGuild.sites.market;k.player.pos.set(p[0],k.hAt(...p),p[1]);k.player.clearInput();});
- await page.locator("#b-shelter").click();await sh.locator("#shelter-collect").click();await sh.locator("#shelter-close").click();
+ await clickMenuTool("#b-shelter","quests");await sh.locator("#shelter-collect").click();await sh.locator("#shelter-close").click();
  await page.evaluate(()=>{const k=window.__g,p=k.wildShelter.site;k.player.pos.set(p[0],k.hAt(...p),p[1]);k.player.clearInput();});
- await page.locator("#b-shelter").click();await sh.locator("#shelter-repair").click();
+ await clickMenuTool("#b-shelter","quests");await sh.locator("#shelter-repair").click();
  assert(await page.evaluate(()=>JSON.parse(localStorage.getItem("etaverse.wild-rpg.shelter.v1")).stage===3));
  assert(await page.evaluate(()=>window.__g.wildShelter.outcome==="repair"),"Shelter repair not visible");
  await sh.locator("#shelter-close").click();
  await page.evaluate(()=>{const k=window.__g,p=k.wildShelter.helperSite;k.player.pos.set(p[0],k.hAt(...p),p[1]);k.player.clearInput();});
- await page.locator("#b-shelter").click();await sh.locator("#shelter-check").click();
+ await clickMenuTool("#b-shelter","quests");await sh.locator("#shelter-check").click();
  assert(await page.evaluate(()=>{const k=window.__g,s=JSON.parse(localStorage.getItem("etaverse.wild-rpg.shelter.v1"));return s.stage===4&&s.choice==="repair"&&k.wildShelter.outcome==="repair";}),"Shelter follow-up not saved");
  await sh.locator("#shelter-close").click();await page.screenshot({path:path.join(out,name+"-shelter.png")});
  assert(await page.evaluate(()=>window.__g.wildMusic.source.includes("Original")&&!window.__g.wildMusic.enabled));
@@ -457,7 +461,7 @@ def build(out,geo):
  await page.route(endpoint,async route=>{if(route.request().method()!=="POST"){await route.abort();return}posted.push(route.request().postDataJSON());await route.fulfill({status:200,contentType:"application/json",headers:{"Access-Control-Allow-Origin":"*"},body:JSON.stringify({id:987654321,del:"0123456789abcdef0123456789abcdef"})})});
  try {
   await page.evaluate(()=>{document.activeElement?.blur();const c=document.getElementById("card");if(c)c.hidden=true;});
-  if(name==="desktop")await page.keyboard.press("p");else await page.locator("#etav-photo-btn").click();
+  if(name==="desktop")await page.keyboard.press("p");else await clickMenuTool("#etav-photo-btn","settings");
   const d=page.locator("#etav-photo-dialog");await d.waitFor({state:"visible",timeout:30000});
   assert.equal(posted.length,0,"capturing must not publish automatically");
   assert(await d.locator("img").evaluate(im=>im.src.startsWith("data:image/jpeg;base64,")&&im.complete&&im.naturalWidth>0));

@@ -1,5 +1,39 @@
 # 야인시대 RPG: 1938 경성 종로 — 개발 일지 (`DEVLOG.md`)
 
+## Day 2 / M2 (2026-12-06) — 1938 핵심 실내 PBR 3종 · 용과 같이급 프리즈-프레임 컷신 · 슬랩스틱 물리 · 1대다 난투 · 버전 저장
+
+### 신규 구현 모듈
+- **F16 — 1938 경성 핵심 3대 실내 PBR (`runtime/wild-interiors.mjs`)**:
+  - **우미관 로비/상영관 (`umigwan_interior`)**: 헤링본 오크 파케 바닥 + 금테 크림슨 벨벳 러너, 호두나무 웨인스코팅, 극장 4열 좌석, 1938 무성영화 은막(`"1938 우미관 대활극 · 경성의 밤"`) + 반투명 영사기 빔 콘 + 미세 플리커, 1938 영화 포스터 4점, 매표소, 리깅 Quaternius GLB NPC(`김두한`, `우미관 지배인`).
+  - **종로 원조 국밥집 (`gukbap_interior`)**: 국밥 골목(`-60, 21.49, 137`) 실외 한옥 점포 신설 + 실내 소나무 마루/서까래/역광 창호지/차림표 붓글씨 + 아궁이 불빛·주철 **가마솥**·상승 김 파티클·뚝배기 상차림·청사초롱, 리깅 NPC(`국밥집 주모` 체력·기력 100% 회복 + `"크으~!"`, `종로 단골`).
+  - **화신백화점 아르데코 로비 (`hwashin_interior`)**: 고반사 PMREM 체커보드 대리석 바닥(`MeshPhysicalMaterial` clearcoat), 황동 주두 대리석 기둥 8주, 크림슨 러너·황동 논슬립 중앙 대계단 & 메자닌, 경성 명물 황동 승강기 뱅크(반원형 층수 다이얼), 마호가니·유리 진열장, 대형 샹들리에, 리깅 NPC(`화신 지배인`, `경성 모던걸`).
+  - 최초 진입 시 지연 생성(lazy build)으로 실외 부팅 GPU 부하 최소화, `[E]` 출입문 & `[data-testid="interior-banner"]` 클릭 나가기, `Object.hasOwn` 프로토타입 키 차단, `groundY + 42m` 배치로 실내 전 NPC Quaternius GLB 리깅 자동 적용.
+- **F05 — 용과 같이급 코믹 프리즈-프레임 컷신 디렉터 (`runtime/wild-cutscene.mjs` + CSS)**:
+  - 5대 정규 컷신(`intro_jongno`, `four_dollars_clash`, `dramatic_shock`, `boss_intro`, `boss_ko`, 각 2~3비트) + 동기식 프리즈-프레임 줌/더치틸트(`±0.085 rad`)/저시야각(`38–41°`), 레터박스 바, 붓글씨 타이틀 스플래시, Web Audio 타자기 SFX, `Space`/`Enter` 1클릭 진행 & `Esc` 건너뛰기, 컷신 중 HUD 깔끔히 숨김, `#wild-menu-drawer` 명장면 재감상 메뉴.
+- **F06 — 과장된 슬랩스틱 물리 · 히트스톱 · 카메라 펀치 · 한국어 의성어 (`runtime/wild-slapstick.mjs`)**:
+  - 포물선 넉백·회전 텀블·지면 바운스·벽 반사·볼링핀 도미노 연쇄 넉다운, 45–110ms 히트스톱, 이차 트라우마 카메라 펀치(종료 시 FOV 복원, `P.pos` 불변), `[data-testid="onomatopoeia-layer"]` 한국어 타격 의성어(`"퍽!"`, `"콰앙!"`, `"사딸라!"`, `"우미관 펀치!"`, `"어이쿠!"`, `"저스트 가드!"`) + 단조 증가 카운터, 음소거/일시중지 안전 프로시저럴 Web Audio SFX(`K.wildSfx`).
+- **F17 — 우미관·종로 1대다 주먹 난투 (`gameplay/brawl-state.mjs`, `runtime/wild-brawl.mjs`)**:
+  - `gameplay/fight-state.mjs` 100% 호환 확장, 우미관 광장 4인 리깅 건달 패거리(평화 시 대기, `J`/`K`/터치 공격 시 교전), 3연타 콤보(`KeyJ`), 어퍼컷/기백 100% `"우미관 회오리 어퍼!"` 360° 필살기(`KeyK`), 저스트 가드(`KeyG`), 점프 회피(`Space`), `D→C→B→A→S→전설` 콤보 HUD(`#wild-combo-hud`).
+- **F08 & QA/HUD 하드닝 (`runtime/wild-save.mjs`, `runtime/wild-qa.mjs`, `runtime/wild-pbr.mjs`, `runtime/wild-aaa-hud.{mjs,css}`)**:
+  - `localStorage['etaverse.wild-rpg.v4']` 버전 4 저장 + 손상 JSON 무오류 자동 복구, `window.__GAME_QA__` 9대 메서드 완비 + `Object.hasOwn`/`Number.isFinite` 가드, `tapgol`/`wongaksa` 최근접 구역 판정, 동기식 오디오 토글 레이스 제거, 모바일 `390×844` 실내 배너(`top: 158px`) 및 가로 `844×390` 반응형 레이아웃 완비.
+
+- **Iteration 2 적대적 하드닝 (`chal1_m2_iter1` 6대 결함 + 감사자 참고사항 전수 해결)**:
+  - 프로토타입 상속 속성 누수 차단(`Object.hasOwn`): `wild-qa.mjs`(`validateProgressDelta`), `wild-save.mjs`(`sanitizeSave`, `addProgress`), `wild-pbr.mjs`(`classifyScenePBR` `THREE[key]` 조회).
+  - `wild-slapstick.mjs`: 코너 벽 반사 폭주 상한(`MAX_WALL_BOUNCES = 3`, `horizSpeed > 0.6`, `spinX/Z ∈ [-18, 18]`, 끼임 시 `vx=vz=0` 및 `vy` 부스트 차단으로 안전 착지), `launchBody` `null`/`NaN`/`Infinity`/오버플로 벡터 안전 폴백(`(0, 1)`), `resolveDominoCollisions` 비유한 속도/좌표 전염 차단, `onFrame` `Number.isFinite(dt)` 가드, `resetShake()` 노출.
+  - `wild-save.mjs`: `window.localStorage` getter `SecurityError` `try/catch` 보호 및 `addProgress(null)`/`Array` 안전 거부.
+  - `wild-interiors.mjs`: `isPointInsideWalkable` 비유한/역전 `bounds` 거부 및 잘못된 `colliders` 항목 안전 스킵, `resolveInteriorDoorway` 비정상 `defs`/`exteriorDoor`/`triggerRadius` 및 프로토타입 상속 차단.
+  - `wild-cutscene.mjs`: 컷신 `trigger()`에서 `savedCamera` 스냅샷 직전 `K.wildSlapstick?.resetShake?.()` 호출로 슬랩스틱 쉐이크 중 컷신 진입 시 카메라 FOV 누수 제거(`60°` 완전 복원).
+  - `wild-pbr.mjs` + `wild-qa.mjs`: `classifyScenePBR` 조상 `visible === false` 실가시성 체크 및 `K.scene?.traverse` 존재 시 `cls.riggedAvatarRoots` 직접 반영.
+  - `tests/wild-m2-systems.test.mjs`에 6대 결함 및 조상 가시성 회귀 테스트 추가.
+
+### Day 2 (M2) 검증 결과
+- **오프라인 단위 테스트 (11/11 통과)**: `tests/geography.test.py` + `tests/{assets,guild,story,npc-life,shelter-terrain,fight,rickshaw,period-materials,wild-pbr-qa,wild-m2-systems}.test.mjs` 전부 통과.
+- **빌드 & 구문 검사**: `python3 runtime/build_wild.py _site /tmp/wild-geography` → `18` SHA-1 고정 엔진 블롭 무결성 확인, `176` 건물; `_site/*.js`, `_site/*.mjs`, `_site/smoke_wild.cjs` `node --check` & `qa_browser.py` `py_compile` 0 errors.
+- **실브라우저 Chromium SwiftShader QA (`scripts/qa_browser.py`)**: Desktop(`1280×720`) + Mobile(`390×844`) 11장 PNG 전부 통과 & `view_file` 육안 감사 완료 (`01-title` `33.55` ~ `08-interior-hwashin` `68.21`, `09-cutscene-freeze` `57.63`, `10-brawl-slapstick` `55.80`, `11-interior-mobile` `53.62`).
+- **독립 Opaque-Box E2E Suite (`comedy-rpg-e2e/runner.py`)**: M2 범위 **25/25 PASS (100%)** — Tier 1 `14/14`, Tier 2 `9/9`, Tier 3 `2/2`.
+
+---
+
 ## Priority #0 (2026-12-06) — 기존 1938 종로 WORLD 복원 + Photorealistic PBR Wave 1 + 1938 누아르 AAA HUD + Green CI
 
 ### 아키텍처 전환 및 복원

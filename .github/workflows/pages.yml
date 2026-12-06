@@ -56,6 +56,7 @@ jobs:
           node tests/rickshaw.test.mjs
           node tests/period-materials.test.mjs
           node tests/wild-pbr-qa.test.mjs
+          node tests/wild-m2-systems.test.mjs
           if [ ! -f "$RUNNER_TEMP/wild-geography/geography.json" ]; then
             rm -rf "$RUNNER_TEMP/wild-geography"
             python runtime/acquire_geography.py "$RUNNER_TEMP/wild-geography"

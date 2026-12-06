@@ -8,9 +8,11 @@
 ## 조작법 / Controls
 
 - **이동 (Move)**: `WASD` / 방향키 (모바일: 좌측 가상 조이스틱)
-- **달리기 / 점프 (Sprint / Jump)**: `Shift` / `Space` (모바일: `점프` 버튼)
-- **대화 / 인력거 / 상호작용 (Interact)**: `E` (모바일: `대화` 버튼)
+- **달리기 / 점프·회피 (Sprint / Jump & Evade)**: `Shift` / `Space` (모바일: `점프` 버튼)
+- **대화 / 실내 진입·퇴장 / 인력거 (Interact & Enter Venues)**: `E` (우미관 로비·종로 국밥집·화신백화점 로비 출입, 모바일: `대화` 버튼)
+- **종로 1대다 거리 난투 (Open-Zone Brawl)**: `J` 3연타 콤보 · `K` 어퍼컷 / 기백 100% `"우미관 회오리 어퍼!"` · `G` 저스트 가드 · `Space` 회피 (모바일: `주먹` / `필살` 버튼)
 - **실시간 연무 (Sparring Arena)**: `F` 주먹 · `R` 강타 · `G` 가드 · `Q` 회피 · `T` 필살기 · `Tab` 대상 전환 (하단 누아르 도크 `1:1` / `1:2` / `3:3` 버튼)
+- **명장면 컷신 (Cutscene Theater)**: `Space`/`Enter` 다음 대사 · `Esc` 건너뛰기 (우측 상단 `메뉴` 드로어에서 5대 명장면 재감상)
 - **카메라 회전 (Orbit Camera)**: 마우스 드래그 / 휠 확대·축소 (모바일: 화면 드래그 / 핀치 줌)
 - **배경음악 전환 (Audio Toggle)**: `M` 또는 우측 상단 `음향` 버튼 (사용자 클릭 후 재생)
 - **메뉴 / 지도 전환 / 옷장 / 사진 (Menu & Tools)**: `Esc` 또는 우측 상단 `메뉴` 버튼 · `P` 사진 촬영
@@ -18,9 +20,9 @@
 ## 로컬 빌드 · 단위 테스트 · 실브라우저 QA / Build, Test & QA
 
 ```bash
-# 1. 오프라인 단위 테스트 (10개 스위트)
+# 1. 오프라인 단위 테스트 (11개 스위트)
 python3 tests/geography.test.py
-for t in assets guild story npc-life shelter-terrain fight rickshaw period-materials wild-pbr-qa; do
+for t in assets guild story npc-life shelter-terrain fight rickshaw period-materials wild-pbr-qa wild-m2-systems; do
   node "tests/$t.test.mjs"
 done
 

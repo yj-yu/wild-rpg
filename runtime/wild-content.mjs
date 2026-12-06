@@ -21,7 +21,13 @@ import {buildRailMeshes,createTramMotion} from './graphics/tram-rails.mjs';
 import {buildOverheadWire} from './graphics/tram-overhead.mjs';
 import {installWildPBR} from './wild-pbr.mjs';
 import {installWildAAAHud} from './wild-aaa-hud.mjs';
+import {installWildSave} from './wild-save.mjs';
+import {installWildInteriors} from './wild-interiors.mjs';
+import {installWildSlapstick} from './wild-slapstick.mjs';
+import {installWildBrawl} from './wild-brawl.mjs';
+import {installWildCutscene} from './wild-cutscene.mjs';
 import {installWildQA} from './wild-qa.mjs';
+import {installWildSystemMenu} from './wild-system-menu.mjs';
 const K=window.KRPG;
 const historicalMap=new Image();historicalMap.src='./historical-reference.png';try{await historicalMap.decode();}catch(e){document.getElementById('loadmsg').textContent='1936 지도 로딩 실패 / Historical map failed to load';throw e;}K.wildHistoricMap=historicalMap;K.wildHistoricEnabled=true;
 K.onBuilt(()=>{
@@ -43,7 +49,10 @@ K.onBuilt(()=>{
 
  function closestPerson(){let nearest=null,d=Infinity;for(const person of people){const q=Math.hypot(player.position.x-person.g.position.x,player.position.z-person.g.position.z);if(q<d){d=q;nearest=person}}return {nearest,d}}
  function updatePeople(dt){for(const [i,n] of people.entries()){const dx=player.position.x-n.g.position.x,dz=player.position.z-n.g.position.z,d=Math.hypot(dx,dz);const yaw=d<12?Math.atan2(dx,dz):i===1?0:Math.PI,delta=Math.atan2(Math.sin(yaw-n.g.rotation.y),Math.cos(yaw-n.g.rotation.y));n.g.rotation.y+=delta*Math.min(1,dt*6);}
- if(K.wildFight?.active){goal.hidden=true;return;}
+ if(K.wildFight?.active||K.wildCutscene?.active){goal.hidden=true;return;}
+ const interiorPrompt=K.wildInteriors?.prompt;
+ if(interiorPrompt){goal.hidden=false;goal.textContent=interiorPrompt;return;}
+ if(K.inside){goal.hidden=true;return;}
  if(K.wildRickshaw?.active){goal.hidden=false;goal.textContent='인력거 운행 / Rickshaw — WASD / E 내리기 Exit';return;}
  if(K.wildRickshaw?.nearest?.distance<3.6){goal.hidden=false;goal.textContent=K.wildRickshaw.nearest.id==='rival'?'E 라이벌 인력거 인수 / Take rival cart (fictional)':'E 인력거 운행 / Drive rickshaw';return;}
  const bookPrompt=K.wildStory?.bookPrompt(),residentPrompt=K.wildNpcLife?.prompt;
@@ -58,7 +67,7 @@ K.onBuilt(()=>{
  const shelter=installShelter(K,guild);
  const horizon=buildHorizon(K);K.wildTerrain={vertices:horizon.vertices,range:horizon.range,source:horizon.source};
  installWildMusic(K);
- K.wildTalk=()=>fight.active||rickshaws.interact()||story.interact()||shelter.interact()||npcLife.interactResidents()||npcLife.interactNamed()||guild.interact();
+ K.wildTalk=()=>fight.active||rickshaws.interact()||!!K.wildInteriors?.interact()||story.interact()||shelter.interact()||npcLife.interactResidents()||npcLife.interactNamed()||guild.interact();
  // Keep collision in the template's building footprints; add only facade details, not a second shell.
  const source=buildHwashinComplex(),facade=buildPartMeshes(THREE,{...source,parts:source.parts.filter(p=>!['shell','east-shell'].includes(p.id))});
  const [hx,hz]=placement.hwasin;facade.position.set(hx,K.hAt(hx,hz),hz);scene.add(facade);
@@ -88,9 +97,15 @@ K.onBuilt(()=>{
  const surfaces=installPeriodSurfaces(THREE,scene),lighting=installPeriodLights(K,[[ux,uz,front],[ds.c[0],ds.c[1],ds.c[1]-15.58]]);
  K.wildAtmosphere={surfaces,lighting};
  K.wildContent={characters:people.length,facadeParts:facade.userData.partCount,tramParts:tram.userData.partCount,bosingak:pavilion.userData.verified,pagoda:{standingTiers:pagodaSource.standingTiers,batches:pagoda.userData.batchCount},danseongsa:{parts:dsModel.userData.partCount,batches:dsModel.userData.batchCount,documentedEarlierStoreys:dsSource.documentedEarlierStoreys},umigwan:{parts:umigwanModel.userData.partCount,batches:umigwanModel.userData.batchCount,documentedEarlierStoreys:umigwanSource.documentedEarlierStoreys},tapgolPavilion:parkPavilion.userData,rails:rails.userData,overhead:overhead.userData,layout:'site-anchored historical preview'};
+ installWildSave(K);
  installWildPBR(K);
  installWildAAAHud(K);
+ installWildInteriors(K);
+ installWildSlapstick(K);
+ installWildBrawl(K);
+ installWildCutscene(K);
  installWildQA(K);
- K.onFrame(dt=>{time+=Math.min(dt,.1);updatePeople(Math.min(dt,.1));tramPose(time);});
+ installWildSystemMenu(K);
+ K.onFrame(dt=>{time+=Math.min(dt,.1);updatePeople(Math.min(dt,.1));if(!K.inside)tramPose(time);});
 });
 await import('./city-main.js');

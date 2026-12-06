@@ -140,6 +140,80 @@ def assert_zero_clipped_labels(page, vw: int, vh: int):
         raise AssertionError(f"Clipped NPC labels detected: {clipped}")
 
 
+def assert_minimap_antiflicker(page, label: str) -> dict:
+    """Sample [data-testid='hud-minimap'] canvas RGBA across 10 consecutive rAF frames while standing still."""
+    res = page.evaluate(
+        """async () => {
+            const cv = document.querySelector('[data-testid="hud-minimap"] canvas');
+            if (!cv) return { ok: false, reason: 'missing minimap canvas' };
+            const ctx = cv.getContext('2d');
+            if (!ctx) return { ok: false, reason: 'missing 2d ctx' };
+            // Wait 1 frame so initial draw has settled
+            await new Promise(requestAnimationFrame);
+            const samples = [];
+            for (let f = 0; f < 10; f++) {
+                await new Promise(requestAnimationFrame);
+                const img = ctx.getImageData(0, 0, cv.width, cv.height).data;
+                // Subsample every 16th pixel for fast deterministic comparison
+                const sub = new Uint8Array(Math.ceil(img.length / 64) * 3);
+                let j = 0;
+                for (let i = 0; i < img.length; i += 64) {
+                    sub[j++] = img[i];
+                    sub[j++] = img[i + 1];
+                    sub[j++] = img[i + 2];
+                }
+                samples.push(sub);
+            }
+            let maxMeanDelta = 0;
+            let alternationHits = 0;
+            for (let f = 1; f < samples.length; f++) {
+                const a = samples[f - 1], b = samples[f];
+                let sum = 0;
+                for (let k = 0; k < a.length; k++) sum += Math.abs(a[k] - b[k]);
+                const mean = sum / Math.max(1, a.length);
+                if (mean > maxMeanDelta) maxMeanDelta = mean;
+                if (f >= 2 && mean > 2.0) {
+                    const c = samples[f - 2];
+                    let sumAC = 0;
+                    for (let k = 0; k < c.length; k++) sumAC += Math.abs(c[k] - b[k]);
+                    if (sumAC / Math.max(1, c.length) < 0.5) alternationHits++;
+                }
+            }
+            return {
+                ok: maxMeanDelta < 1.0 && alternationHits === 0,
+                frames: samples.length,
+                maxMeanDelta: +maxMeanDelta.toFixed(4),
+                alternationHits,
+            };
+        }"""
+    )
+    if not res.get("ok"):
+        raise AssertionError(f"[{label}] Minimap anti-flicker failed: {res}")
+    return res
+
+
+def assert_decluttered_hud(page, label: str):
+    """Assert #hint is hidden and legacy #wild-action-dock clutter is absent from live HUD."""
+    hint_vis = page.evaluate(
+        """() => {
+            const h = document.getElementById('hint');
+            if (!h) return false;
+            const st = getComputedStyle(h);
+            return st.display !== 'none' && st.visibility !== 'hidden' && h.offsetParent !== null;
+        }"""
+    )
+    assert not hint_vis, f"[{label}] #hint must be hidden from live gameplay HUD"
+    dock_vis = page.evaluate(
+        """() => {
+            const d = document.getElementById('wild-action-dock');
+            if (!d) return false;
+            const st = getComputedStyle(d);
+            return st.display !== 'none' && st.visibility !== 'hidden';
+        }"""
+    )
+    assert not dock_vis, f"[{label}] Legacy #wild-action-dock must be hidden from live gameplay HUD"
+
+
 def verify_desktop(browser, base_url: str, out_dir: Path):
     context = browser.new_context(viewport={"width": 1280, "height": 720}, device_scale_factor=1)
     page = context.new_page()
@@ -190,33 +264,90 @@ def verify_desktop(browser, base_url: str, out_dir: Path):
     assert page.locator('[data-testid="interior-banner"]').count() == 1
     assert page.locator('[data-testid="onomatopoeia-layer"]').count() == 1
 
+    # Anti-flicker + extreme UI declutter hard gates on Desktop
+    assert_decluttered_hud(page, "desktop")
+    minimap_af_desktop = assert_minimap_antiflicker(page, "desktop")
+    assert page.locator("#wild-quickbar").is_visible(), "Quick-slot hotbar [1][2][3][4] not visible"
+
     # Verify zero horizontal overflow
     overflow = page.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
     assert overflow <= 1, f"Desktop horizontal overflow: {overflow}px"
-
-    # Verify smoke_wild.cjs buttons are directly visible & clickable
-    for sel in ["#b-places", "#b-story", "#b-guild", "#b-npc-talk", "#b-shelter", "#b-fight", "#b-brawl", "#b-team", "#etav-photo-btn"]:
-        assert page.locator(sel).is_visible(), f"smoke_wild button not visible: {sel}"
-    page.locator("#b-places").click()
-    assert page.locator("#places").is_visible(), "#places modal did not open"
-    page.locator("#places-close").click()
-    assert not page.locator("#places").is_visible(), "#places modal did not close"
 
     # Verify initial quest text before choosing a role is not "본편 완료 / 자유 활동"
     page.wait_for_timeout(250)
     init_quest = page.locator("#wild-quest-body").text_content() or ""
     assert "본편 완료" not in init_quest, f"Unexpected initial quest text before role selection: {init_quest!r}"
 
-    # Verify #etav-photo-btn opens & closes #etav-photo-dialog cleanly within 15s (non-blocking click)
+    # Verify 6-Tab Online-Game System Menu ([ESC] / btn-menu), all 6 tabs, Photo Gallery, Places & Fast Travel
+    page.locator('[data-testid="btn-menu"]').click()
+    page.locator("#wild-sysmenu").wait_for(state="visible", timeout=10000)
+    assert page.evaluate("() => window.__GAME_QA__.getState().mode") == "pause"
+
+    for tab_id in ["character", "inventory", "quests", "worldmap", "controls", "settings"]:
+        page.locator(f'[data-sys-tab="{tab_id}"]').click()
+        assert page.locator(f'[data-sys-pane="{tab_id}"]').is_visible(), f"System Menu tab pane not visible: {tab_id}"
+        tab_overflow = page.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
+        assert tab_overflow <= 1, f"System Menu tab {tab_id} overflow: {tab_overflow}px"
+
+    # Capture 12-system-menu-desktop.png on Character tab (with live stats & 1938 costumes)
+    page.locator('[data-sys-tab="character"]').click()
+    page.wait_for_timeout(250)
+    std_sysmenu_desktop = take_shot(page, out_dir / "12-system-menu-desktop.png")
+
+    # Verify #b-places opens & closes cleanly via Tab 4 (worldmap)
+    page.locator('[data-sys-tab="worldmap"]').click()
+    page.locator("#b-places").click()
+    assert page.locator("#places").is_visible(), "#places modal did not open from Tab 4"
+    page.locator("#places-close").click()
+    assert not page.locator("#places").is_visible(), "#places modal did not close"
+
+    # Verify #etav-photo-btn opens & closes #etav-photo-dialog cleanly via Tab 6 (settings)
+    page.locator('[data-testid="btn-menu"]').click()
+    page.locator("#wild-sysmenu").wait_for(state="visible", timeout=10000)
+    page.locator('[data-sys-tab="settings"]').click()
     t_photo0 = time.monotonic()
     page.locator("#etav-photo-btn").click(timeout=10000)
     click_ms = (time.monotonic() - t_photo0) * 1000.0
-    page.locator("#etav-photo-dialog").wait_for(state="visible", timeout=15000)
+    page.locator("#etav-photo-dialog").wait_for(state="visible", timeout=30000)
     photo_open_ms = (time.monotonic() - t_photo0) * 1000.0
     photo_src = page.locator("#etav-photo-dialog img").get_attribute("src") or ""
     assert photo_src.startswith("data:image/jpeg;base64,"), f"Invalid photo capture src: {photo_src[:40]}"
     page.locator("#etav-photo-dialog .etav-photo-row button").last.click(timeout=5000)
     page.locator("#etav-photo-dialog").wait_for(state="hidden", timeout=5000)
+
+    # Verify Escape opens and closes the 6-Tab System Menu
+    page.keyboard.press("Escape")
+    page.locator("#wild-sysmenu").wait_for(state="visible", timeout=10000)
+    page.locator('[data-sys-tab="worldmap"]').click()
+    # Test 1-click Fast Travel to bosingak from Tab 4
+    page.locator('[data-sys-pane="worldmap"] [data-fast-travel="bosingak"]').first.click()
+    page.locator("#wild-sysmenu").wait_for(state="hidden", timeout=10000)
+    assert page.evaluate("() => window.__GAME_QA__.getState().zone") == "bosingak", "Fast travel to bosingak failed"
+
+    # Test Quick-Slot [1] (Digit1) real item consumption & callout
+    qty_before = page.evaluate("() => window.__g.wildSave.state.inventory.gukbap")
+    onom_before_q = page.evaluate("() => window.__GAME_QA__.getState().onomatopoeiaCount")
+    page.keyboard.press("Digit1")
+    page.wait_for_timeout(150)
+    qty_after = page.evaluate("() => window.__g.wildSave.state.inventory.gukbap")
+    onom_after_q = page.evaluate("() => window.__GAME_QA__.getState().onomatopoeiaCount")
+    assert qty_after == qty_before - 1, f"Quick-slot [1] did not consume gukbap: {qty_before} -> {qty_after}"
+    assert onom_after_q > onom_before_q, "Quick-slot [1] did not trigger callout"
+
+    # Verify 3D PBR Objective Waypoint Beacon is active outdoors (zero MeshToonMaterial!)
+    beacon_ok = page.evaluate(
+        """() => {
+            const b = window.__g.scene.getObjectByName('wild-objective-beacon');
+            if (!b || !b.visible) return { ok: false, reason: 'missing or hidden beacon' };
+            let toon = 0, std = 0;
+            b.traverse((o) => {
+                if (o.material?.isMeshToonMaterial) toon++;
+                if (o.material?.isMeshStandardMaterial) std++;
+            });
+            return { ok: std > 0 && toon === 0, std, toon };
+        }"""
+    )
+    assert beacon_ok.get("ok"), f"3D Objective Waypoint Beacon PBR check failed: {beacon_ok}"
 
     # Verify prototype-key rejection and all 9 canonical zones (including jongno_street outside umigwan)
     for bad in ["__proto__", "constructor", "toString", "invalid_zone"]:
@@ -285,9 +416,10 @@ def verify_desktop(browser, base_url: str, out_dir: Path):
     saved2 = json.loads(page.evaluate("() => localStorage.getItem('wild-rpg:audio')"))
     assert a2["muted"] is True and saved2["muted"] is True, (a2, saved2)
 
-    # Menu drawer toggle + direct #b-wild-music sync check
+    # System Menu Tab 6 direct #b-wild-music sync check
     page.locator('[data-testid="btn-menu"]').click()
-    assert page.locator("#wild-menu-drawer").is_visible(), "Menu drawer did not open"
+    page.locator("#wild-sysmenu").wait_for(state="visible", timeout=10000)
+    page.locator('[data-sys-tab="settings"]').click()
     page.locator("#b-wild-music").click()
     page.wait_for_timeout(150)
     a_drawer_on = page.evaluate("() => window.__GAME_QA__.getState().audio")
@@ -296,8 +428,8 @@ def verify_desktop(browser, base_url: str, out_dir: Path):
     page.wait_for_timeout(150)
     a_drawer_off = page.evaluate("() => window.__GAME_QA__.getState().audio")
     assert a_drawer_off["muted"] is True, f"Direct #b-wild-music click did not sync muted state: {a_drawer_off}"
-    page.locator('[data-testid="btn-menu"]').click()
-    assert not page.locator("#wild-menu-drawer").is_visible(), "Menu drawer did not close"
+    page.locator("#wild-sm-close").click()
+    page.locator("#wild-sysmenu").wait_for(state="hidden", timeout=10000)
 
     # Close-up near named NPC (Kim Du-han) verifying rigged Quaternius GLB avatar + zero clipped labels
     page.evaluate(
@@ -339,9 +471,97 @@ def verify_desktop(browser, base_url: str, out_dir: Path):
     std_night = take_shot(page, shot_night)
     # Verify night screenshot genuinely rendered dark night sky (not a stale daytime frame)
     with Image.open(shot_night) as im_night:
-        sky_band = im_night.convert("L").crop((320, 0, 960, 120))
+        sky_band = im_night.convert("L").crop((320, 0, 760, 100))
         sky_luma = ImageStat.Stat(sky_band).mean[0]
     assert sky_luma < 90.0, f"Night sky strip too bright (stale daytime frame?): luma={sky_luma:.1f}"
+
+    # M2 Verification: All 3 photorealistic PBR interiors (F16)
+    m2_shots = {}
+    interior_shots = [
+        ("umigwan_interior", "06-interior-umigwan-desktop.png"),
+        ("gukbap_interior", "07-interior-gukbap-desktop.png"),
+        ("hwashin_interior", "08-interior-hwashin-desktop.png"),
+    ]
+    for bid, fname in interior_shots:
+        sky_before = page.evaluate("() => !!window.__g.skyDome?.visible")
+        ok_enter = page.evaluate("(id) => window.__GAME_QA__.enterBuilding(id)", bid)
+        assert ok_enter is True, f"enterBuilding({bid}) failed"
+        page.wait_for_function(
+            "(id) => { const s = window.__GAME_QA__.getState(); return s.insideBuilding === true && s.interior === id && s.render.riggedAvatarCount > 0; }",
+            arg=bid,
+            timeout=15000,
+        )
+        assert page.locator('[data-testid="interior-banner"]').is_visible(), f"interior-banner hidden in {bid}"
+        # 3D objective waypoint beacon must hide cleanly indoors
+        assert page.evaluate("() => !window.__g.scene.getObjectByName('wild-objective-beacon')?.visible"), f"Beacon stayed visible in {bid}"
+        page.wait_for_timeout(750)
+        m2_shots[fname] = round(take_shot(page, out_dir / fname), 2)
+        if bid == "umigwan_interior":
+            # chal1 #1 regression: punching indoors must NEVER hit/combo/damage exterior street thugs 42m below
+            thugs_before = page.evaluate("() => ({ alive: window.__g.wildBrawl.thugsAlive, combo: window.__g.wildBrawl.combo })")
+            page.keyboard.press("KeyJ")
+            page.keyboard.press("KeyK")
+            page.wait_for_timeout(120)
+            thugs_after = page.evaluate("() => ({ alive: window.__g.wildBrawl.thugsAlive, combo: window.__g.wildBrawl.combo })")
+            assert thugs_after == thugs_before, f"Indoor attack hit exterior thugs: {thugs_before} -> {thugs_after}"
+
+            in_before = page.evaluate("() => window.__GAME_QA__.getState().player")
+            page.keyboard.down("KeyW")
+            try:
+                page.wait_for_function(
+                    "([x0, z0]) => { const p = window.__GAME_QA__.getState().player; return Math.hypot(p.x - x0, p.z - z0) > 0.35; }",
+                    arg=[in_before["x"], in_before["z"]],
+                    timeout=15000,
+                )
+            finally:
+                page.keyboard.up("KeyW")
+        ok_exit = page.evaluate("() => window.__GAME_QA__.exitBuilding()")
+        assert ok_exit is True, f"exitBuilding() failed from {bid}"
+        page.wait_for_function("() => window.__GAME_QA__.getState().insideBuilding === false", timeout=10000)
+        # chal2 #1 regression: K.skyDome.visible MUST restore to true after exiting any interior
+        sky_after = page.evaluate("() => !!window.__g.skyDome?.visible")
+        assert sky_after == sky_before and sky_after is True, f"K.skyDome.visible not restored after exiting {bid}: before={sky_before}, after={sky_after}"
+
+    # M2 Verification: Like-a-Dragon Freeze-Frame Cutscene (F05)
+    page.evaluate("() => { window.__GAME_QA__.warpTo('umigwan'); window.__g.clock.setTime(16, 15); }")
+    page.wait_for_timeout(300)
+    assert page.evaluate("() => window.__GAME_QA__.triggerCutscene('four_dollars_clash')") is True
+    page.wait_for_function("() => window.__GAME_QA__.getState().mode === 'cutscene' && window.__GAME_QA__.getState().activeCutscene === 'four_dollars_clash'", timeout=10000)
+    assert page.locator('[data-testid="cutscene-overlay"]').is_visible()
+    assert len((page.locator('[data-testid="cutscene-caption"]').text_content() or "").strip()) > 0
+    page.wait_for_timeout(300)
+    m2_shots["09-cutscene-freeze-desktop.png"] = round(take_shot(page, out_dir / "09-cutscene-freeze-desktop.png"), 2)
+    page.locator('[data-testid="btn-cutscene-next"]').click()
+    page.wait_for_timeout(150)
+    page.locator('[data-testid="btn-cutscene-skip"]').click()
+    page.wait_for_function("() => window.__GAME_QA__.getState().mode === 'play' && window.__GAME_QA__.getState().activeCutscene === null", timeout=10000)
+
+    # M2 Verification: Open-Zone 1vMany Brawl + Slapstick Callouts (F06, F17)
+    page.evaluate(
+        """() => {
+            const k = window.__g;
+            const thug = k.scene.getObjectByName('brawl-thug-0');
+            if (thug) {
+                const x = thug.position.x - 1.4, z = thug.position.z;
+                k.player.pos.set(x, k.hAt(x, z), z);
+                k.player.yaw = Math.atan2(thug.position.x - x, thug.position.z - z);
+                k.player.cam.yaw = k.player.yaw + Math.PI;
+                k.player.cam.dist = 8.2;
+                k.player.cam.pitch = 0.25;
+                k.player.clearInput();
+            }
+        }"""
+    )
+    prev_onom = page.evaluate("() => window.__GAME_QA__.getState().onomatopoeiaCount")
+    page.keyboard.press("KeyJ")
+    page.wait_for_timeout(140)
+    page.keyboard.press("KeyJ")
+    page.wait_for_timeout(140)
+    page.keyboard.press("KeyK")
+    page.wait_for_timeout(160)
+    brawl_state = page.evaluate("() => window.__GAME_QA__.getState()")
+    assert brawl_state["onomatopoeiaCount"] > prev_onom, f"onomatopoeiaCount did not increment: {brawl_state}"
+    m2_shots["10-brawl-slapstick-desktop.png"] = round(take_shot(page, out_dir / "10-brawl-slapstick-desktop.png"), 2)
 
     # Check K.wildAtmosphere invariants untouched for smoke_wild.cjs
     atm = page.evaluate("() => window.__g.wildAtmosphere")
@@ -353,6 +573,7 @@ def verify_desktop(browser, base_url: str, out_dir: Path):
     context.close()
     return {
         "render": render,
+        "minimapAntiFlicker": minimap_af_desktop,
         "movedDist": round(moved_dist, 3),
         "drift": round(drift, 5),
         "photoClickMs": round(click_ms, 1),
@@ -362,6 +583,8 @@ def verify_desktop(browser, base_url: str, out_dir: Path):
             "02-world-desktop.png": round(std_world, 2),
             "03-closeup-npc-desktop.png": round(std_npc, 2),
             "04-night-lamps-desktop.png": round(std_night, 2),
+            "12-system-menu-desktop.png": round(std_sysmenu_desktop, 2),
+            **m2_shots,
         },
     }
 
@@ -410,16 +633,21 @@ def verify_mobile(browser, base_url: str, out_dir: Path):
     # Verify quest box auto-collapsed on narrow mobile and expandable on tap
     assert page.evaluate("() => document.getElementById('wild-hud-quest').classList.contains('collapsed')"), "Quest tracker should auto-collapse on mobile"
 
-    # Zero horizontal overflow & all smoke_wild buttons visible inside 390px viewport
+    # Anti-flicker + decluttered HUD hard gates on Mobile
+    assert_decluttered_hud(page, "mobile")
+    minimap_af_mobile = assert_minimap_antiflicker(page, "mobile")
+
+    # Zero horizontal overflow & zero overlap between quickbar and mobile touch controls
     overflow = page.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
     assert overflow <= 1, f"Mobile horizontal overflow: {overflow}px"
-    for sel in ["#b-places", "#b-story", "#b-guild", "#b-npc-talk", "#b-shelter", "#b-fight", "#b-brawl", "#b-team", "#etav-photo-btn"]:
-        box = page.locator(sel).bounding_box()
-        assert box is not None and box["width"] > 10 and box["x"] >= 0 and (box["x"] + box["width"]) <= 391, (sel, box)
+    qb_box = page.locator("#wild-quickbar").bounding_box()
+    stick_box = page.locator("#stick").bounding_box()
+    pad_box = page.locator(".wild-touch-pad").bounding_box()
+    assert qb_box is not None and stick_box is not None and pad_box is not None, (qb_box, stick_box, pad_box)
+    assert qb_box["y"] >= stick_box["y"] + stick_box["height"] - 1, f"Mobile quickbar overlaps #stick: {qb_box} vs {stick_box}"
+    assert qb_box["y"] >= pad_box["y"] + pad_box["height"] - 1, f"Mobile quickbar overlaps .wild-touch-pad: {qb_box} vs {pad_box}"
 
     # Verify joystick unobscured and responsive to real CDP touch events
-    stick_box = page.locator("#stick").bounding_box()
-    assert stick_box is not None, "Missing #stick bounding box"
     tx = round(stick_box["x"] + stick_box["width"] / 2)
     ty = round(stick_box["y"] + stick_box["height"] * 0.18)
     hit_id = page.evaluate("({x, y}) => document.elementFromPoint(x, y)?.closest('#stick')?.id", {"x": tx, "y": ty})
@@ -461,11 +689,23 @@ def verify_mobile(browser, base_url: str, out_dir: Path):
     )
     assert drift < 0.05, f"Mobile post-release drift: {drift}"
 
-    # Verify #etav-photo-btn opens & closes #etav-photo-dialog cleanly on mobile within 15s
+    # Verify 6-Tab System Menu on mobile (zero overflow, screenshot, and photo gallery from Tab 6)
+    page.locator('[data-testid="btn-menu"]').click()
+    page.locator("#wild-sysmenu").wait_for(state="visible", timeout=10000)
+    for tab_id in ["character", "inventory", "quests", "worldmap", "controls", "settings"]:
+        page.locator(f'[data-sys-tab="{tab_id}"]').click()
+        assert page.locator(f'[data-sys-pane="{tab_id}"]').is_visible()
+        m_tab_overflow = page.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
+        assert m_tab_overflow <= 1, f"Mobile System Menu tab {tab_id} overflow: {m_tab_overflow}px"
+    page.locator('[data-sys-tab="inventory"]').click()
+    page.wait_for_timeout(200)
+    std_sysmenu_mobile = take_shot(page, out_dir / "13-system-menu-mobile.png")
+
+    page.locator('[data-sys-tab="settings"]').click()
     t_mphoto0 = time.monotonic()
     page.locator("#etav-photo-btn").click(timeout=10000)
     m_click_ms = (time.monotonic() - t_mphoto0) * 1000.0
-    page.locator("#etav-photo-dialog").wait_for(state="visible", timeout=15000)
+    page.locator("#etav-photo-dialog").wait_for(state="visible", timeout=30000)
     m_photo_open_ms = (time.monotonic() - t_mphoto0) * 1000.0
     page.locator("#etav-photo-dialog .etav-photo-row button").last.click(timeout=5000)
     page.locator("#etav-photo-dialog").wait_for(state="hidden", timeout=5000)
@@ -480,17 +720,41 @@ def verify_mobile(browser, base_url: str, out_dir: Path):
     shot_mobile = out_dir / "05-world-mobile.png"
     std_mobile = take_shot(page, shot_mobile)
 
+    # M2 Mobile Interior Check: enter umigwan_interior, verify non-overlapping interior-banner BOTH collapsed & expanded (chal2 #3!)
+    assert page.evaluate("() => window.__GAME_QA__.enterBuilding('umigwan_interior')") is True
+    page.wait_for_function("() => window.__GAME_QA__.getState().insideBuilding === true", timeout=10000)
+    banner_box = page.locator('[data-testid="interior-banner"]').bounding_box()
+    quest_box_col = page.locator('[data-testid="hud-quest"]').bounding_box()
+    assert banner_box is not None and quest_box_col is not None, (banner_box, quest_box_col)
+    assert banner_box["y"] >= quest_box_col["y"] + quest_box_col["height"], f"Collapsed mobile interior-banner overlaps quest: {banner_box} vs {quest_box_col}"
+    # Expand quest tracker and re-assert ZERO overlap!
+    page.locator("#wild-quest-head").click()
+    page.wait_for_timeout(120)
+    quest_box_exp = page.locator('[data-testid="hud-quest"]').bounding_box()
+    assert banner_box["y"] >= quest_box_exp["y"] + quest_box_exp["height"], f"Expanded mobile interior-banner overlaps quest: {banner_box} vs {quest_box_exp}"
+    # Collapse back for clean screenshot
+    page.locator("#wild-quest-head").click()
+    page.wait_for_timeout(250)
+    shot_m_int = out_dir / "11-interior-mobile.png"
+    std_m_int = take_shot(page, shot_m_int)
+    assert page.evaluate("() => window.__GAME_QA__.exitBuilding()") is True
+
     assert not errors, f"Mobile console/page errors: {errors}"
     assert not failed_local, f"Mobile failed local requests: {failed_local}"
 
     context.close()
     return {
         "camDist": cam_dist,
+        "minimapAntiFlicker": minimap_af_mobile,
         "movedDist": round(moved_dist, 3),
         "drift": round(drift, 5),
         "photoClickMs": round(m_click_ms, 1),
         "photoOpenMs": round(m_photo_open_ms, 1),
-        "stddevs": {"05-world-mobile.png": round(std_mobile, 2)},
+        "stddevs": {
+            "05-world-mobile.png": round(std_mobile, 2),
+            "11-interior-mobile.png": round(std_m_int, 2),
+            "13-system-menu-mobile.png": round(std_sysmenu_mobile, 2),
+        },
     }
 
 

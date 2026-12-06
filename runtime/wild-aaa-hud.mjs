@@ -97,7 +97,25 @@ const NAMED_NPC_LABELS = {
   'wild-shelter-chief': ['왕초', 'Wangcho'],
   'wild-book-teacher': ['서점 선생', 'Teacher'],
   'wild-poster-printer': ['인쇄소 장인', 'Printer'],
+  'wild-interior-npc-umigwan-duhan': ['김두한', 'Kim Du-han'],
+  'wild-interior-npc-umigwan-manager': ['우미관 지배인', 'Umigwan Manager'],
+  'wild-interior-npc-gukbap-jumo': ['국밥집 주모', 'Gukbap Innkeeper'],
+  'wild-interior-npc-gukbap-patron': ['종로 단골', 'Jongno Regular'],
+  'wild-interior-npc-hwashin-merchant': ['화신 지배인', 'Hwashin Manager'],
+  'wild-interior-npc-hwashin-lady': ['경성 모던걸', 'Modern Girl'],
+  'brawl-thug-0': ['종로 건달 두목', 'Boss Ruffian'],
+  'brawl-thug-1': ['우미관 골목꾼', 'Alley Tough'],
+  'brawl-thug-2': ['종로 날쌘돌이', 'Quickstep'],
+  'brawl-thug-3': ['시장 힘꾼', 'Market Bruiser'],
 };
+
+function getSafeStorage() {
+  try {
+    return typeof window !== 'undefined' ? window.localStorage : null;
+  } catch (_) {
+    return null;
+  }
+}
 
 export function installWildAAAHud(K) {
   const L = window.I18N?.L || ((ko) => ko);
@@ -113,8 +131,8 @@ export function installWildAAAHud(K) {
     window.matchMedia?.('(pointer:coarse)')?.matches ||
     !!K.mobile;
 
-  // Recover corrupt audio storage without breaking autoplay policy (wildMusic stays off at boot!)
-  const initialPref = safeReadAudioPref(window.localStorage);
+  // Recover corrupt audio storage without breaking autoplay policy or sandboxed iframes (wildMusic stays off at boot!)
+  const initialPref = safeReadAudioPref(getSafeStorage());
   let audioMuted = true; // Always starts off until user gesture (respects autoplay + smoke_wild.cjs:397)
   let audioUnlocked = false;
   let savedPrefMuted = initialPref.muted;
@@ -216,7 +234,8 @@ export function installWildAAAHud(K) {
     questToggleBtn.textContent = collapsed ? '+' : '−';
   });
 
-  // 4. Top-Right 1938 Jongno Street Radar & Utility Controls
+  // 4. Top-Right 1938 Jongno Street Radar & Ultra-Compact Utility Controls
+  // Single authoritative canvas writer: #mini is owned 100% by city-runtime.js (zero competing writers, zero flicker!)
   const radarCluster = document.createElement('aside');
   radarCluster.id = 'wild-radar-cluster';
 
@@ -229,11 +248,12 @@ export function installWildAAAHud(K) {
   const northTag = document.createElement('div');
   northTag.className = 'wild-radar-north';
   northTag.textContent = 'N';
+  minimapFrame.append(northTag);
+
   const clockTag = document.createElement('div');
-  clockTag.className = 'wild-radar-clock';
+  clockTag.className = 'wild-radar-caption';
   clockTag.id = 'wild-radar-clock';
-  clockTag.textContent = '1938 · 16:15';
-  minimapFrame.append(northTag, clockTag);
+  clockTag.textContent = `${L('우미관 거리', 'Umigwan St.')} · 16:15`;
 
   const utilRow = document.createElement('div');
   utilRow.className = 'wild-utility-row';
@@ -245,7 +265,7 @@ export function installWildAAAHud(K) {
   btnAudio.setAttribute('data-testid', 'btn-audio-toggle');
   btnAudio.setAttribute('aria-pressed', 'false');
   btnAudio.title = L('배경음 켜기/끄기 (M)', 'Toggle audio (M)');
-  btnAudio.textContent = L('음향 OFF', 'Audio OFF');
+  btnAudio.textContent = L('🔇 OFF', '🔇 OFF');
 
   const btnMenu = document.createElement('button');
   btnMenu.id = 'wild-btn-menu';
@@ -253,34 +273,19 @@ export function installWildAAAHud(K) {
   btnMenu.className = 'wild-util-btn';
   btnMenu.setAttribute('data-testid', 'btn-menu');
   btnMenu.setAttribute('aria-expanded', 'false');
-  btnMenu.title = L('메뉴 열기/닫기 (Esc)', 'Toggle menu (Esc)');
-  btnMenu.textContent = L('메뉴', 'Menu');
+  btnMenu.title = L('시스템 메뉴 열기/닫기 (Esc)', 'Toggle system menu (Esc)');
+  btnMenu.textContent = L('☰ 메뉴', '☰ Menu');
 
   utilRow.append(btnAudio, btnMenu);
-
-  // Slide-out Noir Menu Drawer for secondary tools & attribution footer
-  const drawer = document.createElement('div');
-  drawer.id = 'wild-menu-drawer';
-  drawer.hidden = true;
-  const drawerTitle = document.createElement('div');
-  drawerTitle.className = 'wild-drawer-title';
-  drawerTitle.textContent = L('1938 종로 수첩 · MENU', '1938 JONGNO MENU');
-  const drawerGrid = document.createElement('div');
-  drawerGrid.className = 'wild-drawer-grid';
-  const drawerAttr = document.createElement('div');
-  drawerAttr.className = 'wild-drawer-attr';
-  drawerAttr.innerHTML = `<a href="map-provenance.json" target="_blank" rel="noopener">서울역사박물관 1936 / OSM (ODbL) / Mapzen DEM</a> · Quaternius CC0`;
-  drawer.append(drawerTitle, drawerGrid, drawerAttr);
-
-  radarCluster.append(minimapFrame, utilRow, drawer);
+  radarCluster.append(minimapFrame, clockTag, utilRow);
   hud.append(radarCluster);
 
   let syncingMusicBtn = false;
-  let lastMusicEnabled = !!K.wildMusic?.enabled;
+  let audioIntentSeq = 0;
 
   function syncAudioUI() {
     const active = !audioMuted;
-    btnAudio.textContent = active ? L('음향 ON', 'Audio ON') : L('음향 OFF', 'Audio OFF');
+    btnAudio.textContent = active ? L('🔊 ON', '🔊 ON') : L('🔇 OFF', '🔇 OFF');
     btnAudio.classList.toggle('is-active', active);
     btnAudio.setAttribute('aria-pressed', String(active));
   }
@@ -291,84 +296,61 @@ export function installWildAAAHud(K) {
     musicBtn.dataset.wildHudSynced = '1';
     musicBtn.addEventListener('click', () => {
       if (syncingMusicBtn) return;
+      audioIntentSeq += 1;
+      const mySeq = audioIntentSeq;
       audioUnlocked = true;
-      const syncFromMusic = () => {
+      // Direct click on #b-wild-music toggles wildMusic from its pre-click state
+      audioMuted = !!K.wildMusic?.enabled;
+      savedPrefMuted = audioMuted;
+      safeWriteAudioPref(getSafeStorage(), audioMuted);
+      syncAudioUI();
+      setTimeout(() => {
+        if (mySeq !== audioIntentSeq) return;
         const musicOn = !!K.wildMusic?.enabled;
-        lastMusicEnabled = musicOn;
         audioMuted = !musicOn;
         savedPrefMuted = audioMuted;
-        safeWriteAudioPref(window.localStorage, audioMuted);
+        safeWriteAudioPref(getSafeStorage(), audioMuted);
         syncAudioUI();
-      };
-      syncFromMusic();
-      if (!K.wildMusic?.enabled) {
-        // Music toggle() awaits AudioContext.resume() asynchronously when turning ON
-        setTimeout(syncFromMusic, 50);
-      }
+      }, 60);
     });
   }
 
   function toggleAudio() {
+    audioIntentSeq += 1;
     audioUnlocked = true;
     audioMuted = !audioMuted;
     savedPrefMuted = audioMuted;
-    safeWriteAudioPref(window.localStorage, audioMuted);
+    safeWriteAudioPref(getSafeStorage(), audioMuted);
+    syncAudioUI();
     const musicBtn = document.getElementById('b-wild-music');
-    if (musicBtn) {
+    if (musicBtn && !titleVisible) {
       const musicOn = !!K.wildMusic?.enabled;
       if ((!audioMuted && !musicOn) || (audioMuted && musicOn)) {
         syncingMusicBtn = true;
         try {
           musicBtn.click();
+        } catch (_) {
+          // Ignore suspended AudioContext errors cleanly
         } finally {
           syncingMusicBtn = false;
         }
       }
     }
-    syncAudioUI();
   }
   btnAudio.addEventListener('click', toggleAudio);
 
   function setMenuOpen(open) {
     menuOpen = !!open;
-    drawer.hidden = !menuOpen;
     btnMenu.classList.toggle('is-active', menuOpen);
     btnMenu.setAttribute('aria-expanded', String(menuOpen));
+    K.wildSystemMenu?.setOpen?.(menuOpen);
   }
-  btnMenu.addEventListener('click', () => setMenuOpen(!menuOpen));
+  btnMenu.addEventListener('click', () => {
+    K.wildSfx?.play?.('uiClick');
+    setMenuOpen(!menuOpen);
+  });
 
-  // 5. Bottom-Center Sleek 1938 Noir Action Dock (ALL smoke_wild.cjs buttons directly clickable!)
-  const dock = document.createElement('nav');
-  dock.id = 'wild-action-dock';
-  dock.setAttribute('aria-label', L('주요 활동', 'Primary actions'));
-
-  const dockExploreIds = ['b-places', 'b-clear', 'b-story', 'b-guild', 'b-npc-talk', 'b-shelter', 'etav-photo-btn'];
-  const dockCombatIds = ['b-fight', 'b-brawl', 'b-team'];
-  const drawerIds = ['b-history', 'b-lang', 'dk-avatar', 'style', 'b-wild-music', 'b-hub'];
-
-  function homeButtons() {
-    for (const id of dockExploreIds) {
-      const el = document.getElementById(id);
-      if (el && el.parentElement !== dock) dock.append(el);
-    }
-    let sep = dock.querySelector('.wild-dock-sep');
-    if (!sep) {
-      sep = document.createElement('span');
-      sep.className = 'wild-dock-sep';
-      dock.append(sep);
-    }
-    for (const id of dockCombatIds) {
-      const el = document.getElementById(id);
-      if (el && el.parentElement !== dock) dock.append(el);
-    }
-    for (const id of drawerIds) {
-      const el = document.getElementById(id);
-      if (el && el.parentElement !== drawerGrid) drawerGrid.append(el);
-    }
-    bindMusicDrawerSync();
-  }
-  hud.append(dock);
-  homeButtons();
+  bindMusicDrawerSync();
 
   // 6. Interior Banner (hidden outdoors, ready for M2) & Impact Typography Layer
   const interiorBanner = document.createElement('div');
@@ -383,16 +365,17 @@ export function installWildAAAHud(K) {
   hud.append(onoLayer);
 
   K.spawnCallout = (text, opts = {}) => {
+    const o = opts && typeof opts === 'object' ? opts : {};
     const el = document.createElement('div');
     el.className = 'wild-callout';
     el.textContent = String(text || '');
-    const xPct = Number.isFinite(opts.xPct) ? opts.xPct : 50 + (Math.random() - 0.5) * 14;
-    const yPct = Number.isFinite(opts.yPct) ? opts.yPct : 38 + (Math.random() - 0.5) * 10;
+    const xPct = Number.isFinite(o.xPct) ? o.xPct : 50 + (Math.random() - 0.5) * 14;
+    const yPct = Number.isFinite(o.yPct) ? o.yPct : 38 + (Math.random() - 0.5) * 10;
     el.style.left = `${xPct}%`;
     el.style.top = `${yPct}%`;
-    if (opts.color) el.style.color = opts.color;
+    if (typeof o.color === 'string' && o.color) el.style.color = o.color;
     onoLayer.append(el);
-    const ms = Number.isFinite(opts.duration) ? opts.duration : 720;
+    const ms = Number.isFinite(o.duration) ? o.duration : 720;
     setTimeout(() => el.remove(), ms);
     return el;
   };
@@ -423,6 +406,7 @@ export function installWildAAAHud(K) {
   btnAttack.textContent = L('주먹', 'Jab');
   btnAttack.addEventListener('click', () => {
     if (K.wildFight?.active) K.wildFight.action('jab');
+    else if (K.wildBrawl) K.wildBrawl.attack('light');
     else {
       K.combat?.punch?.();
       K.spawnCallout(L('퍽!', 'POW!'));
@@ -436,6 +420,7 @@ export function installWildAAAHud(K) {
   btnSpecial.textContent = L('필살', 'Spec');
   btnSpecial.addEventListener('click', () => {
     if (K.wildFight?.active) K.wildFight.action('special');
+    else if (K.wildBrawl) K.wildBrawl.attack('special');
     else K.spawnCallout(L('사딸라!', '4 DOLLARS!'), { color: '#f3d080' });
   });
 
@@ -469,15 +454,28 @@ export function installWildAAAHud(K) {
   const npcTags = new Map();
   const projVec = new K.T.Vector3();
 
+  function isEffectivelyVisible(obj) {
+    let cur = obj;
+    while (cur) {
+      if (!cur.visible) return false;
+      cur = cur.parent;
+    }
+    return true;
+  }
+
   function updateLabels() {
     const camPos = K.camera.position;
-    for (const sp of worldSprites) {
-      const dist = camPos.distanceTo(sp.position);
-      const c = clampWorldSprite(dist);
-      sp.visible = c.visible;
-      if (c.visible) {
-        sp.scale.set(c.width, c.height, 1);
-        sp.material.opacity = c.opacity;
+    if (K.inside) {
+      for (const sp of worldSprites) sp.visible = false;
+    } else {
+      for (const sp of worldSprites) {
+        const dist = camPos.distanceTo(sp.position);
+        const c = clampWorldSprite(dist);
+        sp.visible = c.visible;
+        if (c.visible) {
+          sp.scale.set(c.width, c.height, 1);
+          sp.material.opacity = c.opacity;
+        }
       }
     }
 
@@ -485,14 +483,15 @@ export function installWildAAAHud(K) {
     const vh = window.innerHeight;
     const activeIds = new Set();
 
-    if (!titleVisible) {
+    if (!titleVisible && !K.wildCutscene?.active) {
       for (const [objName, labelPair] of Object.entries(NAMED_NPC_LABELS)) {
+        if (objName.startsWith('brawl-thug-') && !K.wildBrawl?.engaged) continue;
         const obj = K.scene.getObjectByName(objName);
-        if (!obj || !obj.visible) continue;
-        const dist = camPos.distanceTo(obj.position);
-        if (dist < 3.5 || dist > 22) continue;
+        if (!obj || !isEffectivelyVisible(obj)) continue;
+        obj.getWorldPosition(projVec);
+        const dist = camPos.distanceTo(projVec);
+        if (dist < 3.0 || dist > 22) continue;
 
-        projVec.copy(obj.position);
         projVec.y += 2.15;
         projVec.project(K.camera);
         if (!Number.isFinite(projVec.z) || projVec.z >= 1 || projVec.z <= -1) continue;
@@ -523,7 +522,7 @@ export function installWildAAAHud(K) {
     }
   }
 
-  // Keyboard shortcuts: M for audio toggle, Esc for menu drawer, Enter/Space on title screen
+  // Keyboard shortcuts: M for audio toggle, Esc for 6-Tab System Menu (when not in cutscene/title/dialog), Enter/Space on title screen
   window.addEventListener('keydown', (e) => {
     if (e.target?.matches?.('input, textarea, select, [contenteditable=true]')) return;
     if (titleVisible && (e.code === 'Enter' || e.code === 'Space')) {
@@ -533,8 +532,16 @@ export function installWildAAAHud(K) {
     }
     if (e.code === 'KeyM' && !e.repeat && !document.querySelector('dialog[open]')) {
       toggleAudio();
-    } else if (e.code === 'Escape' && !e.repeat && !titleVisible && !document.querySelector('dialog[open]')) {
-      if (menuOpen) setMenuOpen(false);
+    } else if (
+      e.code === 'Escape' &&
+      !e.repeat &&
+      !titleVisible &&
+      !K.wildCutscene?.active &&
+      !document.querySelector('dialog[open]')
+    ) {
+      e.preventDefault();
+      K.wildSfx?.play?.('uiClick');
+      setMenuOpen(!menuOpen);
     }
   });
 
@@ -559,38 +566,46 @@ export function installWildAAAHud(K) {
     if (syncAccum < 0.2) return;
     syncAccum = 0;
 
-    // Re-home any late-appended buttons (e.g., #dk-avatar or #style)
-    if (document.getElementById('menu')?.children?.length > 0) homeButtons();
+    bindMusicDrawerSync();
 
     const storyS = K.wildStory?.state || { level: 1, xp: 0, hp: 100, stamina: 100, role: null };
     const guildS = K.wildGuild?.state || { trust: 0 };
     const fightP = K.wildFight?.active ? K.wildFight.state?.player : null;
+    const eqStats = K.wildSystemMenu?.getCurrentStats?.();
 
     const lv = storyS.level || 1;
-    const maxHp = fightP ? fightP.maxHP : 100 + (lv - 1) * 12;
-    const hp = Math.max(0, Math.min(maxHp, Math.round(fightP ? fightP.hp : storyS.hp ?? 100)));
+    const maxHp = fightP ? fightP.maxHP : eqStats ? eqStats.maxHp : 100 + (lv - 1) * 12;
+    const hp = Math.max(0, Math.min(maxHp, Math.round(fightP ? fightP.hp : storyS.hp ?? maxHp)));
     const maxSta = fightP ? fightP.maxStamina : 100 + (lv - 1) * 8;
-    const sta = Math.max(0, Math.min(maxSta, Math.round(fightP ? fightP.stamina : storyS.stamina ?? 100)));
+    const sta = Math.max(0, Math.min(maxSta, Math.round(fightP ? fightP.stamina : storyS.stamina ?? maxSta)));
     const xpNeed = 60 + (lv - 1) * 45;
     const xpPct = Math.max(0, Math.min(100, ((storyS.xp || 0) % xpNeed) / xpNeed * 100));
     const hpPct = Math.max(0, Math.min(100, (hp / Math.max(1, maxHp)) * 100));
     const staPct = Math.max(0, Math.min(100, (sta / Math.max(1, maxSta)) * 100));
 
     elLv.textContent = String(lv);
+    const activeTitle = K.wildSystemMenu?.getActiveTitleLabel?.();
     const rolePair =
       typeof storyS.role === 'string' && Object.hasOwn(ROLE_LABELS, storyS.role)
         ? ROLE_LABELS[storyS.role]
-        : ['종로 청년', 'Jongno Youth'];
-    elName.textContent = `${L(rolePair[0], rolePair[1])} · Lv.${lv}`;
+        : null;
+    elName.textContent = `${rolePair ? L(rolePair[0], rolePair[1]) : activeTitle || L('종로 청년', 'Jongno Youth')} · Lv.${lv}`;
 
-    const zoneId = K.wildQA?.resolveCurrentZone?.() || 'umigwan';
-    const zonePair =
-      typeof zoneId === 'string' && Object.hasOwn(ZONE_LABELS, zoneId)
-        ? ZONE_LABELS[zoneId]
-        : ZONE_LABELS.jongno_street;
-    elZone.textContent = L(zonePair[0], zonePair[1]);
+    let zoneDisplay = L('우미관 거리', 'Umigwan St.');
+    if (K.inside && K.wildInteriors?.activeTitle) {
+      zoneDisplay = K.wildInteriors.activeTitle;
+    } else {
+      const zoneId = K.wildQA?.resolveCurrentZone?.() || 'umigwan';
+      const zonePair =
+        typeof zoneId === 'string' && Object.hasOwn(ZONE_LABELS, zoneId)
+          ? ZONE_LABELS[zoneId]
+          : ZONE_LABELS.jongno_street;
+      zoneDisplay = L(zonePair[0], zonePair[1]);
+    }
+    elZone.textContent = zoneDisplay;
 
-    const fame = (storyS.xp || 0) + (guildS.trust || 0) * 10;
+    const saveS = K.wildSave?.state || { xp: 0, fame: 0 };
+    const fame = (storyS.xp || 0) + (guildS.trust || 0) * 10 + (saveS.xp || 0) + (saveS.fame || 0);
     elFame.textContent = `${L('명성', 'Fame')} ${fame}`;
 
     elHpVal.textContent = `${hp}/${Math.round(maxHp)}`;
@@ -608,25 +623,22 @@ export function installWildAAAHud(K) {
     elStaFill.style.width = `${staPct}%`;
     elXpFill.style.width = `${xpPct}%`;
 
-    // Sync live objective text from story.mjs panel without duplicating logic
-    if (!storyS.role) {
-      elQuestBody.textContent = L('역할 선택 · 하단 [인물] 메뉴', 'Choose role · Story menu');
+    // Sync live objective text (tracked 3D waypoint distance first, else story objective)
+    const tracked = K.wildSystemMenu?.getTrackedObjectiveInfo?.();
+    if (tracked) {
+      const distStr = tracked.distance !== null ? ` · ${tracked.distance}m` : '';
+      elQuestBody.textContent = `◆ ${L(tracked.titleKo, tracked.titleEn)}${distStr}`;
+    } else if (!storyS.role) {
+      elQuestBody.textContent = L('메뉴(ESC)에서 임무 및 역할 확인', 'Press ESC for quests & role');
     } else {
       const legacyObj = document.querySelector('#wild-rpg-hud > div:last-child')?.textContent?.trim();
       if (legacyObj) elQuestBody.textContent = legacyObj;
     }
 
-    // Sync 1938 clock readout
-    if (K.clock?.label) {
-      clockTag.textContent = `1938 · ${K.clock.label}`;
-    }
+    // Sync compact single-line Location · Time caption under minimap
+    const clk = K.clock?.label || '16:15';
+    clockTag.textContent = `${zoneDisplay} · ${clk}`;
 
-    if (K.wildMusic && !!K.wildMusic.enabled !== lastMusicEnabled) {
-      lastMusicEnabled = !!K.wildMusic.enabled;
-      audioMuted = !lastMusicEnabled;
-      savedPrefMuted = audioMuted;
-      safeWriteAudioPref(window.localStorage, audioMuted);
-    }
     syncAudioUI();
   });
 
