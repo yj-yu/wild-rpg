@@ -399,6 +399,11 @@ def build(out,geo):
  await page.evaluate(()=>{const k=window.__g,p=k.wildShelter.site;k.player.pos.set(p[0],k.hAt(...p),p[1]);k.player.clearInput();});
  await page.locator("#b-shelter").click();await sh.locator("#shelter-repair").click();
  assert(await page.evaluate(()=>JSON.parse(localStorage.getItem("etaverse.wild-rpg.shelter.v1")).stage===3));
+ assert(await page.evaluate(()=>window.__g.wildShelter.outcome==="repair"),"Shelter repair not visible");
+ await sh.locator("#shelter-close").click();
+ await page.evaluate(()=>{const k=window.__g,p=k.wildShelter.helperSite;k.player.pos.set(p[0],k.hAt(...p),p[1]);k.player.clearInput();});
+ await page.locator("#b-shelter").click();await sh.locator("#shelter-check").click();
+ assert(await page.evaluate(()=>{const k=window.__g,s=JSON.parse(localStorage.getItem("etaverse.wild-rpg.shelter.v1"));return s.stage===4&&s.choice==="repair"&&k.wildShelter.outcome==="repair";}),"Shelter follow-up not saved");
  await sh.locator("#shelter-close").click();await page.screenshot({path:path.join(out,name+"-shelter.png")});
  assert(await page.evaluate(()=>window.__g.wildMusic.source.includes("Original")&&!window.__g.wildMusic.enabled));
  console.log(name,"regional DEM, shelter route and opt-in score UI passed");
