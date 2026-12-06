@@ -59,6 +59,7 @@ def build(out,geo):
     shutil.copy2(ROOT/"runtime/story.mjs",out/"story.mjs")
     shutil.copy2(ROOT/"runtime/fight.mjs",out/"fight.mjs")
     shutil.copy2(ROOT/"runtime/npc-life.mjs",out/"npc-life.mjs")
+    for name in ("shelter.mjs","wild-music.mjs"):shutil.copy2(ROOT/"runtime"/name,out/name)
     shutil.copytree(ROOT/"gameplay",out/"gameplay")
     shutil.copy2(geo/"historical-reference.png",out/"historical-reference.png")
     for folder in ("graphics","review","vendor","historical-map"):
@@ -74,6 +75,8 @@ def build(out,geo):
     # Match WORLD's terrain triangle interpolation; omit unsupported synthetic ridges.
     patch(out/"world.js","HV[k] * (1 - fu) * (1 - fv) + HV[k + 1] * fu * (1 - fv) + HV[k + GN] * (1 - fu) * fv + HV[k + GN + 1] * fu * fv - BASE","(fu+fv<=1?HV[k]+(HV[k+1]-HV[k])*fu+(HV[k+GN]-HV[k])*fv:HV[k+GN+1]+(HV[k+GN]-HV[k+GN+1])*(1-fu)+(HV[k+1]-HV[k+GN+1])*(1-fv))-BASE")
     patch(out/"campus-nature.js","let mtn = null;\\n    {".replace("\\n","\n"),"let mtn = null;\\n    if (!K.D.realTerrain) {".replace("\\n","\n"))
+    # Nonplayable regional mesh replaces the flat plane; core collision and source scale retained.
+    patch(out/"world.js","scene.add(far);","if (!D.horizon) scene.add(far);")
     # WILD-only illustrative urban vegetation: no generic campus planting outside the park.
     patch(out/"world.js","let n = Math.round(N * zA[zi] / tot);","let n = D.historicalPreview ? Math.min(45, Math.floor(zA[zi]/24)) : Math.round(N * zA[zi] / tot);")
     patch(out/"world.js","if (pip(x, z, a.p) && !K.buildingAt(x, z)) { pts.push","if (pip(x, z, a.p) && !K.buildingAt(x, z) && (!D.historicalPreview || pts.every(p => Math.hypot(x-p[0],z-p[1])>=5.5))) { pts.push")
@@ -105,11 +108,16 @@ def build(out,geo):
     patch(out/"city-runtime.js",'K.on("act",nearCard);','K.on("act",()=>{if(!K.wildTalk?.())nearCard();});')
     patch(out/"city-runtime.js",'p.coordinates?L("목적지 표시","Mark destination"):L("위치 확인 중","Location unverified");b.disabled=!p.coordinates;','p.local?L("참고 위치","Reference location"):L("위치 확인 중","Location unverified");b.disabled=!p.local;')
     from jongno_layout import build_layout
+    from terrain_quality import clean_dem
+    raw_hm=geography["hm"]
+    geography["hm"],quality=clean_dem(raw_hm,p["bounds"])
     data,places,source=build_layout(ROOT,geography)
+    data["horizon"]=geography["horizon"]
+    dump(out/"raw-dem.json",raw_hm)
     buildings=data["b"]
     dump(out/"campus.json",data)
     dump(out/"places.json",places)
-    dump(out/"map-provenance.json",{**p,"historicalRegistrationIndependentlyVerified":False,"landmarks":len(source["landmarks"]),"illustrativeBuildings":len(buildings),"roads":len(data["r"]),"terrainSource":"modern DEM proxy","historicalRoadGeometryVerified":False})
+    dump(out/"map-provenance.json",{**p,"historicalRegistrationIndependentlyVerified":False,"landmarks":len(source["landmarks"]),"illustrativeBuildings":len(buildings),"roads":len(data["r"]),"terrainSource":"modern DEM proxy","terrainQuality":quality,"rawDEM":"raw-dem.json","historicalRoadGeometryVerified":False})
     name=["종로 1938","Jongno 1938"]
     school={"id":"etaverse.wild-rpg.v3","short":name,"full":name,"campus":name,"start":data["wildPlacement"]["spawn"],"yaw":1.57,"colors":{"main":"#624f3d"},"worldType":"neighborhood"}
     (out/"school.js").write_text("window.SCHOOL="+json.dumps(school,ensure_ascii=False)+";\n",encoding="utf-8")
@@ -377,6 +385,19 @@ def build(out,geo):
  console.log(name,"resident proximity, contextual conversation and relationship persistence passed");
  """
     patch(test,'await page.screenshot({path:path.join(out,name+".png")});',npc_check+'await page.screenshot({path:path.join(out,name+".png")});')
+    shelter_check="""assert(await page.evaluate(()=>{const k=window.__g;return k.wildTerrain.vertices>10000&&k.D.horizon.v.length===6561&&!k.scene.getObjectByName("nature-mountains")&&k.wildShelter.actors.length===2;}),"Regional terrain or shelter absent");
+ await page.evaluate(()=>{const k=window.__g,p=k.wildShelter.site;k.player.pos.set(p[0],k.hAt(...p),p[1]);k.player.clearInput();});
+ await page.locator("#b-shelter").click();const sh=page.locator("#wild-shelter");await sh.locator("#shelter-meet").click();await sh.locator("#shelter-close").click();
+ await page.evaluate(()=>{const k=window.__g,p=k.wildGuild.sites.market;k.player.pos.set(p[0],k.hAt(...p),p[1]);k.player.clearInput();});
+ await page.locator("#b-shelter").click();await sh.locator("#shelter-collect").click();await sh.locator("#shelter-close").click();
+ await page.evaluate(()=>{const k=window.__g,p=k.wildShelter.site;k.player.pos.set(p[0],k.hAt(...p),p[1]);k.player.clearInput();});
+ await page.locator("#b-shelter").click();await sh.locator("#shelter-repair").click();
+ assert(await page.evaluate(()=>JSON.parse(localStorage.getItem("etaverse.wild-rpg.shelter.v1")).stage===3));
+ await sh.locator("#shelter-close").click();await page.screenshot({path:path.join(out,name+"-shelter.png")});
+ assert(await page.evaluate(()=>window.__g.wildMusic.source.includes("Original")&&!window.__g.wildMusic.enabled));
+ console.log(name,"regional DEM, shelter route and opt-in score UI passed");
+ """
+    patch(test,'await page.screenshot({path:path.join(out,name+".png")});',shelter_check+'await page.screenshot({path:path.join(out,name+".png")});')
     # Exercise actual input and rival cart state via the copied WORLD smoke harness.
     check = """const rick=await page.evaluate(()=>window.__g.wildRickshaw.carts);assert.equal(rick.length,2);
  const interact=async()=>{if(name==="desktop")await page.keyboard.press("e");else await page.locator("#b-act").tap();};
