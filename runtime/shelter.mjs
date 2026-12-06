@@ -5,8 +5,8 @@ export function installShelter(K,guild){
  const save=()=>{try{localStorage.setItem(key,JSON.stringify(state))}catch{}};
  const root=new T.Group();root.name="wild-fictional-shelter";K.scene.add(root);
  const wood=new T.MeshStandardMaterial({color:0x72563d,roughness:1}),roof=new T.MeshStandardMaterial({color:0x544f48,roughness:.97}),earth=new T.MeshStandardMaterial({color:0x917c60,roughness:1});
- const boxGeo=new T.BoxGeometry(1,1,1);
- function box(parent,mat,x,y,z,w,h,d,rx=0){const m=new T.Mesh(boxGeo,mat);m.position.set(x,y,z);m.scale.set(w,h,d);m.rotation.x=rx;m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;}
+ const boxGeo=new T.BoxGeometry(1,1,1),batches=new Map(),dummy=new T.Object3D();
+ function box(parent,mat,x,y,z,w,h,d,rx=0){dummy.position.set(parent.position.x+x,parent.position.y+y,parent.position.z+z);dummy.scale.set(w,h,d);dummy.rotation.set(rx,0,0);dummy.updateMatrix();if(!batches.has(mat))batches.set(mat,[]);batches.get(mat).push(dummy.matrix.clone());}
  for(const b of K.D.b.filter(b=>b.periodModel==="shelterHut")){
   const g=new T.Group();g.position.set(b.c[0],K.hAt(...b.c),b.c[1]);root.add(g);
   box(g,earth,0,.12,0,5.2,.24,4.2);
@@ -14,6 +14,7 @@ export function installShelter(K,guild){
   for(const side of [-1,1]){box(g,wood,side*2.55,1.05,0,.12,1.9,4.1);box(g,roof,0,2.28,side*1.08,5.5,.11,2.5,side*.32);}
   box(g,wood,0,1.9,2.05,1.1,.2,.15);
  }
+ for(const [mat,matrices] of batches){const mesh=new T.InstancedMesh(boxGeo,mat,matrices.length);matrices.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=true;mesh.receiveShadow=true;root.add(mesh);}
  const chief=K.makeStudent("#655344");chief.name="wild-shelter-chief";chief.userData.wildNpc="shelter-chief";if(chief.userData.bag)chief.userData.bag.visible=false;chief.position.set(site[0],K.hAt(...site)+.04,site[1]);root.add(chief);
  const helper=K.makeStudent("#88786b");helper.name="wild-shelter-helper";helper.userData.wildNpc="shelter-helper";if(helper.userData.bag)helper.userData.bag.visible=false;
  let h=[site[0]+2,site[1]];if(P.blocked(...h))h=[site[0]-2,site[1]];if(P.blocked(...h))h=[...site];helper.position.set(h[0],K.hAt(...h)+.04,h[1]);root.add(helper);
