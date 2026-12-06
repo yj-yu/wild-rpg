@@ -362,7 +362,12 @@ def build(out,geo):
  const quantity=await page.evaluate(()=>JSON.parse(localStorage.getItem("etaverse.wild-rpg.social.v1")).cloth.errandLoad);assert([2,3,4].includes(quantity));
  await visitMarketResident("cloth");await npcDialog.locator("#npc-market-report-"+(quantity===2?3:2)).click();
  assert(await page.evaluate(()=>{const s=JSON.parse(localStorage.getItem("etaverse.wild-rpg.social.v1"));return s.cloth.errandStage===2&&s.cloth.bond===0&&s.porter.bond===0;}),"Wrong quantity unexpectedly rewarded");
- await page.screenshot({path:path.join(out,name+"-market-quantity-choice.png")});
+ assert(await page.evaluate(()=>JSON.parse(localStorage.getItem("etaverse.wild-rpg.social.v1")).cloth.errandRecheck===true),"Wrong answer did not persist recheck");
+ assert.equal(await npcDialog.locator("[id^=npc-market-report-]").count(),0);
+ await page.screenshot({path:path.join(out,name+"-market-quantity-choice.png")});await npcDialog.locator("#npc-close").click();
+ await visitMarketResident("porter");await npcDialog.locator("#npc-market-remind").click();
+ assert(await page.evaluate(()=>JSON.parse(localStorage.getItem("etaverse.wild-rpg.social.v1")).cloth.errandRecheck===false),"Porter did not clear recheck");
+ await npcDialog.locator("#npc-close").click();await visitMarketResident("cloth");
  await npcDialog.locator("#npc-market-report-"+quantity).click();
  assert(await page.evaluate(()=>{const s=JSON.parse(localStorage.getItem("etaverse.wild-rpg.social.v1"));return s.cloth.errandStage===3&&s.cloth.bond===2&&s.porter.bond===2;}),"Market errand or bond reward not persisted");
  assert.equal(await npcDialog.locator("#npc-market-errand").count(),0);assert.equal(await npcDialog.locator("[id^=npc-market-report-]").count(),0);

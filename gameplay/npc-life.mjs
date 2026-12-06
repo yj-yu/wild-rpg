@@ -24,7 +24,7 @@ const named={
 export const NPC_IDS=[...RESIDENTS.map(p=>p.id),...Object.keys(named)];
 export function dayPhase(hour){return hour>=6&&hour<11?0:hour>=11&&hour<18?1:2;}
 export function topics(id){return (RESIDENTS.find(p=>p.id===id)||named[id])?.topics||[];}
-export function restoreSocial(raw){const out={};for(const id of NPC_IDS){const a=raw?.[id];out[id]={visits:Number.isInteger(a?.visits)?Math.max(0,Math.min(9999,a.visits)):0,bond:Number.isInteger(a?.bond)?Math.max(0,Math.min(100,a.bond)):0,day:Number.isInteger(a?.day)?Math.max(-1,a.day):-1,heard:Array.isArray(a?.heard)?[...new Set(a.heard.filter(i=>i===0||i===1))]:[],followDay:Number.isInteger(a?.followDay)?Math.max(-1,a.followDay):-1,choice:["ledger","later"].includes(a?.choice)?a.choice:null,tradeDay:Number.isInteger(a?.tradeDay)?Math.max(-1,a.tradeDay):-1,errandDay:Number.isInteger(a?.errandDay)?Math.max(-1,a.errandDay):-1,errandStage:Number.isInteger(a?.errandStage)&&a.errandStage>=0&&a.errandStage<=3?a.errandStage:0,errandLoad:[2,3,4].includes(a?.errandLoad)?a.errandLoad:(a?.errandStage===2||a?.errandStage===3?2:0)};}return out;}
+export function restoreSocial(raw){const out={};for(const id of NPC_IDS){const a=raw?.[id];out[id]={visits:Number.isInteger(a?.visits)?Math.max(0,Math.min(9999,a.visits)):0,bond:Number.isInteger(a?.bond)?Math.max(0,Math.min(100,a.bond)):0,day:Number.isInteger(a?.day)?Math.max(-1,a.day):-1,heard:Array.isArray(a?.heard)?[...new Set(a.heard.filter(i=>i===0||i===1))]:[],followDay:Number.isInteger(a?.followDay)?Math.max(-1,a.followDay):-1,choice:["ledger","later"].includes(a?.choice)?a.choice:null,tradeDay:Number.isInteger(a?.tradeDay)?Math.max(-1,a.tradeDay):-1,errandDay:Number.isInteger(a?.errandDay)?Math.max(-1,a.errandDay):-1,errandStage:Number.isInteger(a?.errandStage)&&a.errandStage>=0&&a.errandStage<=3?a.errandStage:0,errandLoad:[2,3,4].includes(a?.errandLoad)?a.errandLoad:(a?.errandStage===2||a?.errandStage===3?2:0),errandRecheck:a?.errandStage===2&&a?.errandRecheck===true};}return out;}
 export function greet(s,id){const a=s[id];if(!a)return false;a.visits=Math.min(9999,a.visits+1);return true;}
 export function converse(s,id,index,hour,day){const a=s[id],t=topics(id)[index];if(!a||!t)return null;const d=Number.isInteger(day)?Math.max(0,day):0;if(d!==a.day){a.day=d;a.heard=[];}if(!a.heard.includes(index)){a.heard.push(index);a.bond=Math.min(100,a.bond+1);}return t[2+dayPhase(hour)];}
 export function routeStep(position,target,dt,speed,clear){const dx=target[0]-position[0],dz=target[1]-position[1],d=Math.hypot(dx,dz);if(d<.12)return {position:[...position],arrived:true,moved:0};const len=Math.min(d,Math.max(0,Math.min(.1,dt))*speed);const next=[position[0]+dx/d*len,position[1]+dz/d*len];return clear(...next)?{position:next,arrived:d-len<.12,moved:len}:{position:[...position],arrived:false,moved:0};}
@@ -41,7 +41,7 @@ export function canMeet(a,b,player,clear){const d=Math.hypot(a[0]-b[0],a[1]-b[1]
 // Original simulated market routine; no transfer of player cash or historical claim.
 export function residentPlan(hour,kind){
  const phase=dayPhase(hour),wet=kind==="rain"||kind==="snow";
- return {phase,wet,speed:wet?.65:phase===2?.85:1.1,homeOnly:wet};
+ return {phase,wet,speed:wet?.65:phase===2?.85:1.1,homeOnly:wet||phase===2};
 }
 export function completeMarketTrade(s,day){
  if(!Number.isInteger(day)||day<0||!s.cloth||!s.porter||Math.max(s.cloth.tradeDay,s.porter.tradeDay)>=day)return false;
@@ -56,12 +56,27 @@ export function marketErrandStage(s,day){
 export function advanceMarketErrand(s,id,day,reportedLoad){
  const a=s.cloth,p=s.porter,stage=marketErrandStage(s,day);
  if(!a||!p||stage<0||stage>=3||id!==["cloth","porter","cloth"][stage])return false;
- if(stage===2&&reportedLoad!==a.errandLoad)return false;
- if(stage===0)a.errandLoad=0;
+ if(stage===2){
+  if(a.errandRecheck||![2,3,4].includes(reportedLoad))return false;
+  if(reportedLoad!==a.errandLoad){a.errandRecheck=true;return false;}
+ }
+ if(stage===0){a.errandLoad=0;a.errandRecheck=false;}
  if(stage===1)a.errandLoad=2+day%3;
  a.errandDay=day;a.errandStage=stage+1;
  if(a.errandStage===3){a.bond=Math.min(100,a.bond+2);p.bond=Math.min(100,p.bond+2);}
  return true;
+}
+
+// A mistaken report requires returning to the porter; old saves default to no recheck.
+export function recheckMarketErrand(s,id,day){
+ if(id!=="porter"||marketErrandStage(s,day)!==2||!s.cloth.errandRecheck)return false;
+ s.cloth.errandRecheck=false;return true;
+}
+// A carried bundle follows its carrier independently of the merchant, including at dusk and in rain.
+export function marketCargoMode(meeting,phase,wet,tradeDay,day,porterDistance,clothDistance){
+ if(!Number.isFinite(porterDistance)||porterDistance>=45)return "hidden";
+ if(meeting>0&&phase===1&&!wet&&clothDistance<45)return "meeting";
+ return tradeDay===day&&day>=0?"carry":"hidden";
 }
 
 // Bounded local pedestrian detour: at most 12 candidates, no teleport or historical route claim.

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {RESIDENTS,NPC_IDS,dayPhase,topics,restoreSocial,greet,converse,routeStep,followUp,canMeet,residentPlan,completeMarketTrade,marketErrandStage,advanceMarketErrand,localDetour} from "../gameplay/npc-life.mjs";
+import {RESIDENTS,NPC_IDS,dayPhase,topics,restoreSocial,greet,converse,routeStep,followUp,canMeet,residentPlan,completeMarketTrade,marketErrandStage,advanceMarketErrand,recheckMarketErrand,marketCargoMode,localDetour} from "../gameplay/npc-life.mjs";
 assert.equal(RESIDENTS.length,5);assert.equal(NPC_IDS.length,8);
 for(const id of NPC_IDS){assert.equal(topics(id).length,2);for(const t of topics(id)){assert.equal(t.length,5);assert.equal(new Set(t.slice(2).map(x=>x[0])).size,3);}}
 assert.equal(dayPhase(8),0);assert.equal(dayPhase(13),1);assert.equal(dayPhase(22),2);
@@ -30,7 +30,7 @@ assert.equal(residentPlan(8,"snow").homeOnly,true);assert.equal(residentPlan(22,
 assert.equal(residentPlan(12,"none").homeOnly,false);
 console.log("NPC weather plan and once-per-day market trade persistence passed");
 
-import {clothTransferPose,clothTransferYaw} from "../graphics/cloth-bundle.mjs";
+import {clothTransferPose,clothTransferYaw,clothCarryPose} from "../graphics/cloth-bundle.mjs";
 const e=restoreSocial(null);
 assert.equal(marketErrandStage(e,0),0);assert(!advanceMarketErrand(e,"porter",0));
 assert(advanceMarketErrand(e,"cloth",0));assert.equal(marketErrandStage(e,0),1);assert(!advanceMarketErrand(e,"cloth",0));
@@ -38,6 +38,7 @@ const resumed=restoreSocial(JSON.parse(JSON.stringify(e)));
 assert(advanceMarketErrand(resumed,"porter",0));assert.equal(marketErrandStage(resumed,0),2);
 assert.equal(resumed.cloth.errandLoad,2);
 assert(!advanceMarketErrand(resumed,"cloth",0));assert(!advanceMarketErrand(resumed,"cloth",0,3));assert.equal(resumed.cloth.bond,0);
+assert.equal(resumed.cloth.errandRecheck,true);assert(!advanceMarketErrand(resumed,"cloth",0,2));assert(!recheckMarketErrand(resumed,"cloth",0));assert(!recheckMarketErrand(resumed,"porter",1));assert(recheckMarketErrand(resumed,"porter",0));
 assert(advanceMarketErrand(resumed,"cloth",0,2));assert.equal(resumed.cloth.bond,2);assert.equal(resumed.porter.bond,2);
 assert(!advanceMarketErrand(resumed,"cloth",0));assert.equal(resumed.cloth.bond,2);
 assert.equal(marketErrandStage(resumed,1),0);assert(advanceMarketErrand(resumed,"cloth",1));assert.equal(marketErrandStage(resumed,0),-1);
@@ -64,9 +65,20 @@ for(const d of [1,2,3,100]){
  const n=2+d%3;assert.equal(v.cloth.errandLoad,n);
  const saved=restoreSocial(JSON.parse(JSON.stringify(v)));assert.equal(saved.cloth.errandLoad,n);
  assert(!advanceMarketErrand(saved,"cloth",d,n===2?3:2));assert.equal(saved.cloth.errandStage,2);assert.equal(saved.cloth.bond,0);
- assert(advanceMarketErrand(saved,"cloth",d,n));assert.equal(saved.cloth.bond,2);assert(!advanceMarketErrand(saved,"cloth",d,n));
+ const again=restoreSocial(JSON.parse(JSON.stringify(saved)));assert(again.cloth.errandRecheck);assert(!advanceMarketErrand(again,"cloth",d,n));assert(recheckMarketErrand(again,"porter",d));assert(!recheckMarketErrand(again,"porter",d));assert(advanceMarketErrand(again,"cloth",d,n));assert.equal(again.cloth.bond,2);
+ assert(recheckMarketErrand(saved,"porter",d));assert(advanceMarketErrand(saved,"cloth",d,n));assert.equal(saved.cloth.bond,2);assert(!advanceMarketErrand(saved,"cloth",d,n));
 }
 const legacy=restoreSocial({cloth:{errandDay:9,errandStage:2}});assert.equal(legacy.cloth.errandLoad,2);assert(advanceMarketErrand(legacy,"cloth",9,2));
 assert.equal(clothTransferYaw(0,1,4),0);assert(Math.abs(clothTransferYaw(0,1,0)-1)<1e-9);
 assert(Math.abs(clothTransferYaw(Math.PI-.1,-Math.PI+.1,.6)-Math.PI)<1e-9);
 console.log("saved market quantity choices, legacy migration and smooth cloth rotation passed");
+
+assert(residentPlan(22,"clear").homeOnly);assert(!residentPlan(8,"clear").homeOnly);
+assert.equal(marketCargoMode(3,1,false,-1,2,12,14),"meeting");
+assert.equal(marketCargoMode(3,1,true,-1,2,12,14),"hidden");
+assert.equal(marketCargoMode(0,2,true,2,2,12,60),"carry");
+assert.equal(marketCargoMode(0,1,false,2,3,12,14),"hidden");
+assert.equal(marketCargoMode(0,1,false,2,2,45,14),"hidden");
+const resting=clothCarryPose([2,1,3],0,9,false);assert.deepEqual(resting,{position:[2,1.83,2.73],roll:0});
+const carrying=clothCarryPose([2,1,3],Math.PI/2,.1625,true);assert(Math.abs(carrying.position[0]-1.73)<1e-9);assert(carrying.position[1]>1.83&&carrying.position[1]<1.85);assert(Math.abs(carrying.roll-.025)<1e-9);
+console.log("persisted recheck, evening rest and carrier-relative cargo pose passed");

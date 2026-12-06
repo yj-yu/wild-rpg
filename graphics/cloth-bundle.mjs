@@ -45,3 +45,9 @@ export function clothTransferYaw(start,end,remaining){
  const delta=Math.atan2(Math.sin(end-start),Math.cos(end-start));
  return start+delta*u;
 }
+
+// Small gait-linked motion of an illustrative strapped load, not anatomical attachment or IK.
+export function clothCarryPose(position,yaw,travel,moving){
+ const step=moving?Math.sin(travel*Math.PI*2/.65):0;
+ return {position:[position[0]-Math.sin(yaw)*.27,position[1]+.83+.012*Math.abs(step),position[2]-Math.cos(yaw)*.27],roll:.025*step};
+}
