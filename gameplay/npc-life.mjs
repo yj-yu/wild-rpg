@@ -60,3 +60,20 @@ export function advanceMarketErrand(s,id,day){
  if(a.errandStage===3){a.bond=Math.min(100,a.bond+2);p.bond=Math.min(100,p.bond+2);}
  return true;
 }
+
+// Bounded local pedestrian detour: at most 12 candidates, no teleport or historical route claim.
+// Only called after a blocked movement step; both candidate segments must be clear.
+export function localDetour(from,to,clearSegment){
+ const dx=to[0]-from[0],dz=to[1]-from[1],d=Math.hypot(dx,dz);
+ if(!Number.isFinite(d)||d<.24||d>12)return null;
+ if(clearSegment(from,to))return null;
+ const nx=-dz/d,nz=dx/d;
+ let best=null,cost=Infinity;
+ for(const f of [.25,.5,.75])for(const offset of [1.5,-1.5,2.5,-2.5]){
+  const p=[from[0]+dx*f+nx*offset,from[1]+dz*f+nz*offset];
+  const len=Math.hypot(p[0]-from[0],p[1]-from[1])+Math.hypot(to[0]-p[0],to[1]-p[1]);
+  if(len>=cost||!clearSegment(from,p)||!clearSegment(p,to))continue;
+  best=p;cost=len;
+ }
+ return best;
+}

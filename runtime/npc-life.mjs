@@ -1,4 +1,4 @@
-import {RESIDENTS,restoreSocial,greet,converse,topics,dayPhase,routeStep,followUp,canMeet,residentPlan,completeMarketTrade,marketErrandStage,advanceMarketErrand} from './gameplay/npc-life.mjs';
+import {RESIDENTS,restoreSocial,greet,converse,topics,dayPhase,routeStep,followUp,canMeet,residentPlan,completeMarketTrade,marketErrandStage,advanceMarketErrand,localDetour} from './gameplay/npc-life.mjs';
 import {makeClothBundle,clothTransferPose} from './graphics/cloth-bundle.mjs';
 // Resident routes are small local pedestrian loops, not invented historical home addresses.
 export function installNpcLife(K,guild,people){
@@ -19,7 +19,7 @@ export function installNpcLife(K,guild,people){
   const points=[home];for(let j=0;j<16&&points.length<3;j++){const a=(j+i*2)*Math.PI/8,q=[home[0]+Math.cos(a)*5,home[1]+Math.sin(a)*5];if(points.every(v=>Math.hypot(v[0]-q[0],v[1]-q[1])>2&&segment(v,q)))points.push(q);}
   const mesh=K.makeStudent(p.color);mesh.name="wild-resident-"+p.id;mesh.userData.wildNpc="resident-"+p.id;if(mesh.userData.bag)mesh.userData.bag.visible=false;
   mesh.position.set(home[0],K.hAt(...home)+.04,home[1]);scene.add(mesh);
-  residents.push({p,mesh,points,index:0,wait:i*.4,phase:-1,travel:0,moving:false});
+  residents.push({p,mesh,points,index:0,wait:i*.4,phase:-1,travel:0,moving:false,detour:null,blockedAttempts:0});
  }
  const actors=[...residents,...people.map(n=>({p:{...n.p,name:n.p.name.split(" / "),role:n.p.role.split(" / ")},mesh:n.g,fixed:true}))];
  const dialog=document.createElement("dialog");dialog.id="wild-npc-chat";dialog.style.cssText="width:min(420px,92vw);max-height:75dvh;overflow:auto;background:#241c17;color:#f5e8d3;border:1px solid #a68b61;border-radius:9px;padding:18px";document.body.append(dialog);
@@ -95,14 +95,23 @@ export function installNpcLife(K,guild,people){
    const chatting=current===a&&dialog.open;
    if(chatting||dist<2.2){K.humanGait?.(mesh,a.travel*3,false,false,0);const yaw=Math.atan2(P.pos.x-mesh.position.x,P.pos.z-mesh.position.z),delta=Math.atan2(Math.sin(yaw-mesh.rotation.y),Math.cos(yaw-mesh.rotation.y));mesh.rotation.y+=delta*Math.min(1,dt*7);a.moving=false;continue;}
    const mode=ph+(wet?3:0);
-   if(a.phase!==mode){a.phase=mode;a.index=homeOnly?0:(ph+a.points.length-1)%a.points.length;a.wait=0;}
+   if(a.phase!==mode){a.phase=mode;a.index=homeOnly?0:(ph+a.points.length-1)%a.points.length;a.wait=0;a.detour=null;a.blockedAttempts=0;}
    if(a.wait>0){a.wait=Math.max(0,a.wait-dt);a.moving=false;K.humanGait?.(mesh,a.travel*3,false,false,0);continue;}
-   const q=a.points[a.index],pos=[mesh.position.x,mesh.position.z];
+   const q=a.points[a.index],pos=[mesh.position.x,mesh.position.z],target=a.detour||q;
    const clear=(x,z)=>nearPoint(x,z)&&residents.every(other=>other===a||Math.hypot(x-other.mesh.position.x,z-other.mesh.position.z)>1.2);
-   const next=routeStep(pos,q,dt,speed,clear);a.moving=next.moved>0;
+   const next=routeStep(pos,target,dt,speed,clear);a.moving=next.moved>0;
    if(next.moved){const [x,z]=next.position,yaw=Math.atan2(x-pos[0],z-pos[1]),delta=Math.atan2(Math.sin(yaw-mesh.rotation.y),Math.cos(yaw-mesh.rotation.y));mesh.rotation.y+=delta*Math.min(1,dt*7);mesh.position.set(x,K.hAt(x,z)+.04,z);a.travel+=next.moved;K.humanGait?.(mesh,a.travel*3,false,false,.75);}
    if(!next.moved)K.humanGait?.(mesh,a.travel*3,false,false,0);
-   if(next.arrived||!next.moved){a.index=homeOnly?0:(a.index+1)%a.points.length;a.wait=next.arrived?(homeOnly?10:ph===1?3:6):2;}
+   if(next.arrived){
+    if(a.detour){a.detour=null;a.blockedAttempts=0;}
+    else{a.index=homeOnly?0:(a.index+1)%a.points.length;a.wait=homeOnly?10:ph===1?3:6;a.blockedAttempts=0;}
+   }else if(!next.moved&&dt>0){
+    const clearPath=(u,v)=>{const n=Math.max(1,Math.ceil(Math.hypot(u[0]-v[0],u[1]-v[1])/.25));for(let i=1;i<=n;i++)if(!clear(u[0]+(v[0]-u[0])*i/n,u[1]+(v[1]-u[1])*i/n))return false;return true;};
+    a.detour=localDetour(pos,q,clearPath);
+    a.wait=a.detour?.25:1.5;
+    if(a.detour)a.blockedAttempts=0;
+    else if(++a.blockedAttempts>=3&&!homeOnly){a.index=(a.index+1)%a.points.length;a.blockedAttempts=0;}
+   }
   }
  }
  K.onFrame(update);

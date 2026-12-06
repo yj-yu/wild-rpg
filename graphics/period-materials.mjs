@@ -5,14 +5,14 @@ const profiles={
  "cream-trim":{kind:"plaster",scale:1.4},stone:{kind:"stone",scale:.85},
  marble:{kind:"stone",scale:1.8},"marble-shadow":{kind:"stone",scale:1.8},
  wood:{kind:"wood",scale:1.2},roof:{kind:"roof",scale:.8},
- iron:{kind:"metal",scale:.7},bronze:{kind:"metal",scale:.6}
+ iron:{kind:"metal",scale:.7},bronze:{kind:"metal",scale:.6}, "woven-cloth":{kind:"cloth",scale:.064,relief:.00045}
 };
 const cache=new WeakMap();
-const reliefByKind={brick:.0045,plaster:.0015,stone:.003,wood:.0012,roof:.0028,metal:.00035};
+const reliefByKind={brick:.0045,plaster:.0015,stone:.003,wood:.0012,roof:.0028,metal:.00035,cloth:.00045};
 const noise=(x,y)=>{let n=Math.imul(x+173,374761393)+Math.imul(y+29,668265263)|0;n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967295;};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export function surfacePixels(kind,N=128){
- if(!["brick","plaster","stone","wood","roof","metal"].includes(kind)||!Number.isInteger(N)||N<32||N>256||N%16)throw Error("Invalid period surface");
+ if(!["brick","plaster","stone","wood","roof","metal","cloth"].includes(kind)||!Number.isInteger(N)||N<32||N>256||N%16)throw Error("Invalid period surface");
  const data=new Uint8Array(N*N*4);
  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
   const u=x/N,v=y/N,f=noise(x,y)-.5,coarse=noise(Math.floor(x/8),Math.floor(y/8))-.5;
@@ -31,6 +31,7 @@ export function surfacePixels(kind,N=128){
    r=g=b=.79+.18*rib+.10*f-(joint<.055?.17:0);
   }else if(kind==="stone"){r=.94+.17*f+.13*coarse;g=r*.985;b=r*.96;}
   else if(kind==="metal"){r=g=b=.95+.08*f+.08*coarse;}
+  else if(kind==="cloth"){const warp=Math.sin(u*Math.PI*64),weft=Math.sin(v*Math.PI*64);r=g=b=.91+.09*warp*weft+.05*f;}
   else{r=.94+.11*f+.12*coarse;g=r*.99;b=r*.97;}
   const i=(y*N+x)*4;data[i]=Math.round(clamp(r/1.5,0,1)*255);data[i+1]=Math.round(clamp(g/1.5,0,1)*255);data[i+2]=Math.round(clamp(b/1.5,0,1)*255);data[i+3]=255;
  }return data;
@@ -47,6 +48,7 @@ export function surfaceReliefPixels(kind,N=128){
   else if(kind==="roof"){h=.25+.55*(.5+.5*Math.cos(u*Math.PI*16))+f*.04;}
   else if(kind==="stone"){h=.52+.16*Math.sin(u*Math.PI*12)*Math.sin(v*Math.PI*8)+f*.12;}
   else if(kind==="metal"){h=.5+f*.045;}
+  else if(kind==="cloth"){const warp=Math.sin(u*Math.PI*64),weft=Math.sin(v*Math.PI*64);h=.50+.22*warp*weft+.06*f;}
   else{h=.5+.1*Math.sin(u*Math.PI*18)*Math.sin(v*Math.PI*12)+f*.10;}
   out[y*N+x]=Math.round(clamp(h,0,1)*255);
  }return out;

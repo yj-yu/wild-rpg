@@ -19,3 +19,8 @@ assert.equal(shader.uniforms.wildSurface.value.image.width,256);assert(shader.un
 console.log("period relief data and shader injection checks passed");
 
 assert(shader.fragmentShader.includes("wildWeather"));assert(shader.fragmentShader.includes("reflectedLight.indirectDiffuse*=mix"));assert.equal(m.customProgramCacheKey(),"wild-period-triplanar-relief-v3");
+
+const fabric=surfacePixels('cloth',256),fabricHeight=surfaceReliefPixels('cloth',256);
+assert.equal(fabric.length,256*256*4);assert(Math.max(...fabricHeight)-Math.min(...fabricHeight)>50);
+const fabricMaterial=new T.MeshStandardMaterial();assert(applyPeriodSurface(T,fabricMaterial,'woven-cloth'));assert.equal(fabricMaterial.userData.periodSurface.scale,.064);assert.equal(fabricMaterial.userData.periodSurface.relief,.00045);
+console.log('original woven fabric relief and physical scale passed');

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {RESIDENTS,NPC_IDS,dayPhase,topics,restoreSocial,greet,converse,routeStep,followUp,canMeet,residentPlan,completeMarketTrade,marketErrandStage,advanceMarketErrand} from "../gameplay/npc-life.mjs";
+import {RESIDENTS,NPC_IDS,dayPhase,topics,restoreSocial,greet,converse,routeStep,followUp,canMeet,residentPlan,completeMarketTrade,marketErrandStage,advanceMarketErrand,localDetour} from "../gameplay/npc-life.mjs";
 assert.equal(RESIDENTS.length,5);assert.equal(NPC_IDS.length,8);
 for(const id of NPC_IDS){assert.equal(topics(id).length,2);for(const t of topics(id)){assert.equal(t.length,5);assert.equal(new Set(t.slice(2).map(x=>x[0])).size,3);}}
 assert.equal(dayPhase(8),0);assert.equal(dayPhase(13),1);assert.equal(dayPhase(22),2);
@@ -46,3 +46,13 @@ assert.deepEqual(clothTransferPose(ground,back,4),ground);
 const middle=clothTransferPose(ground,back,.6);assert(middle[0]>0&&middle[0]<2&&middle[1]>.4);
 assert(Math.abs(clothTransferPose(ground,back,0)[1]-.83)<1e-9);
 console.log("NPC daily two-resident errand, order, resume, reward and cloth transfer interpolation passed");
+
+const clearPoint=(x,z)=>Math.hypot(x-3,z)>.8;
+const clearSegment=(a,b)=>{const n=Math.ceil(Math.hypot(a[0]-b[0],a[1]-b[1])/.05)||1;for(let i=0;i<=n;i++)if(!clearPoint(a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n))return false;return true;};
+const detour=localDetour([0,0],[6,0],clearSegment);
+assert(detour&&Math.abs(detour[1])>=1.5);assert(clearSegment([0,0],detour));assert(clearSegment(detour,[6,0]));
+let position=[0,0],travel=0;
+for(const target of [detour,[6,0]]){let reached=false;for(let i=0;i<200;i++){const step=routeStep(position,target,.1,1.1,clearPoint);assert(step.moved<=.11000001);position=step.position;travel+=step.moved;if(step.arrived){reached=true;break;}}assert(reached);}
+assert(Math.hypot(position[0]-6,position[1])<.12);assert(travel>6);
+assert.equal(localDetour([0,0],[6,0],()=>true),null);assert.equal(localDetour([0,0],[6,0],()=>false),null);assert.equal(localDetour([0,0],[20,0],()=>false),null);
+console.log("bounded collision-aware local detour and continuous traversal passed");

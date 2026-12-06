@@ -1,3 +1,4 @@
+import {applyPeriodSurface} from "./period-materials.mjs";
 // Original illustrative fabric bundle, not a replica of an archival object. Metres.
 // Folded cloth layers, irregular edges and two woven ties. Four material batches.
 export function clothParts(){
@@ -18,6 +19,7 @@ export function makeClothBundle(T){
  const geometry=new T.BoxGeometry(1,1,1);
  for(const [key,color] of Object.entries({linen:0xc5b69b,indigo:0x37495a,brown:0x78604b,tie:0x847252})){
   const parts=clothParts().filter(p=>p.material===key),mat=new T.MeshStandardMaterial({color,roughness:.96});
+  applyPeriodSurface(T,mat,"woven-cloth");
   const mesh=new T.InstancedMesh(geometry,mat,parts.length),d=new T.Object3D();
   parts.forEach((p,i)=>{d.position.set(...p.center);d.scale.set(...p.size);d.updateMatrix();mesh.setMatrixAt(i,d.matrix);});
   mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);
