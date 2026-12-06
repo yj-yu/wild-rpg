@@ -1,19 +1,17 @@
-name: Deploy WILD RPG (야인시대 RPG)
+name: Deploy WILD RPG using WORLD template
 on:
   workflow_dispatch:
   push:
     branches: [main]
     paths:
-      - 'src/**'
-      - 'public/**'
+      - 'runtime/**'
       - 'graphics/**'
+      - 'gameplay/**'
+      - 'historical-map/**'
+      - 'vendor/**'
+      - 'review/**'
       - 'tests/**'
-      - 'scripts/**'
       - 'index.html'
-      - 'package.json'
-      - 'package-lock.json'
-      - 'vite.config.ts'
-      - 'tsconfig.json'
       - '.github/workflows/pages.yml'
 permissions:
   contents: read
@@ -26,7 +24,7 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 22
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -35,24 +33,45 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: 'npm'
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Install dependencies
-        run: npm ci
-      - name: Typecheck & Unit Tests
+      - name: Acquire actual Jongno map and terrain sources
         run: |
-          npm run typecheck
-          npm test
-      - name: Build static site (_site)
-        run: npm run build
-      - name: Install headless browser QA dependencies
+          python -m pip install Pillow==11.3.0
+          python tests/geography.test.py
+          node tests/assets.test.mjs
+          node tests/guild.test.mjs
+          node tests/story.test.mjs
+          node tests/npc-life.test.mjs
+          node tests/shelter-terrain.test.mjs
+          node tests/fight.test.mjs
+          node tests/rickshaw.test.mjs
+          node tests/period-materials.test.mjs
+          python runtime/acquire_geography.py "$RUNNER_TEMP/wild-geography"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wild-geography-evidence
+          path: ${{ runner.temp }}/wild-geography/
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Verify original models and assemble copied WORLD engine
         run: |
-          python -m pip install playwright==1.51.1 Pillow==11.3.0
-          playwright install --with-deps chromium
-      - name: Run offline-deterministic Desktop + Mobile Playwright QA
-        run: python scripts/qa_browser.py --out-dir "$RUNNER_TEMP/wild-qa"
+          python runtime/build_wild.py _site "$RUNNER_TEMP/wild-geography"
+          for f in _site/*.js _site/*.mjs; do node --check "$f"; done
+          node --check _site/smoke_wild.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wild-world-build-unverified
+          path: _site/
+          retention-days: 7
+      - name: Install browser QA
+        run: |
+          npm install --prefix "$RUNNER_TEMP/browser-qa" playwright@1.51.1
+          "$RUNNER_TEMP/browser-qa/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Check copied player, joystick, environment and WILD content
+        run: NODE_PATH="$RUNNER_TEMP/browser-qa/node_modules" node _site/smoke_wild.cjs _site "$RUNNER_TEMP/wild-qa"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -60,6 +79,8 @@ jobs:
           path: ${{ runner.temp }}/wild-qa/
           if-no-files-found: ignore
       - uses: actions/configure-pages@v5
+      - name: Clean test harness from deployment
+        run: rm _site/smoke_wild.cjs
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

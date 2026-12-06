@@ -13,5 +13,18 @@ const result=buildHorizon(K),pos=result.mesh.geometry.getAttribute("position");
 assert.equal(result.vertices,4*81*33);
 for(let i=0;i<81;i++){assert(Math.abs(pos.getY(i)-pos.getX(i)-pos.getZ(i))<.0001);}
 assert([...pos.array].every(Number.isFinite));
-assert(result.mesh.geometry.index.count>0);
+assert.equal(result.mesh.geometry.index.count,61440);
+const normal=result.mesh.geometry.getAttribute("normal");
+const close=(a,b)=>assert(Math.abs(a-b)<.001);
+for(let side=0;side<4;side++){
+ for(let j=0;j<=32;j++){
+  const left=side*2673+j*81+80,right=((side+1)%4)*2673+j*81;
+  for(const key of ["getX","getY","getZ"]){close(pos[key](left),pos[key](right));close(normal[key](left),normal[key](right));}
+ }
+ for(let i=0;i<=80;i++){
+  const k=side*2673+i,outer=side*2673+32*81+i;
+  close(pos.getY(k),K.hAt(pos.getX(k),pos.getZ(k)));
+  close(pos.getY(outer),sampleRegional(horizon,pos.getX(outer),pos.getZ(outer))-K.BASE);
+ }
+}
 console.log("shelter state, regional DEM interpolation and boundary stitching passed");

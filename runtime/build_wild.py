@@ -65,7 +65,7 @@ def build(out,geo):
     for folder in ("graphics","review","vendor","historical-map"):
         shutil.copytree(ROOT/folder,out/folder)
     legacy=out/"legacy";legacy.mkdir()
-    shutil.copy2(ROOT/"index.html",legacy/"index.html")
+    shutil.copy2(ROOT/"runtime/legacy-index.html",legacy/"index.html")
     shutil.copytree(ROOT/"graphics",legacy/"graphics")
     # Original WORLD jump adapter, plus an isolated WILD save namespace.
     patch(out/"player.js","const resetJump = () => { jumpHeight = 0; jumpVelocity = 0; };","const resetJump = () => { jumpHeight = 0; jumpVelocity = 0; };\n    P.cityJump=()=>{if(!P.jumping)jumpVelocity=5.2;};")
