@@ -32,13 +32,13 @@ function controls(shot,school,place){const box=el("div");box.className="etav-pho
  const row=el("div");row.className="etav-photo-row";row.append(go,a);
  box.append(note,fields,msg,row);return box;}
 function mount(panel,canvas,school,place){try{const shot=prepare(canvas);const actions=panel.querySelector(".acts");const box=controls(shot,school,place);if(actions)panel.insertBefore(box,actions);else panel.append(box);}catch(e){const p=el("p",failure(e));panel.append(p);}}
-function open(renderer,scene,camera,school,place){if(!renderer||!scene||!camera)return;let shot;try{renderer.render(scene,camera);shot=prepare(renderer.domElement);}catch(e){return;}
+function open(renderer,scene,camera,school,place){if(!renderer||!scene||!camera)return;let shot;try{renderer._wildForceRender=true;try{renderer.render(scene,camera);}finally{renderer._wildForceRender=false;}shot=prepare(renderer.domElement);}catch(e){return;}
  let d=document.getElementById("etav-photo-dialog");if(!d){d=el("dialog");d.id="etav-photo-dialog";document.body.append(d);d.addEventListener("keydown",e=>{if(e.key!=="Escape")e.stopPropagation();});}if(d.open)return;
  const h=el("h2",L("게임 사진","Game photo")),im=el("img");im.src=shot.img;im.alt=L("방금 촬영한 게임 화면","Your game capture");
  const dl=el("a",L("내려받기","Download"));dl.href=shot.img;dl.download=school+"-"+Date.now()+".jpg";
  const row=el("div");row.className="etav-photo-row";row.append(dl,button(L("닫기","Close"),()=>d.close()));
  d.replaceChildren(h,im,controls(shot,school,place),row);d.showModal();}
-function install(opt){const trigger=document.getElementById("etav-photo-btn");const snap=()=>{if(document.querySelector("dialog[open]")||!opt.ready())return;const w=opt.world();if(w)open(w.renderer,w.scene,w.camera,opt.school,opt.place);};
+function install(opt){const trigger=document.getElementById("etav-photo-btn");let pending=false;const snap=()=>{if(pending||document.querySelector("dialog[open]")||!opt.ready())return;pending=true;setTimeout(()=>{pending=false;if(document.querySelector("dialog[open]")||!opt.ready())return;const w=opt.world();if(w)open(w.renderer,w.scene,w.camera,opt.school,opt.place);},50);};
  if(trigger){trigger.disabled=false;trigger.onclick=snap;}
  window.addEventListener("keydown",e=>{if(e.code!=="KeyP"||e.repeat||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey||e.target?.closest?.("input,textarea,select,button,[contenteditable=true]")||document.querySelector("dialog[open]")||!opt.ready())return;e.preventDefault();snap();});
 }

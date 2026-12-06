@@ -1,36 +1,46 @@
-# 야인시대 RPG: 종로의 전설 (`wild-rpg`)
+# 야인시대 RPG: 1938 경성 종로 (`wild-rpg`)
 
-1938년 종로를 무대로 한 **3D 카툰 오픈존 코믹 액션 RPG**입니다.  
-셀셰이딩 3D + 볼드 잉크 외곽선, 우미관·화신백화점·단성사·보신각·탑골공원·전차 381호·국밥 골목·종로 상권 시장, 그리고 유쾌한 오리지널 패러디("사딸라!", 3연타 주먹 난투, 만화 의성어 폭발)를 데스크톱과 모바일 브라우저에서 바로 플레이할 수 있습니다.
+1938년 종로를 무대로 한 **실사화 시네마틱 PBR 3D 오픈월드 액션 RPG**입니다.  
+실제 종로 DEM 지형과 1936년 경성 지적도(참고용) 위에 우미관·화신백화점·단성사·보신각·탑골공원·원각사지 탑·움직이는 전차 381호, Quaternius CC0 관절 인간 아바타(두루마기·갓·중절모·클로슈 등 1938 복식), 상권 장부·인물 연대기·실시간 연무(1:1 / 1:2 / 3:3)·인력거 운행·왕초 쉼터 이야기·창작 시대극 배경음악을 담고 있습니다.
 
-> **English Summary**: *Yain Sidae RPG: Legend of Jongno* is a 3D cartoon open-zone comic action RPG set in stylized 1938 Jongno. Built with Vite 6, TypeScript 5, and Three.js ESM featuring 4-band cel-shading, cartoon rim light, Ben-Day shadow halftones, distance-clamped inverted-hull ink outlines, procedural Web Audio 1930s swing-trot BGM/SFX, and full desktop + mobile touch controls.
+> **English Summary**: *Yain Sidae RPG: Jongno 1938* is a photorealistic PBR 3D open-world action RPG built on the verified WORLD engine baseline (`runtime/engine/*` SHA-1 pinned) with Wave 1 `ACESFilmic` PBR lighting, soft shadows, golden-hour PMREM reflections, 7 historical 1938 Jongno landmarks, animated Tram 381, rigged Quaternius CC0 human avatars, a sleek 1938 Noir AAA HUD, and full desktop + mobile touch controls.
 
 ## 조작법 / Controls
 
 - **이동 (Move)**: `WASD` / 방향키 (모바일: 좌측 가상 조이스틱)
 - **달리기 / 점프 (Sprint / Jump)**: `Shift` / `Space` (모바일: `점프` 버튼)
-- **주먹 3연타 콤보 (3-Hit Punch)**: `J` 또는 캔버스 좌클릭 (모바일: `주먹` 버튼)
-- **사딸라! 필살 외침 (Special Shockwave)**: `K` 또는 우클릭 (모바일: `사딸라!` 버튼)
-- **NPC 대화 (Interact)**: `E` (모바일: `대화` 버튼)
-- **카메라 회전 (Orbit Camera)**: 마우스 드래그 또는 `Q` / `R`
-- **음소거 전환 (Audio Mute)**: `M` 또는 우측 상단 `음향` 버튼
-- **도움말 / 일시정지 (Menu)**: `Esc` 또는 우측 상단 `메뉴` 버튼
+- **대화 / 인력거 / 상호작용 (Interact)**: `E` (모바일: `대화` 버튼)
+- **실시간 연무 (Sparring Arena)**: `F` 주먹 · `R` 강타 · `G` 가드 · `Q` 회피 · `T` 필살기 · `Tab` 대상 전환 (하단 누아르 도크 `1:1` / `1:2` / `3:3` 버튼)
+- **카메라 회전 (Orbit Camera)**: 마우스 드래그 / 휠 확대·축소 (모바일: 화면 드래그 / 핀치 줌)
+- **배경음악 전환 (Audio Toggle)**: `M` 또는 우측 상단 `음향` 버튼 (사용자 클릭 후 재생)
+- **메뉴 / 지도 전환 / 옷장 / 사진 (Menu & Tools)**: `Esc` 또는 우측 상단 `메뉴` 버튼 · `P` 사진 촬영
 
-## 개발 · 빌드 · 테스트 · 브라우저 QA
+## 로컬 빌드 · 단위 테스트 · 실브라우저 QA / Build, Test & QA
 
 ```bash
-npm ci                                            # 의존성 설치
-npm run dev                                       # 로컬 개발 서버
-npm run typecheck                                 # TypeScript 엄격 타입 검사
-npm test                                          # Vitest 단위 테스트
-npm run build                                     # _site/ 정적 프로덕션 빌드 (GitHub Pages 호환)
-python3 scripts/qa_browser.py --out-dir .qa-screenshots  # 데스크톱(1280×720) + 모바일(390×844) Playwright WebGL2 QA
+# 1. 오프라인 단위 테스트 (10개 스위트)
+python3 tests/geography.test.py
+for t in assets guild story npc-life shelter-terrain fight rickshaw period-materials wild-pbr-qa; do
+  node "tests/$t.test.mjs"
+done
+
+# 2. 실제 종로 지리 데이터 획득 (또는 CI wild-geography-evidence 아티팩트 사용)
+python3 runtime/acquire_geography.py /tmp/wild-geography
+
+# 3. _site/ 정적 사이트 조립 (18개 엔진 + Three.js SHA-1 무결성 검증 포함)
+rm -rf _site
+python3 runtime/build_wild.py _site /tmp/wild-geography
+for f in _site/*.js _site/*.mjs; do node --check "$f"; done
+node --check _site/smoke_wild.cjs
+
+# 4. 실브라우저 데스크톱(1280×720) + 모바일(390×844) PBR QA
+python3 scripts/qa_browser.py --site-dir _site --out-dir .qa-screenshots
 ```
 
-## 에셋 및 출처 / Assets & Licenses
+## 출처 및 라이선스 / Provenance & Licenses
 
-- **1938 종로 랜드마크 및 전차 순수 기하학**: 본 저장소의 오리지널 프로시저럴 빌더(`graphics/umigwan1938.mjs`, `hwashin.mjs`, `danseongsa1938.mjs`, `bosingak.mjs`, `tapgol-pavilion.mjs`, `tram381.mjs`, `tram-rails.mjs`)를 셀셰이딩·외곽선 메시 빌더로 직접 재사용 (치수 및 외관은 코믹 게임용 오리지널 재해석).
-- **모듈형 3D 아바타 (`public/avatar-assets/`)**: Quaternius *Ultimate Modular Characters / Women* (CC0-1.0, `public/avatar-assets/LICENSE-Quaternius.txt` 및 `manifest.json` 보존).
-- **오디오 및 만화 효과**: 100% Web Audio API 프로시저럴 합성음 및 오리지널 패러디 대사(외부 저작권 음원/영상 미사용).
+- **지도·지형 참고 자료**: 서울역사박물관 1936 경성 지적도(Map Warper 3898, KOGL Type 1, 보정 오차 미검증 참고용), © OpenStreetMap contributors (ODbL, 현대 도로 참고), Mapzen / AWS Terrarium DEM (현대 표고 프록시). 상세 출처는 `historical-map/evidence.json` 및 빌드 산출물 `map-provenance.json`에 보존됩니다.
+- **3D 엔진 및 아바타**: Three.js r160 (`vendor/three.min.js`, MIT, `LICENSE-THREE.txt`), WORLD 고정 엔진(`runtime/engine/*`), Quaternius *Ultimate Modular Characters / Women* (`runtime/avatar/avatar-assets/`, CC0-1.0, `LICENSE-Quaternius.txt` 및 `manifest.json` 보존).
+- **오디오 및 이야기**: 100% Web Audio API 창작 합성 배경음악(`runtime/wild-music.mjs`, 외부 드라마 OST 미사용) 및 오리지널 창작 시나리오.
 
-자세한 7일 개발 계획과 일별 검증 기록은 [`ROADMAP.md`](./ROADMAP.md), [`DEVLOG.md`](./DEVLOG.md), [`HANDOFF.md`](./HANDOFF.md)를 참고하세요.
+자세한 로드맵과 검증 이력은 [`ROADMAP.md`](./ROADMAP.md), [`DEVLOG.md`](./DEVLOG.md), [`ACTIVE-WORK.md`](./ACTIVE-WORK.md), [`HANDOFF.md`](./HANDOFF.md)를 참고하세요.

@@ -1,32 +1,36 @@
-# 야인시대 RPG: 종로의 전설 — 개발 일지 (`DEVLOG.md`)
+# 야인시대 RPG: 1938 경성 종로 — 개발 일지 (`DEVLOG.md`)
 
-## Day 1 (2026-12-06) — M1: 3D 카툰 셀셰이딩 엔진 & 1938 종로 오픈존 기반 구축
+## Priority #0 (2026-12-06) — 기존 1938 종로 WORLD 복원 + Photorealistic PBR Wave 1 + 1938 누아르 AAA HUD + Green CI
 
-### 핵심 전환 및 아키텍처
-- **모던 웹 게임 스택 전환**: `Vite 6 + TypeScript 5 + Three.js ESM (0.175) + Vitest + Playwright` 구성으로 전환 (`base: './'`, `build.outDir: '_site'`). 외부 네트워크(Overpass/MapWarper) 의존성을 완전히 제거하여 100% 오프라인 결정론적 빌드 및 GitHub Pages(`.github/workflows/pages.yml`) 배포 호환성 확보.
-- **셀셰이딩 3D + 볼드 잉크 외곽선 (`src/engine/celMaterials.ts`, `src/engine/renderer.ts`)**:
-  - 4밴드 `NearestFilter` `DataTexture` (`[58, 132, 208, 255]`, `generateMipmaps = false`) 기반 `MeshToonMaterial`.
-  - `onBeforeCompile` + 고정 `customProgramCacheKey`로 따뜻한 골든아워 카툰 림 라이트 + 깊은 그림자 영역 Ben-Day 망점 셰이더 구현.
-  - 거리 클램프 역방향 잉크 외곽선(`BackSide` vertex-normal extrusion, `#141418`, `uThickness * clamp(dist * 0.08, 0.7, 2.4)`)을 일반 메시와 `InstancedMesh` 모두 지원.
-  - 황금빛 1938 종로 카툰 하늘 돔, 블롭 그림자, SwiftShader 자동 감지(`512×512` 섀도우 + `dpr=1`) 적용.
-- **고밀도 1938 종로 오픈존 (`src/world/landmarks.ts`, `src/world/jongnoZone.ts`)**:
-  - 기존 순수 기하학 모듈(`graphics/umigwan1938.mjs`, `hwashin.mjs`, `danseongsa1938.mjs`, `bosingak.mjs`, `tapgol-pavilion.mjs`, `tram381.mjs`, `tram-rails.mjs`)을 직접 재사용하여 셀셰이딩+볼드 잉크 외곽선으로 변환.
-  - 240×180m 고밀도 오픈존에 **우미관·화신백화점·단성사·보신각·탑골공원·움직이는 전차 381호·김 나는 가마솥 국밥 골목·줄무늬 차양 시장 가판대·종로 상가·파괴 가능한 나무상자/통** 배치.
-  - 7개 표준 구역(`umigwan`, `jongno_street`, `hwashin`, `gukbap_alley`, `market`, `danseongsa`, `tapgol`) 판별 및 AABB 충돌 해결 구현.
-- **1938 카툰 캐릭터 리그 & 종로 캐스트 (`src/entities/characterRig.ts`, `player.ts`, `npcManager.ts`)**:
-  - 중절모·두루마기·펄럭이는 붉은 스카프·스쿼시&스트레치 애니메이션과 256×256 `CanvasTexture` 6종 표정(`neutral`, `fierce`, `shocked_goja`, `smug_4dollar`, `sweat`, `dizzy`) 구현.
-  - 검증된 CC0 Quaternius 모듈형 GLB(`public/avatar-assets/`, `LICENSE-Quaternius.txt` 보존) 비동기 카툰 리스타일 로더 연결.
-  - 우미관 문지기·국밥집 주모·종로 상인·인력거꾼·임금 협상 담당관·시비 거는 건달 3인방(타격 리액션·넉백 비틀거림·`"으악!"` 의성어) 배치.
-- **액션 주스, 오디오 & 반응형 데스크톱/모바일 UI (`src/fx/comicVfx.ts`, `src/engine/audio.ts`, `src/ui/*`)**:
-  - 3연타 주먹 콤보(`J`/클릭), `"사딸라!"` 충격파 외침(`K`/우클릭), 히트스톱(`65~80ms`), 트라우마 카메라 쉐이크 & 줌펀치, 3D 투영 한글 만화 의성어(`"퍽!"`, `"콰앙!"`, `"사딸라!"`, `"으악!"`, `"짜잔!"`).
-  - 자동재생 안전 Web Audio 프로시저럴 1930년대 스윙-트로트 BGM 시퀀서 + 코믹 SFX + `localStorage('wild-rpg:audio')` 음소거 저장.
-  - Chromium 159 모바일 터치 감지(`maxTouchPoints > 0 || (pointer: coarse) || innerWidth <= 900`), `pointer-events: none` 조이스틱 노브, 릴리즈 후 드리프트 0.0000m 보장.
+### 아키텍처 전환 및 복원
+- **Day 1 카툰/셀셰이딩 Vite 프로토타입 폐기 및 `981419a`/`ce7c34b` 100% 복원**:
+  - `src/`, `public/`, `tests/unit/`, `package*.json`, `vite/vitest/tsconfig` 제거 및 `index.html`을 `ce7c34b` 기준으로 복원.
+  - SHA-1 고정 `runtime/engine/*` (18개) 및 `vendor/three.min.js` (Three.js r160) 무결성 100% 유지 — 모든 엔진 어댑터 패치는 `runtime/build_wild.py`의 `_site/` 산출물에만 적용.
+  - 기존 1938 종로 DEM 지형(`terrain-horizon.mjs`, `jongno_layout.py`), 7대 랜드마크(`hwashin`, `umigwan1938`, `danseongsa1938`, `bosingak`, `tapgol-pavilion`, `wongaksa1938`, `tram381`), 시대 PBR(`period-materials.mjs`, `period-lighting.mjs`), Quaternius GLB 관절 인간 아바타(`runtime/avatar/avatar-assets/`), 상권·스토리·연무·인력거·왕초 쉼터·창작 음악 100% 보존.
 
-### Day 1 검증 결과 (실제 실행)
-- `npm run typecheck`: 통과 (0 errors)
-- `npm test` (`vitest run`): 4개 스위트, 17/17 통과 (`countCelShadedMeshes` 실측 검증, `graphics/tapgol-pavilion.mjs` 48개 지붕 추녀 재사용, 7개 구역 `warpPos` 경계·충돌·전차 궤도 안전성, `snapBehind` 전방 시선, `addFame(NaN/Infinity)` 가드 포함)
-- `npm run build`: `_site/` 정적 번들 생성 완료 (`index.html` + CSS 10.23kB + JS 698.37kB)
-- `python3 scripts/qa_browser.py --out-dir .qa-screenshots`:
-  - **Desktop (`1280×720`)**: 0 console/page/network errors, `drawCalls=302`, `tris=28630`, `outlines=235` (비동기 Quaternius 리스타일 완료 후 `237`), 실측 `celShaded=true`, 키보드 이동 `0.74m` / 정지 드리프트 `0.0000m`, `J`/`K` 의성어 확인 (`"사딸라!"` 스케일 팝 반영), 오디오 음소거 전환·저장 확인.
-  - **Mobile (`390×844`, touch, dpr=2)**: `mobileVisible=true`, 가로 오버플로 0, 조이스틱 `elementFromPoint === 'touch-joystick'`, CDP 터치 드래그 이동 `0.74m` / 정지 드리프트 `0.0000m`, 모바일 `사딸라!` 버튼 의성어 확인.
-  - **스크린샷 육안 감사 완료**: `01-title-desktop.png`, `02-world-desktop.png`, `03-action-comic-desktop.png`, `04-world-mobile.png` 및 7개 구역 워프(`umigwan`, `gukbap_alley`, `market`, `tapgol` 포함) 전수 확인.
+### Wave 1 신규 구현
+- **Photorealistic 1938 Cinematic PBR (`runtime/wild-pbr.mjs`)**:
+  - `THREE.ACESFilmicToneMapping` + `THREE.SRGBColorSpace` + `campus-clock.js` 이후 프레임 훅 노출 보정(골든아워 `~1.12`, 낮 `1.08`, 야간 `0.94`).
+  - `PCFSoftShadowMap` (`2048×2048` 데스크톱, `1024×1024` + `dpr=1` QA/SwiftShader/모바일), 플레이어 추적 텍셀 스냅 프러스텀(`±58m`/`±48m`), `bias = -0.00035`, `normalBias = 0.045`(기존 `0.6` 피터패닝 해결), `radius = 2.2`.
+  - 1938 서울 골든아워 프로시저럴 `PMREMGenerator` 환경 반사맵(`scene.environment`) + 바닥 코블스톤/흙 bump+roughness, 건물 벽 회반죽 bump, 원경 DEM(`wild-regional-dem`) 고도 정점 컬러 및 따뜻한 거리 안개, Quaternius `SkinnedMesh` PBR/그림자 패스, 텅스텐 가로등 `PointLight`(`K.wildPBR.corridorLights`, `K.wildAtmosphere.lighting` 불변 유지).
+  - `MeshToonMaterial` 0개 및 역방향 잉크 외곽선 0개 보장.
+- **1938 시네마틱 누아르 / Mafia AAA HUD (`runtime/wild-aaa-hud.mjs`, `runtime/wild-aaa-hud.css`)**:
+  - 다크 차콜 반투명 글래스(`rgba(14,12,11,0.82)`), 엔티크 브래스 `#d4a853` 헤어라인, 크림슨 `#c0392b` 체력/전투 강조, 지연 데미지 트레일 바, 좌상단 플렉스 스택(계급·체력·접이식 목표 추적기, 겹침 0), 우상단 1936 역사 지도 레이더 + 1938 시계 + 음향(`M`, `wild-rpg:audio` 손상 JSON 복구 포함, 부팅 시 `K.wildMusic.enabled === false` 유지) + 메뉴 드로어(`Esc`).
+  - `guild.mjs`의 대형 `5.5m` 월드 스프라이트를 거리(`7m~55m`)·폭(`1.8~2.8m`)·투명도로 클램프하고, 근거리 NPC HTML 명찰을 뷰포트 여백 내부로 클램프하여 **잘림(clipping) 0건** 달성.
+  - 모든 `smoke_wild.cjs` 핵심 버튼(`#b-places`, `#b-clear`, `#b-story`, `#b-guild`, `#b-npc-talk`, `#b-shelter`, `#b-fight`, `#b-brawl`, `#b-team`, `#etav-photo-btn`, `#b-act`, `#stick`)을 누아르 액션 도크에 직접 클릭 가능하도록 통합. Chromium 159 터치 감지(`maxTouchPoints > 0 || pointer:coarse || K.mobile`), 모바일 카메라 풀백(`dist=16.5`, `pitch=0.34`), 블러 드리프트 0 패치 적용.
+- **표준 QA 브리지 & CI 하드닝 (`runtime/wild-qa.mjs`, `scripts/qa_browser.py`, `.github/workflows/pages.yml`, `tests/wild-pbr-qa.test.mjs`)**:
+  - `window.__GAME_QA__` (`getState`, `renderNow`, `warpTo` 9대 종로 구역 + 프로토타입 키 차단, `grantProgress` 숫자 검증) 실측 구현.
+  - `.github/workflows/pages.yml`에 `scripts/**` 트리거, `actions/cache@v4` 지리 캐시, `wild-pbr-qa.test.mjs`, Node `smoke_wild.cjs` + 유효한 Python Playwright `scripts/qa_browser.py` 이중 브라우저 게이트 반영.
+
+### Priority #0 검증 결과 (실제 실행)
+- **오프라인 단위 테스트 (10/10 통과)**: `tests/geography.test.py` (7건 OK) + `assets`, `guild`, `story`, `npc-life`, `shelter-terrain`, `fight`, `rickshaw`, `period-materials`, `wild-pbr-qa` 전부 통과.
+- **빌드 & 구문 검사**: `python3 runtime/build_wild.py _site /tmp/wild-geography` → `WORLD template source blobs verified: 18 ; WILD illustrative buildings: 176`; `_site/*.js`, `_site/*.mjs`, `_site/smoke_wild.cjs` `node --check` 0 errors.
+- **실브라우저 Chromium SwiftShader QA (`python3 scripts/qa_browser.py --site-dir _site --out-dir .qa-screenshots`)**:
+  - **Desktop (`1280×720`)**: 0 console/page/request errors, `drawCalls=182`, `triangles=168944`, `pbrRealistic=true`, `celShaded=false`, `toneMapping="ACESFilmic"`, `riggedAvatarCount=3`, WASD 이동 `0.98m` / 정지 드리프트 `0.0000m`, 오디오 토글·저장 통과, 9개 표준 구역 워프 & 프로토타입 키 차단 통과.
+  - **Mobile (`390×844`, touch, dpr=2)**: 0 console/page/request errors, `mobileVisible=true`, `camDist=16.5`, 가로 오버플로 `0px`, CDP 터치 조이스틱 이동 `0.69m` / 정지 드리프트 `0.0000m`, 목표 패널 자동 접힘 및 전 버튼 뷰포트 내부 확인.
+  - **스크린샷 5종 육안 감사 완료 (`view_file`)**: `01-title-desktop.png` (stddev `33.52`), `02-world-desktop.png` (stddev `53.45`), `03-closeup-npc-desktop.png` (stddev `50.76`), `04-night-lamps-desktop.png` (stddev `44.07`), `05-world-mobile.png` (stddev `53.03`).
+
+---
+
+## Day 1 (2026-12-06, 폐기/전환됨) — M1 카툰 셀셰이딩 프로토타입
+- 초기 Day 1 Vite + TypeScript + `MeshToonMaterial` 카툰 프로토타입이 구축되었으나, 사용자 실사화("실사화로 해야지" + 기존 1938 종로 세계 보존) 지시에 따라 Priority #0에서 공식 폐기되고 위 실사화 PBR WORLD 아키텍처로 전환됨.

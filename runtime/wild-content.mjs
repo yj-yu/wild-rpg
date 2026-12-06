@@ -19,6 +19,9 @@ import {installPeriodSurfaces} from './graphics/period-materials.mjs';
 import {installPeriodLights} from './graphics/period-lighting.mjs';
 import {buildRailMeshes,createTramMotion} from './graphics/tram-rails.mjs';
 import {buildOverheadWire} from './graphics/tram-overhead.mjs';
+import {installWildPBR} from './wild-pbr.mjs';
+import {installWildAAAHud} from './wild-aaa-hud.mjs';
+import {installWildQA} from './wild-qa.mjs';
 const K=window.KRPG;
 const historicalMap=new Image();historicalMap.src='./historical-reference.png';try{await historicalMap.decode();}catch(e){document.getElementById('loadmsg').textContent='1936 지도 로딩 실패 / Historical map failed to load';throw e;}K.wildHistoricMap=historicalMap;K.wildHistoricEnabled=true;
 K.onBuilt(()=>{
@@ -85,6 +88,9 @@ K.onBuilt(()=>{
  const surfaces=installPeriodSurfaces(THREE,scene),lighting=installPeriodLights(K,[[ux,uz,front],[ds.c[0],ds.c[1],ds.c[1]-15.58]]);
  K.wildAtmosphere={surfaces,lighting};
  K.wildContent={characters:people.length,facadeParts:facade.userData.partCount,tramParts:tram.userData.partCount,bosingak:pavilion.userData.verified,pagoda:{standingTiers:pagodaSource.standingTiers,batches:pagoda.userData.batchCount},danseongsa:{parts:dsModel.userData.partCount,batches:dsModel.userData.batchCount,documentedEarlierStoreys:dsSource.documentedEarlierStoreys},umigwan:{parts:umigwanModel.userData.partCount,batches:umigwanModel.userData.batchCount,documentedEarlierStoreys:umigwanSource.documentedEarlierStoreys},tapgolPavilion:parkPavilion.userData,rails:rails.userData,overhead:overhead.userData,layout:'site-anchored historical preview'};
+ installWildPBR(K);
+ installWildAAAHud(K);
+ installWildQA(K);
  K.onFrame(dt=>{time+=Math.min(dt,.1);updatePeople(Math.min(dt,.1));tramPose(time);});
 });
 await import('./city-main.js');

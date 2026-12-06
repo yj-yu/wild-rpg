@@ -1,0 +1,965 @@
+/* 야인시대 RPG (1938 Jongno) — Sleek 1938 Cinematic Noir / Mafia AAA HUD */
+:root {
+  --noir-bg: rgba(14, 12, 11, 0.82);
+  --noir-bg-strong: rgba(12, 10, 9, 0.92);
+  --noir-brass: #d4a853;
+  --noir-brass-dim: rgba(212, 168, 83, 0.38);
+  --noir-crimson: #c0392b;
+  --noir-crimson-trail: #e58e73;
+  --noir-jade: #4d9a6d;
+  --noir-ivory: #f4ead5;
+  --noir-muted: #b7aa92;
+  --noir-serif: 'Noto Serif KR', 'Nanum Myeongjo', 'Batang', Georgia, serif;
+  --noir-sans: 'Noto Sans CJK KR', 'Noto Sans KR', system-ui, -apple-system, sans-serif;
+}
+
+html, body {
+  background: #120f0d;
+  color: var(--noir-ivory);
+  font-family: var(--noir-sans);
+  overflow: hidden;
+  max-width: 100vw;
+}
+html.wild-qa-mode * {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Loading screen noir override */
+#loading {
+  background: radial-gradient(circle at 50% 42%, #241b15 0%, #0d0b0a 78%);
+  color: var(--noir-ivory);
+  font-family: var(--noir-serif);
+}
+#loading strong {
+  letter-spacing: 0.14em;
+  color: var(--noir-brass);
+  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.7);
+}
+#loading progress {
+  accent-color: var(--noir-brass);
+}
+
+/* Suppress messy legacy white prototype panels cleanly (keep DOM nodes alive for scripts/tests) */
+#hud > header,
+#wild-rpg-hud,
+#gk-time,
+#attr,
+#menu {
+  display: none !important;
+}
+
+#hud {
+  z-index: 10;
+  font-family: var(--noir-sans);
+}
+
+/* Keep #hint accessible for smoke_wild.cjs text checks while styling as a subtle noir micro-caption */
+#hint {
+  position: fixed;
+  left: 50%;
+  bottom: 58px;
+  transform: translateX(-50%);
+  max-width: min(460px, 72vw);
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(14, 12, 11, 0.64);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(212, 168, 83, 0.24);
+  color: rgba(244, 234, 213, 0.84);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  z-index: 11;
+}
+#hint:empty {
+  display: none;
+}
+
+/* Context interaction prompt */
+#wild-dialogue {
+  bottom: 90px !important;
+  background: var(--noir-bg-strong) !important;
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--noir-brass-dim) !important;
+  color: var(--noir-ivory) !important;
+  border-radius: 6px !important;
+  padding: 8px 16px !important;
+  font-size: 12.5px !important;
+  letter-spacing: 0.02em;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+  z-index: 14 !important;
+}
+
+/* Noir Toasts */
+#toasts {
+  top: auto;
+  bottom: 128px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(380px, 84vw);
+  pointer-events: none;
+  z-index: 20;
+}
+.toast {
+  background: var(--noir-bg-strong);
+  backdrop-filter: blur(10px);
+  color: var(--noir-ivory);
+  border: 1px solid var(--noir-brass-dim);
+  border-left: 3px solid var(--noir-brass);
+  border-radius: 4px;
+  padding: 8px 12px;
+  font-size: 12px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+  text-align: center;
+}
+
+/* Building info card */
+#card {
+  top: 124px;
+  left: 14px;
+  background: var(--noir-bg-strong);
+  backdrop-filter: blur(12px);
+  color: var(--noir-ivory);
+  border: 1px solid var(--noir-brass-dim);
+  border-radius: 6px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6);
+  z-index: 18;
+}
+#card button {
+  background: rgba(212, 168, 83, 0.16);
+  color: var(--noir-ivory);
+  border: 1px solid var(--noir-brass-dim);
+  border-radius: 4px;
+  padding: 5px 12px;
+  font-size: 12px;
+}
+
+/* 1938 Cinematic Noir Title Screen Overlay (translucent over live 3D Jongno) */
+#wild-title-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: radial-gradient(ellipse at 50% 42%, rgba(18, 14, 11, 0.16) 0%, rgba(10, 8, 7, 0.78) 100%);
+  pointer-events: auto;
+  transition: opacity 0.35s ease;
+}
+#wild-title-screen.is-leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+.wild-title-card {
+  width: min(460px, 92vw);
+  padding: 28px 30px 24px;
+  background: rgba(14, 12, 11, 0.84);
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--noir-brass-dim);
+  box-shadow: 0 20px 56px rgba(0, 0, 0, 0.72), inset 0 0 0 1px rgba(212, 168, 83, 0.14);
+  border-radius: 6px;
+  text-align: center;
+  position: relative;
+}
+.wild-title-card::before,
+.wild-title-card::after {
+  content: '';
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--noir-brass), transparent);
+}
+.wild-title-card::before { top: 10px; }
+.wild-title-card::after { bottom: 10px; }
+.wild-title-era {
+  font-size: 11px;
+  letter-spacing: 0.28em;
+  color: var(--noir-brass);
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+.wild-title-main {
+  margin: 0;
+  font-family: var(--noir-serif);
+  font-size: clamp(28px, 5vw, 40px);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--noir-ivory);
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.85);
+}
+.wild-title-sub {
+  margin: 8px 0 14px;
+  font-size: 12.5px;
+  color: var(--noir-muted);
+  letter-spacing: 0.06em;
+}
+.wild-title-landmarks {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-bottom: 20px;
+}
+.wild-title-landmarks span {
+  font-size: 11px;
+  color: var(--noir-ivory);
+  background: rgba(212, 168, 83, 0.1);
+  border: 1px solid rgba(212, 168, 83, 0.26);
+  padding: 3px 9px;
+  border-radius: 2px;
+}
+#wild-btn-start {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  padding: 13px 20px;
+  background: linear-gradient(180deg, #b83728 0%, #8e2318 100%);
+  color: var(--noir-ivory);
+  border: 1px solid var(--noir-brass);
+  border-radius: 4px;
+  font-family: var(--noir-serif);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(192, 57, 43, 0.42);
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+#wild-btn-start:hover {
+  filter: brightness(1.12);
+  transform: translateY(-1px);
+}
+#wild-btn-start:active {
+  transform: translateY(0);
+}
+.wild-title-hint {
+  margin-top: 12px;
+  font-size: 11px;
+  color: var(--noir-muted);
+}
+
+/* Top-Left Stack (hud-rank + hud-hp + collapsible hud-quest — zero overlap guaranteed) */
+#wild-left-stack {
+  position: fixed;
+  top: 14px;
+  left: 14px;
+  width: 262px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+  z-index: 15;
+}
+#wild-dossier {
+  position: relative;
+  width: 100%;
+  background: var(--noir-bg);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--noir-brass-dim);
+  border-left: 3px solid var(--noir-brass);
+  border-radius: 4px;
+  padding: 10px 12px 10px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.52);
+  pointer-events: auto;
+}
+#wild-hud-rank {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 7px;
+  margin-bottom: 7px;
+  border-bottom: 1px solid rgba(212, 168, 83, 0.22);
+}
+.wild-rank-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.wild-crest {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, rgba(212, 168, 83, 0.28), rgba(192, 57, 43, 0.22));
+  border: 1px solid var(--noir-brass);
+  border-radius: 3px;
+  font-family: var(--noir-serif);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--noir-brass);
+}
+.wild-rank-meta {
+  min-width: 0;
+}
+.wild-rank-title {
+  font-family: var(--noir-serif);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--noir-ivory);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wild-rank-district {
+  font-size: 10.5px;
+  color: var(--noir-brass);
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wild-rank-fame {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--noir-ivory);
+  background: rgba(212, 168, 83, 0.14);
+  border: 1px solid rgba(212, 168, 83, 0.3);
+  border-radius: 3px;
+  padding: 2px 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Vitality bars with delayed-damage trailing bar */
+#wild-hud-hp {
+  display: grid;
+  gap: 5px;
+}
+.wild-bar-row {
+  display: grid;
+  gap: 2px;
+}
+.wild-bar-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  color: var(--noir-muted);
+  letter-spacing: 0.04em;
+}
+.wild-bar-head strong {
+  color: var(--noir-ivory);
+  font-weight: 600;
+}
+.wild-bar-track {
+  position: relative;
+  height: 7px;
+  background: rgba(255, 255, 255, 0.09);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.wild-bar-track.is-sta {
+  height: 5px;
+}
+.wild-bar-track.is-xp {
+  height: 3px;
+}
+.wild-bar-trail {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 100%;
+  background: var(--noir-crimson-trail);
+  transition: width 0.55s ease-out 0.18s;
+}
+.wild-bar-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 100%;
+  transition: width 0.16s ease-out;
+}
+.wild-bar-fill.is-hp {
+  background: linear-gradient(90deg, #98261c, var(--noir-crimson));
+}
+.wild-bar-fill.is-sta {
+  background: linear-gradient(90deg, #356e4d, var(--noir-jade));
+}
+.wild-bar-fill.is-xp {
+  background: linear-gradient(90deg, #9f7932, var(--noir-brass));
+}
+
+/* Left-Middle Collapsible Quest Tracker (hud-quest) */
+#wild-hud-quest {
+  position: relative;
+  width: 100%;
+  background: var(--noir-bg);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--noir-brass-dim);
+  border-radius: 4px;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+  pointer-events: auto;
+  overflow: hidden;
+}
+.wild-quest-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  border-bottom: 1px solid rgba(212, 168, 83, 0.18);
+  cursor: pointer;
+}
+#wild-hud-quest.collapsed .wild-quest-head {
+  border-bottom: 0;
+}
+.wild-quest-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--noir-brass);
+  text-transform: uppercase;
+}
+.wild-quest-toggle {
+  border: 1px solid rgba(212, 168, 83, 0.35);
+  background: rgba(212, 168, 83, 0.12);
+  color: var(--noir-ivory);
+  border-radius: 3px;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  font-size: 12px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  box-shadow: none;
+}
+.wild-quest-body {
+  padding: 8px 10px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--noir-ivory);
+}
+#wild-hud-quest.collapsed .wild-quest-body {
+  display: none;
+}
+
+/* Top-Right 1938 Jongno Street Radar & Utility Cluster */
+#wild-radar-cluster {
+  position: fixed;
+  top: 14px;
+  right: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  pointer-events: none;
+  z-index: 16;
+}
+#wild-hud-minimap {
+  position: relative;
+  width: 140px;
+  height: 140px;
+  padding: 4px;
+  background: var(--noir-bg-strong);
+  border: 1.5px solid var(--noir-brass);
+  border-radius: 8px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(212, 168, 83, 0.25);
+  pointer-events: auto;
+  overflow: hidden;
+}
+#wild-hud-minimap #mini {
+  position: static !important;
+  width: 100% !important;
+  height: 100% !important;
+  display: block;
+  border: 0 !important;
+  border-radius: 5px !important;
+  box-shadow: none !important;
+  filter: sepia(0.24) contrast(1.06);
+}
+.wild-radar-north {
+  position: absolute;
+  top: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(14, 12, 11, 0.88);
+  color: var(--noir-brass);
+  border: 1px solid var(--noir-brass-dim);
+  border-radius: 2px;
+  padding: 0 5px;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  pointer-events: none;
+}
+.wild-radar-clock {
+  position: absolute;
+  bottom: 5px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(14, 12, 11, 0.86);
+  color: var(--noir-ivory);
+  border: 1px solid var(--noir-brass-dim);
+  border-radius: 3px;
+  padding: 1px 7px;
+  font-size: 10.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.wild-utility-row {
+  display: flex;
+  gap: 6px;
+  pointer-events: auto;
+}
+.wild-util-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 5px 10px;
+  background: var(--noir-bg);
+  backdrop-filter: blur(10px);
+  color: var(--noir-ivory);
+  border: 1px solid var(--noir-brass-dim);
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.wild-util-btn:hover {
+  border-color: var(--noir-brass);
+  background: rgba(34, 27, 22, 0.92);
+}
+.wild-util-btn.is-active {
+  border-color: var(--noir-brass);
+  color: var(--noir-brass);
+}
+
+/* Collapsible Noir Menu Drawer */
+#wild-menu-drawer {
+  width: 214px;
+  background: var(--noir-bg-strong);
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--noir-brass-dim);
+  border-radius: 5px;
+  padding: 10px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.68);
+  pointer-events: auto;
+  display: grid;
+  gap: 8px;
+}
+.wild-drawer-title {
+  font-family: var(--noir-serif);
+  font-size: 11.5px;
+  letter-spacing: 0.1em;
+  color: var(--noir-brass);
+  border-bottom: 1px solid rgba(212, 168, 83, 0.22);
+  padding-bottom: 5px;
+}
+.wild-drawer-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+.wild-drawer-grid button,
+.wild-drawer-grid a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 7px 6px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--noir-ivory);
+  border: 1px solid rgba(212, 168, 83, 0.26);
+  border-radius: 3px;
+  font-size: 11px;
+  text-decoration: none;
+  box-shadow: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wild-drawer-grid button:hover,
+.wild-drawer-grid a:hover {
+  background: rgba(212, 168, 83, 0.16);
+  border-color: var(--noir-brass);
+}
+.wild-drawer-attr {
+  font-size: 9.5px;
+  line-height: 1.35;
+  color: var(--noir-muted);
+  border-top: 1px solid rgba(212, 168, 83, 0.18);
+  padding-top: 6px;
+}
+.wild-drawer-attr a {
+  color: var(--noir-brass);
+  background: transparent;
+  padding: 0;
+  box-shadow: none;
+  text-decoration: underline;
+}
+
+/* Bottom-Center Sleek 1938 Noir Action Dock (keeps all smoke_wild.cjs buttons directly clickable!) */
+#wild-action-dock {
+  position: fixed;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 5px 8px;
+  max-width: calc(100vw - 24px);
+  background: var(--noir-bg);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--noir-brass-dim);
+  border-radius: 6px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.56);
+  pointer-events: auto;
+  z-index: 15;
+}
+#wild-action-dock button {
+  padding: 6px 10px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--noir-ivory);
+  border: 1px solid rgba(212, 168, 83, 0.24);
+  border-radius: 3px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  box-shadow: none;
+  white-space: nowrap;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+#wild-action-dock button:hover {
+  background: rgba(212, 168, 83, 0.18);
+  border-color: var(--noir-brass);
+}
+#wild-action-dock #b-fight,
+#wild-action-dock #b-brawl,
+#wild-action-dock #b-team {
+  border-color: rgba(192, 57, 43, 0.48);
+  background: rgba(192, 57, 43, 0.16);
+}
+#wild-action-dock #b-fight:hover,
+#wild-action-dock #b-brawl:hover,
+#wild-action-dock #b-team:hover {
+  background: rgba(192, 57, 43, 0.34);
+  border-color: #e05344;
+}
+#wild-action-dock #b-clear {
+  border-color: var(--noir-brass);
+  background: rgba(212, 168, 83, 0.22);
+  color: var(--noir-brass);
+}
+.wild-dock-sep {
+  width: 1px;
+  height: 18px;
+  background: rgba(212, 168, 83, 0.25);
+  margin: 0 2px;
+  flex-shrink: 0;
+}
+
+/* Interior Banner (hidden outdoors, ready for M2) */
+#wild-interior-banner {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 18px;
+  background: var(--noir-bg-strong);
+  border: 1px solid var(--noir-brass);
+  border-radius: 4px;
+  font-family: var(--noir-serif);
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  color: var(--noir-brass);
+  pointer-events: none;
+  z-index: 16;
+}
+
+/* Impact Typography Layer */
+#wild-onomatopoeia-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 25;
+}
+.wild-callout {
+  position: absolute;
+  transform: translate(-50%, -50%) scale(0.92);
+  font-family: var(--noir-serif);
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--noir-ivory);
+  text-shadow: 0 3px 0 #140d0a, 0 0 18px rgba(192, 57, 43, 0.85);
+  animation: wildCalloutPop 0.72s cubic-bezier(0.2, 0.9, 0.25, 1) forwards;
+  white-space: nowrap;
+}
+@keyframes wildCalloutPop {
+  0% { opacity: 0; transform: translate(-50%, -40%) scale(0.65); }
+  22% { opacity: 1; transform: translate(-50%, -55%) scale(1.1); }
+  100% { opacity: 0; transform: translate(-50%, -92%) scale(0.96); }
+}
+
+/* Clamped Projected NPC Nameplates (ZERO clipping!) */
+#wild-nameplates {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 9;
+}
+.wild-npc-tag {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  max-width: 136px;
+  padding: 2px 8px;
+  background: rgba(14, 12, 11, 0.76);
+  border: 1px solid rgba(212, 168, 83, 0.45);
+  border-radius: 3px;
+  color: var(--noir-ivory);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.5);
+  transition: opacity 0.14s ease;
+}
+
+/* Mobile Touch Controls (Ergonomic & Unobstructed) */
+#wild-touch-controls {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 16;
+}
+#stick {
+  position: fixed !important;
+  left: 16px !important;
+  bottom: 48px !important;
+  width: 104px !important;
+  height: 104px !important;
+  background: rgba(14, 12, 11, 0.58) !important;
+  border: 1.5px solid var(--noir-brass-dim) !important;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.48), inset 0 0 18px rgba(212, 168, 83, 0.1);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#stick i {
+  width: 40px !important;
+  height: 40px !important;
+  background: radial-gradient(circle at 35% 35%, #f0cf87, #b58636) !important;
+  border: 1px solid rgba(255, 245, 224, 0.55);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+  pointer-events: none !important;
+}
+
+.wild-touch-pad {
+  position: fixed;
+  right: 14px;
+  bottom: 48px;
+  display: grid;
+  grid-template-columns: repeat(2, 56px);
+  gap: 7px;
+  pointer-events: none;
+}
+.wild-touch-pad button,
+#b-act,
+#b-jump {
+  position: static !important;
+  width: 56px !important;
+  height: 46px !important;
+  min-width: 56px !important;
+  min-height: 46px !important;
+  padding: 4px !important;
+  margin: 0 !important;
+  border-radius: 8px !important;
+  background: var(--noir-bg) !important;
+  backdrop-filter: blur(8px);
+  color: var(--noir-ivory) !important;
+  border: 1px solid var(--noir-brass-dim) !important;
+  font-size: 11px !important;
+  font-weight: 700;
+  pointer-events: auto;
+  touch-action: none;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
+}
+#wild-touch-attack {
+  border-color: rgba(192, 57, 43, 0.72) !important;
+  background: rgba(140, 32, 22, 0.84) !important;
+}
+#wild-touch-special {
+  border-color: var(--noir-brass) !important;
+  background: rgba(112, 76, 26, 0.84) !important;
+  color: #fff3d4 !important;
+}
+
+/* Cohesive 1938 Noir Dialogs */
+dialog {
+  background: #171311 !important;
+  color: var(--noir-ivory) !important;
+  border: 1px solid var(--noir-brass-dim) !important;
+  border-radius: 8px !important;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.75) !important;
+}
+dialog::backdrop {
+  background: rgba(8, 6, 5, 0.74) !important;
+  backdrop-filter: blur(4px);
+}
+dialog h2, dialog h3 {
+  font-family: var(--noir-serif);
+  color: var(--noir-brass);
+}
+dialog button {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--noir-ivory);
+  border: 1px solid rgba(212, 168, 83, 0.34);
+  border-radius: 4px;
+  box-shadow: none;
+}
+dialog button:hover:not(:disabled) {
+  background: rgba(212, 168, 83, 0.22);
+  border-color: var(--noir-brass);
+}
+dialog button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+#place-search {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--noir-ivory);
+  border: 1px solid var(--noir-brass-dim);
+}
+#place-list button {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--noir-ivory);
+}
+#place-list small {
+  color: var(--noir-muted);
+}
+#places-close {
+  background: rgba(192, 57, 43, 0.35);
+  border-color: var(--noir-brass-dim);
+}
+
+/* Responsive Mobile Layout (< 640px) — Zero Overlap, Zero Horizontal Overflow */
+@media (max-width: 640px) {
+  #wild-left-stack {
+    top: 8px;
+    left: 8px;
+    width: 212px;
+    gap: 6px;
+  }
+  #wild-dossier {
+    padding: 7px 9px;
+  }
+  .wild-crest {
+    width: 22px;
+    height: 22px;
+    font-size: 10.5px;
+  }
+  .wild-rank-title {
+    font-size: 11.5px;
+  }
+  .wild-rank-district {
+    font-size: 9.5px;
+  }
+  .wild-rank-fame {
+    font-size: 9.5px;
+    padding: 1px 5px;
+  }
+  .wild-bar-head {
+    font-size: 9px;
+  }
+  .wild-quest-head {
+    padding: 4px 8px;
+  }
+  .wild-quest-label {
+    font-size: 9.5px;
+  }
+  .wild-quest-body {
+    padding: 6px 8px;
+    font-size: 10.5px;
+  }
+
+  #wild-radar-cluster {
+    top: 8px;
+    right: 8px;
+    gap: 5px;
+  }
+  #wild-hud-minimap {
+    width: 96px;
+    height: 96px;
+    padding: 3px;
+  }
+  .wild-radar-north {
+    font-size: 8.5px;
+    padding: 0 4px;
+  }
+  .wild-radar-clock {
+    font-size: 9.5px;
+    padding: 1px 5px;
+  }
+  .wild-util-btn {
+    min-height: 26px;
+    padding: 3px 7px;
+    font-size: 10px;
+  }
+  #wild-menu-drawer {
+    width: 196px;
+    padding: 8px;
+  }
+
+  /* Ultra-slim bottom noir bar (fits 9 buttons cleanly within 390px with zero overflow) */
+  #wild-action-dock {
+    bottom: 6px;
+    left: 6px;
+    right: 6px;
+    transform: none;
+    max-width: none;
+    width: calc(100vw - 12px);
+    padding: 3px 4px;
+    gap: 2px;
+    justify-content: space-between;
+  }
+  #wild-action-dock button {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 5px 2px;
+    font-size: 10px;
+    text-align: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .wild-dock-sep {
+    display: none;
+  }
+
+  #hint {
+    bottom: 162px;
+    max-width: 82vw;
+    font-size: 9.5px;
+    padding: 3px 9px;
+  }
+  #wild-dialogue {
+    bottom: 186px !important;
+    font-size: 11px !important;
+    padding: 6px 12px !important;
+  }
+  #toasts {
+    bottom: 224px;
+  }
+}

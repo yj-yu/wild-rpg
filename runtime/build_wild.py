@@ -59,7 +59,7 @@ def build(out,geo):
     shutil.copy2(ROOT/"runtime/story.mjs",out/"story.mjs")
     shutil.copy2(ROOT/"runtime/fight.mjs",out/"fight.mjs")
     shutil.copy2(ROOT/"runtime/npc-life.mjs",out/"npc-life.mjs")
-    for name in ("shelter.mjs","wild-music.mjs"):shutil.copy2(ROOT/"runtime"/name,out/name)
+    for name in ("shelter.mjs","wild-music.mjs","wild-pbr.mjs","wild-aaa-hud.mjs","wild-aaa-hud.css","wild-qa.mjs"):shutil.copy2(ROOT/"runtime"/name,out/name)
     shutil.copytree(ROOT/"gameplay",out/"gameplay")
     shutil.copy2(geo/"historical-reference.png",out/"historical-reference.png")
     for folder in ("graphics","review","vendor","historical-map"):
@@ -67,8 +67,11 @@ def build(out,geo):
     legacy=out/"legacy";legacy.mkdir()
     shutil.copy2(ROOT/"runtime/legacy-index.html",legacy/"index.html")
     shutil.copytree(ROOT/"graphics",legacy/"graphics")
-    # Original WORLD jump adapter, plus an isolated WILD save namespace.
+    # Original WORLD jump adapter, Chromium 159 touch detection, mobile camera pullback, and joystick telemetry.
     patch(out/"player.js","const resetJump = () => { jumpHeight = 0; jumpVelocity = 0; };","const resetJump = () => { jumpHeight = 0; jumpVelocity = 0; };\n    P.cityJump=()=>{if(!P.jumping)jumpVelocity=5.2;};")
+    patch(out/"player.js","cam: { yaw: START_YAW + Math.PI, pitch: .3, dist: 14 }","cam: { yaw: START_YAW + Math.PI, pitch: (K.mobile || innerWidth < 760) ? .34 : .3, dist: (K.mobile || innerWidth < 760) ? 16.5 : 14 }")
+    patch(out/"player.js",'const touchy = matchMedia("(pointer:coarse)").matches || K.mobile;','const touchy = (navigator.maxTouchPoints > 0) || matchMedia("(pointer:coarse)").matches || K.mobile;')
+    patch(out/"player.js",'function resetStick() { sid = null; sv = { x: 0, y: 0 }; knob.style.transform = ""; }','function resetStick() { sid = null; sv = { x: 0, y: 0 }; knob.style.transform = ""; }\n    K.wildStick = () => ({ x: sv.x, y: sv.y });')
     patch(out/"world.js","(top - y0) / 3.8 * ws","(b.fl > 0 ? b.fl : (top - y0) / 3.8) * ws")
     patch(out/"world.js", "      let run = 0;\n", "      if (!b.periodModel) {\n      let run = 0;\n")
     patch(out/"world.js", "      let cx = 0, cz = 0;", "      } // custom visual only; retain collision registry\n      let cx = 0, cz = 0;")
@@ -97,12 +100,14 @@ def build(out,geo):
     for name in ("campus-style.js","campus-avatar.js","avatar-gltf-loader.js"):shutil.copy2(ROOT/"runtime/avatar"/name,out/name)
     shutil.copytree(ROOT/"runtime/avatar/avatar-assets",out/"avatar-assets")
     shutil.copy2(ROOT/"runtime/wild-avatar.js",out/"wild-avatar.js")
+    patch(out/"index.html",'<link rel="stylesheet" href="city.css">','<link rel="stylesheet" href="city.css"><link rel="stylesheet" href="wild-aaa-hud.css">')
     patch(out/"index.html",'<script src="city-main.js"></script>','<script src="wild-avatar.js"></script><script src="campus-style.js"></script><script src="avatar-gltf-loader.js"></script><script src="campus-avatar.js"></script><script src="vehicle-pose.js"></script><script src="etaverse-photo.js"></script><script src="world-photo.js"></script><script type="module" src="wild-content.mjs"></script>')
     patch(out/"index.html",'<a id="attr" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors (ODbL)</a>','<a id="attr" href="map-provenance.json">서울역사박물관 소장 / Map Warper / © OpenStreetMap contributors (ODbL) / Mapzen DEM</a>')
     patch(out/"city-main.js",'L("실제 지형을 불러오는 중","Loading real terrain")','L("실제 고도와 종로 지도 불러오는 중","Loading Jongno map and real DEM")')
     patch(out/"city-runtime.js",'L("실제 지도 및 고도 / 건물 높이 대부분 추정","Real map and terrain / mostly estimated building heights")','L("1936 지도 / 현대 DEM·도로 참고 / 건물 추정","1936 map / modern DEM and roads / estimated buildings")')
     patch(out/"city-runtime.js",'L("표고 ","Elevation ")','L("현대 DEM 고도 ","Modern DEM elevation ")')
     patch(out/"city-runtime.js",'L("OSM 자료 기반","OSM-based")','L("표현값","illustrative")')
+    patch(out/"city-runtime.js",'const touch=K.mobile||matchMedia("(pointer:coarse)").matches;','const touch=K.mobile||(navigator.maxTouchPoints>0)||matchMedia("(pointer:coarse)").matches;')
     # Copied helper accepted an id but never assigned it to the DOM element.
     patch(out/"city-runtime.js",'const b=document.createElement("button");b.type="button";b.textContent=icon;','const b=document.createElement("button");b.id=id;b.type="button";b.textContent=icon;')
     patch(out/"city-runtime.js",'K.on("act",nearCard);','K.on("act",()=>{if(!K.wildTalk?.())nearCard();});')
@@ -130,6 +135,7 @@ def build(out,geo):
     patch(out/"city-runtime.js",'    if(destination){const [u,v]=xy(destination.local);','    const quest=K.wildQuestTarget?.();if(quest){const [u,v]=xy(quest);g.fillStyle="#bd792d";g.beginPath();g.arc(Math.max(6,Math.min(w-6,u)),Math.max(6,Math.min(h-6,v)),5,0,Math.PI*2);g.fill();}\\n    if(destination){const [u,v]=xy(destination.local);'.replace("\\n","\n"))
     # Retain source-level smoke test; adapt only WILD-specific search and MIME type.
     test=out/"smoke_wild.cjs";shutil.copy2(ENGINE/"smoke_city.cjs",test)
+    patch(test,'await page.waitForFunction(()=>window.__g?.cityPlacesReady&&window.__g?.renderer.info.render.calls>0,{},{timeout:90000});','await page.waitForFunction(()=>window.__g?.cityPlacesReady&&window.__g?.renderer.info.render.calls>0,{},{timeout:90000});\n if(await page.locator(\'[data-testid="btn-start"]\').isVisible()){await page.locator(\'[data-testid="btn-start"]\').click();await page.locator(\'[data-testid="title-screen"]\').waitFor({state:"hidden",timeout:15000});}\n await page.waitForFunction(()=>window.__GAME_QA__?.getState()?.render?.riggedAvatarCount>0,{},{timeout:30000});\n const qaPbr=await page.evaluate(()=>window.__GAME_QA__?.getState()?.render);assert(qaPbr&&qaPbr.pbrRealistic===true&&qaPbr.celShaded===false&&qaPbr.toneMapping==="ACESFilmic"&&qaPbr.riggedAvatarCount>0,JSON.stringify(qaPbr));')
     patch(test,'".html":"text/html",".js":"text/javascript"','".html":"text/html",".mjs":"text/javascript",".js":"text/javascript"')
     patch(test,'name==="mobile"?"Manggol":"망골"','name==="mobile"?"Umigwan":"우미관"')
     patch(test,'before.b>0&&before.h>100','before.b>=6&&before.h===6561')
