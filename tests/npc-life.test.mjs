@@ -30,13 +30,15 @@ assert.equal(residentPlan(8,"snow").homeOnly,true);assert.equal(residentPlan(22,
 assert.equal(residentPlan(12,"none").homeOnly,false);
 console.log("NPC weather plan and once-per-day market trade persistence passed");
 
-import {clothTransferPose} from "../graphics/cloth-bundle.mjs";
+import {clothTransferPose,clothTransferYaw} from "../graphics/cloth-bundle.mjs";
 const e=restoreSocial(null);
 assert.equal(marketErrandStage(e,0),0);assert(!advanceMarketErrand(e,"porter",0));
 assert(advanceMarketErrand(e,"cloth",0));assert.equal(marketErrandStage(e,0),1);assert(!advanceMarketErrand(e,"cloth",0));
 const resumed=restoreSocial(JSON.parse(JSON.stringify(e)));
 assert(advanceMarketErrand(resumed,"porter",0));assert.equal(marketErrandStage(resumed,0),2);
-assert(advanceMarketErrand(resumed,"cloth",0));assert.equal(resumed.cloth.bond,2);assert.equal(resumed.porter.bond,2);
+assert.equal(resumed.cloth.errandLoad,2);
+assert(!advanceMarketErrand(resumed,"cloth",0));assert(!advanceMarketErrand(resumed,"cloth",0,3));assert.equal(resumed.cloth.bond,0);
+assert(advanceMarketErrand(resumed,"cloth",0,2));assert.equal(resumed.cloth.bond,2);assert.equal(resumed.porter.bond,2);
 assert(!advanceMarketErrand(resumed,"cloth",0));assert.equal(resumed.cloth.bond,2);
 assert.equal(marketErrandStage(resumed,1),0);assert(advanceMarketErrand(resumed,"cloth",1));assert.equal(marketErrandStage(resumed,0),-1);
 assert(!advanceMarketErrand(resumed,"porter",0));assert.deepEqual(restoreSocial(JSON.parse(JSON.stringify(resumed))),resumed);
@@ -56,3 +58,15 @@ for(const target of [detour,[6,0]]){let reached=false;for(let i=0;i<200;i++){con
 assert(Math.hypot(position[0]-6,position[1])<.12);assert(travel>6);
 assert.equal(localDetour([0,0],[6,0],()=>true),null);assert.equal(localDetour([0,0],[6,0],()=>false),null);assert.equal(localDetour([0,0],[20,0],()=>false),null);
 console.log("bounded collision-aware local detour and continuous traversal passed");
+
+for(const d of [1,2,3,100]){
+ const v=restoreSocial(null);assert(advanceMarketErrand(v,"cloth",d));assert(advanceMarketErrand(v,"porter",d));
+ const n=2+d%3;assert.equal(v.cloth.errandLoad,n);
+ const saved=restoreSocial(JSON.parse(JSON.stringify(v)));assert.equal(saved.cloth.errandLoad,n);
+ assert(!advanceMarketErrand(saved,"cloth",d,n===2?3:2));assert.equal(saved.cloth.errandStage,2);assert.equal(saved.cloth.bond,0);
+ assert(advanceMarketErrand(saved,"cloth",d,n));assert.equal(saved.cloth.bond,2);assert(!advanceMarketErrand(saved,"cloth",d,n));
+}
+const legacy=restoreSocial({cloth:{errandDay:9,errandStage:2}});assert.equal(legacy.cloth.errandLoad,2);assert(advanceMarketErrand(legacy,"cloth",9,2));
+assert.equal(clothTransferYaw(0,1,4),0);assert(Math.abs(clothTransferYaw(0,1,0)-1)<1e-9);
+assert(Math.abs(clothTransferYaw(Math.PI-.1,-Math.PI+.1,.6)-Math.PI)<1e-9);
+console.log("saved market quantity choices, legacy migration and smooth cloth rotation passed");

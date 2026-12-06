@@ -359,11 +359,15 @@ def build(out,geo):
  };
  await visitMarketResident("cloth");await npcDialog.locator("#npc-market-errand").click();await npcDialog.locator("#npc-close").click();
  await visitMarketResident("porter");await npcDialog.locator("#npc-market-errand").click();await npcDialog.locator("#npc-close").click();
- await visitMarketResident("cloth");await npcDialog.locator("#npc-market-errand").click();
+ const quantity=await page.evaluate(()=>JSON.parse(localStorage.getItem("etaverse.wild-rpg.social.v1")).cloth.errandLoad);assert([2,3,4].includes(quantity));
+ await visitMarketResident("cloth");await npcDialog.locator("#npc-market-report-"+(quantity===2?3:2)).click();
+ assert(await page.evaluate(()=>{const s=JSON.parse(localStorage.getItem("etaverse.wild-rpg.social.v1"));return s.cloth.errandStage===2&&s.cloth.bond===0&&s.porter.bond===0;}),"Wrong quantity unexpectedly rewarded");
+ await page.screenshot({path:path.join(out,name+"-market-quantity-choice.png")});
+ await npcDialog.locator("#npc-market-report-"+quantity).click();
  assert(await page.evaluate(()=>{const s=JSON.parse(localStorage.getItem("etaverse.wild-rpg.social.v1"));return s.cloth.errandStage===3&&s.cloth.bond===2&&s.porter.bond===2;}),"Market errand or bond reward not persisted");
- assert.equal(await npcDialog.locator("#npc-market-errand").count(),0);
+ assert.equal(await npcDialog.locator("#npc-market-errand").count(),0);assert.equal(await npcDialog.locator("[id^=npc-market-report-]").count(),0);
  await page.screenshot({path:path.join(out,name+"-market-errand.png")});await npcDialog.locator("#npc-close").click();
- assert(await page.evaluate(()=>{const b=window.__g.scene.getObjectByName("wild-market-cloth-bundle");return b?.children.length===4&&b.children.every(m=>m.material.userData.periodSurface?.kind==="cloth"&&m.material.userData.periodSurface.scale===.064);}),"Cloth woven material missing");
+ assert(await page.evaluate(()=>{const b=window.__g.scene.getObjectByName("wild-market-cloth-bundle");return b?.children.length===4&&b.children.filter(m=>m.geometry.type==="ExtrudeGeometry").length===3&&b.children.every(m=>m.material.userData.periodSurface?.kind==="cloth"&&m.material.userData.periodSurface.scale===.064);}),"Cloth woven material missing");
  console.log(name,"market two-resident errand and saved once-only bond passed");
  console.log(name,"resident proximity, contextual conversation and relationship persistence passed");
  """

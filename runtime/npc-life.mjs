@@ -1,5 +1,5 @@
 import {RESIDENTS,restoreSocial,greet,converse,topics,dayPhase,routeStep,followUp,canMeet,residentPlan,completeMarketTrade,marketErrandStage,advanceMarketErrand,localDetour} from './gameplay/npc-life.mjs';
-import {makeClothBundle,clothTransferPose} from './graphics/cloth-bundle.mjs';
+import {makeClothBundle,clothTransferPose,clothTransferYaw} from './graphics/cloth-bundle.mjs';
 // Resident routes are small local pedestrian loops, not invented historical home addresses.
 export function installNpcLife(K,guild,people){
  const P=K.player,L=window.I18N.L,scene=K.scene,key="etaverse.wild-rpg.social.v1";
@@ -59,9 +59,24 @@ export function installNpcLife(K,guild,people){
    if(stage===2)el("p",L("짐꾼의 확인을 한복례에게 전하세요.","Report the porter’s confirmation to Han Bok-rye."));
    if(stage===3)el("p",L("오늘의 시장 심부름 완료 · 두 주민의 친밀도 +2","Today's market errand complete · +2 bond with each resident"));
    const labels=[["다음 짐 수량 확인 맡기","Offer to confirm the next load"],["다음 짐 수량을 확인하기","Confirm the next load"],["포목상에게 확인 내용 전하기","Report the confirmation"]];
-   if(stage>=0&&stage<3&&p.id===["cloth","porter","cloth"][stage])btn("npc-market-errand",L(...labels[stage]),()=>{
-    if(!current||d(current)>4||occupied()||marketErrandStage(social,day())!==stage||!advanceMarketErrand(social,p.id,day()))return;
-    save();reply=[["고마워요. 이만복 씨에게 확인해 주세요.","Thank you. Please check with Lee Man-bok."],["다음 짐은 천 두 묶음입니다. 포목상에게 전해 주세요.","Two bundles for the next load. Please tell the merchant."],["확인해 줘서 고마워요. 덕분에 준비를 마쳤어요.","Thank you for checking. We can finish preparing."]][stage];topicSelected=false;render();
+   if(stage>=0&&stage<3&&p.id===["cloth","porter","cloth"][stage]){
+    const advance=load=>{
+     if(!current||d(current)>4||occupied()||marketErrandStage(social,day())!==stage)return;
+     if(!advanceMarketErrand(social,p.id,day(),load)){
+      if(stage===2){reply=["장부의 수량과 맞지 않네요. 짐꾼에게 다시 확인해 주세요.","That does not match the ledger. Please check with the porter again."];render();}
+      return;
+     }
+     save();const n=social.cloth.errandLoad;
+     reply=[["고마워요. 이만복 씨에게 확인해 주세요.","Thank you. Please check with Lee Man-bok."],["다음 짐은 천 "+n+"묶음입니다. 포목상에게 전해 주세요.","The next load is "+n+" bundles of cloth. Please tell the merchant."],["확인해 줘서 고마워요. 덕분에 준비를 마쳤어요.","Thank you for checking. We can finish preparing."]][stage];topicSelected=false;render();
+    };
+    if(stage===2){
+     el("p",L("이만복이 알려 준 수량은 몇 묶음인가요?","How many bundles did Lee Man-bok confirm?"));
+     for(const n of [2,3,4])btn("npc-market-report-"+n,L(n+"묶음",n+" bundles"),()=>advance(n));
+    }else btn("npc-market-errand",L(...labels[stage]),()=>advance());
+   }
+   if(stage===2&&p.id==="porter")btn("npc-market-remind",L("수량 다시 확인하기","Check the quantity again"),()=>{
+    if(!current||d(current)>4||occupied()||marketErrandStage(social,day())!==2)return;
+    const n=social.cloth.errandLoad;reply=["천 "+n+"묶음입니다. 잊지 마세요.","It is "+n+" bundles of cloth."];render();
    });
   }
   btn("npc-close",L("다음에 봐요","See you later"),close);
@@ -85,7 +100,7 @@ export function installNpcLife(K,guild,people){
   if(porter&&cloth&&ph===1&&!wet&&d(porter)<45&&d(cloth)<45){
    if(meeting>0){const x=(porter.mesh.position.x+cloth.mesh.position.x)/2,z=(porter.mesh.position.z+cloth.mesh.position.z)/2,m=porter.mesh;
     const ground=[x,K.hAt(x,z)+.02,z],back=[m.position.x-Math.sin(m.rotation.y)*.27,m.position.y+.83,m.position.z-Math.cos(m.rotation.y)*.27];
-    bundle.position.set(...clothTransferPose(ground,back,meeting));bundle.rotation.y=meeting>1.2?cloth.mesh.rotation.y:m.rotation.y;bundle.visible=true;}
+    bundle.position.set(...clothTransferPose(ground,back,meeting));bundle.rotation.y=clothTransferYaw(cloth.mesh.rotation.y,m.rotation.y,meeting);bundle.visible=true;}
    else if(social.cloth.tradeDay===day()){const m=porter.mesh;bundle.position.set(m.position.x-Math.sin(m.rotation.y)*.27,m.position.y+.83,m.position.z-Math.cos(m.rotation.y)*.27);bundle.rotation.y=m.rotation.y;bundle.visible=true;}
   }
   for(const a of residents){

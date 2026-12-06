@@ -14,13 +14,19 @@ export function clothParts(){
  }
  return parts;
 }
+// Bevel the folded edges with shared geometry; ties retain their flatter box profile.
+export function clothFoldGeometry(T){
+ const s=new T.Shape();s.moveTo(-.46,-.46);s.lineTo(.46,-.46);s.lineTo(.46,.46);s.lineTo(-.46,.46);s.closePath();
+ const geometry=new T.ExtrudeGeometry(s,{depth:.92,steps:1,bevelEnabled:true,bevelThickness:.04,bevelSize:.04,bevelSegments:2,curveSegments:1});
+ geometry.translate(0,0,-.46);return geometry;
+}
 export function makeClothBundle(T){
  const group=new T.Group();group.name="wild-market-cloth-bundle";
- const geometry=new T.BoxGeometry(1,1,1);
+ const fold=clothFoldGeometry(T),tie=new T.BoxGeometry(1,1,1);
  for(const [key,color] of Object.entries({linen:0xc5b69b,indigo:0x37495a,brown:0x78604b,tie:0x847252})){
   const parts=clothParts().filter(p=>p.material===key),mat=new T.MeshStandardMaterial({color,roughness:.96});
   applyPeriodSurface(T,mat,"woven-cloth");
-  const mesh=new T.InstancedMesh(geometry,mat,parts.length),d=new T.Object3D();
+  const mesh=new T.InstancedMesh(key==="tie"?tie:fold,mat,parts.length),d=new T.Object3D();
   parts.forEach((p,i)=>{d.position.set(...p.center);d.scale.set(...p.size);d.updateMatrix();mesh.setMatrixAt(i,d.matrix);});
   mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);
  }
@@ -31,4 +37,11 @@ export function makeClothBundle(T){
 export function clothTransferPose(ground,back,remaining){
  const t=Math.max(0,Math.min(1,1-remaining/1.2)),u=t*t*(3-2*t);
  return ground.map((v,i)=>v+(back[i]-v)*u+(i===1?.16*Math.sin(Math.PI*u):0));
+}
+
+// Smooth shortest-arc turn during the same lift; no sudden rotation or hand-contact claim.
+export function clothTransferYaw(start,end,remaining){
+ const t=Math.max(0,Math.min(1,1-remaining/1.2)),u=t*t*(3-2*t);
+ const delta=Math.atan2(Math.sin(end-start),Math.cos(end-start));
+ return start+delta*u;
 }
