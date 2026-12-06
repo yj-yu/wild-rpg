@@ -31,6 +31,17 @@ export function buildHorizon(K){
   v.set(normal.getX(left)+normal.getX(right),normal.getY(left)+normal.getY(right),normal.getZ(left)+normal.getZ(right)).normalize();
   normal.setXYZ(left,v.x,v.y,v.z);normal.setXYZ(right,v.x,v.y,v.z);
  }
+ // Match lighting normals at coincident samples on the playable DEM boundary.
+ // Neither height field nor collision is modified.
+ const ground=K.ground?.geometry,gp=ground?.getAttribute("position"),gn=ground?.getAttribute("normal");
+ if(gp?.count===(N+1)*(N+1)&&gn?.count===gp.count){
+  for(let side=0;side<4;side++)for(let i=0;i<=N;i++){
+   const k=side*stride+i,g=side===0?i:side===1?i*(N+1)+N:side===2?N*(N+1)+N-i:(N-i)*(N+1);
+   const p=geo.getAttribute("position");
+   if(Math.hypot(p.getX(k)-gp.getX(g),p.getY(k)-gp.getY(g),p.getZ(k)-gp.getZ(g))<.01)
+    normal.setXYZ(k,gn.getX(g),gn.getY(g),gn.getZ(g));
+  }
+ }
  normal.needsUpdate=true;
  const mesh=new T.Mesh(geo,new T.MeshStandardMaterial({color:0x8b8675,roughness:1,side:T.DoubleSide}));mesh.name="wild-regional-dem";mesh.receiveShadow=false;K.scene.add(mesh);
  return {mesh,vertices:positions.length/3,range:[Math.min(...d.v),Math.max(...d.v)],source:"modern regional DEM"};
