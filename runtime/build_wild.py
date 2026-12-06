@@ -57,6 +57,7 @@ def build(out,geo):
     shutil.copy2(ROOT/"runtime/guild.mjs",out/"guild.mjs")
     shutil.copy2(ROOT/"runtime/story.mjs",out/"story.mjs")
     shutil.copy2(ROOT/"runtime/fight.mjs",out/"fight.mjs")
+    shutil.copy2(ROOT/"runtime/npc-life.mjs",out/"npc-life.mjs")
     shutil.copytree(ROOT/"gameplay",out/"gameplay")
     shutil.copy2(geo/"historical-reference.png",out/"historical-reference.png")
     for folder in ("graphics","review","vendor","historical-map"):
@@ -330,6 +331,19 @@ def build(out,geo):
  console.log(name,"district envoy visit, negotiation, return and one-time reward passed");
  """
     patch(test,'await page.screenshot({path:path.join(out,name+".png")});',fight_check+'await page.screenshot({path:path.join(out,name+".png")});')
+    npc_check="""const npc=await page.evaluate(()=>window.__g.wildNpcLife.actors.find(a=>a.id==="tea"));assert(npc&&npc.points.length>0);
+ await page.evaluate(()=>{const k=window.__g,a=k.wildNpcLife.actors.find(a=>a.id==="tea");k.player.pos.set(a.position[0],k.hAt(a.position[0],a.position[2]),a.position[2]);k.player.clearInput();k.clock.setTime(8,0);});
+ await page.waitForFunction(()=>window.__g.wildNpcLife.actors.find(a=>a.id==="tea").visible);
+ await page.locator("#b-npc-talk").click();const npcDialog=page.locator("#wild-npc-chat");await npcDialog.waitFor({state:"visible"});
+ await npcDialog.locator("#npc-topic-0").click();const morning=await npcDialog.locator("#npc-reply").textContent();
+ await page.evaluate(()=>window.__g.clock.setTime(20,0));await npcDialog.locator("#npc-topic-0").click();
+ assert(morning!==await npcDialog.locator("#npc-reply").textContent(),"Time-dependent NPC reply did not change");
+ assert(await page.evaluate(()=>{const s=JSON.parse(localStorage.getItem("etaverse.wild-rpg.social.v1"));return s.tea.bond===1&&s.tea.visits===1;}),"NPC relationship did not persist or duplicated reward");
+ await npcDialog.locator("#npc-close").click();assert(!await npcDialog.isVisible());
+ await page.evaluate(()=>window.__g.clock.setTime(12,0));
+ console.log(name,"resident proximity, contextual conversation and relationship persistence passed");
+ """
+    patch(test,'await page.screenshot({path:path.join(out,name+".png")});',npc_check+'await page.screenshot({path:path.join(out,name+".png")});')
     # Exercise actual input and rival cart state via the copied WORLD smoke harness.
     check = """const rick=await page.evaluate(()=>window.__g.wildRickshaw.carts);assert.equal(rick.length,2);
  const interact=async()=>{if(name==="desktop")await page.keyboard.press("e");else await page.locator("#b-act").tap();};
