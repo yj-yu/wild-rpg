@@ -11,6 +11,7 @@ import {installRickshaws} from './rickshaw.mjs';
 import {installGuild} from './guild.mjs';
 import {installStory} from './story.mjs';
 import {installFight} from './fight.mjs';
+import {installNpcLife} from './npc-life.mjs';
 import {installPeriodSurfaces} from './graphics/period-materials.mjs';
 import {installPeriodLights} from './graphics/period-lighting.mjs';
 import {buildRailMeshes,createTramMotion} from './graphics/tram-rails.mjs';
@@ -22,7 +23,7 @@ K.onBuilt(()=>{
  const goal=document.createElement('div');goal.id='wild-dialogue';goal.setAttribute('aria-live','polite');
  goal.style.cssText='position:absolute;left:50%;transform:translateX(-50%);bottom:16%;max-width:min(80vw,420px);padding:10px 16px;border-radius:8px;background:#201b16de;color:#ffe4ae;white-space:pre-line;pointer-events:none;font-size:13px;z-index:5;text-align:center';
  document.getElementById('hud').append(goal);
- let time=0,coins=0;
+ let time=0;
  const profiles=[
  {id:'duhan',name:'김두한 / Kim Du-han',role:'종로의 젊은 인물 / Young Jongno figure',x:-24,z:8,scale:1.03,width:1.08,coat:0x333c43,shirt:0xe3d7be,pants:0x36393d,hat:'fedora',style:'leader',line:'골목의 소문을 먼저 들어 보시오. 말보다 약속을 지키는 게 중요하오. / Listen before you promise.',task:'시라소니를 찾아 인사하기 / Meet Sirasoni',next:'sirasoni'},
  {id:'sirasoni',name:'시라소니 / Sirasoni',role:'과묵한 여행자 / Reserved traveler',x:0,z:-8,scale:1.05,width:.85,coat:0x6e6049,shirt:0xc8c1a7,pants:0x393b37,hat:'cap',style:'traveler',line:'서두를 것 없소. 길을 익히고 사람을 살피시오. / Learn the streets and watch the people.',task:'구마적에게 인사하기 / Meet Guma-jeok',next:'gumajeok'},
@@ -32,22 +33,23 @@ K.onBuilt(()=>{
  function createRiggedFigure(p){const g=K.makeStudent('#'+p.coat.toString(16).padStart(6,'0'));g.name='wild-npc-'+p.id;g.userData.wildNpc=p.id;if(g.userData.bag)g.userData.bag.visible=false;g.position.set(p.x,K.hAt(p.x,p.z)+.05,p.z);g.scale.setScalar(p.scale);scene.add(g);const u=g.userData;return {p,g,head:u.torso||new THREE.Object3D(),arms:[u.armL,u.armR],legs:[u.legL,u.legR]};}
  function createPeriodFigure(p){return createRiggedFigure(p);}
  for(const p of profiles){[p.x,p.z]=placement.npc[p.id];}
- const people=profiles.map(createPeriodFigure);let activeMeet='duhan';const met=new Set();let dialogueUntil=0;
+ const people=profiles.map(createPeriodFigure);
 
  function closestPerson(){let nearest=null,d=Infinity;for(const person of people){const q=Math.hypot(player.position.x-person.g.position.x,player.position.z-person.g.position.z);if(q<d){d=q;nearest=person}}return {nearest,d}}
- function updatePeople(t){for(const [i,n] of people.entries()){const dx=player.position.x-n.g.position.x,dz=player.position.z-n.g.position.z,d=Math.hypot(dx,dz);if(d<12)n.g.rotation.y=Math.atan2(dx,dz);else n.g.rotation.y=i===1?0:Math.PI;const sway=Math.sin(t*1.65+i*1.9);n.head.rotation.z=sway*.025;n.arms[0].rotation.x=sway*.045;n.arms[1].rotation.x=-sway*.045;n.g.position.y=K.hAt(n.p.x,n.p.z)+.05+sway*.009;}
- if(K.wildRickshaw?.active){goal.textContent='인력거 운행 / Rickshaw — WASD / E 내리기 Exit';return;}
- if(K.wildRickshaw?.nearest?.distance<3.6){goal.textContent=K.wildRickshaw.nearest.id==='rival'?'E 라이벌 인력거 인수 / Take rival cart (fictional)':'E 인력거 운행 / Drive rickshaw';return;}
- const bookPrompt=K.wildStory?.bookPrompt();if(bookPrompt){goal.textContent=bookPrompt;return;}
- if(t>dialogueUntil){const {nearest,d}=closestPerson(),target=profiles.find(p=>p.id===activeMeet);goal.textContent=d<4?nearest.p.name+' — E 대화 / Talk':target?'다음 인물 / Next: '+target.name+' ('+Math.round(Math.hypot(player.position.x-target.x,player.position.z-target.z))+'m)':'세 인물 인사 완료 / Explore Jongno';}}
-
-
- function talk(){const {nearest,d}=closestPerson();if(d>4)return false;const p=nearest.p;goal.textContent=p.name+'\n'+p.role+'\n'+p.line+'\n[창작 대사 / Fictional dialogue]';goal.style.whiteSpace='pre-line';if(activeMeet===p.id&&!met.has(p.id)){met.add(p.id);coins+=p.id==='gumajeok'?4:1;activeMeet=p.next;goal.textContent+='\n'+p.task;}dialogueUntil=time+9;return true;}
+ function updatePeople(dt){for(const [i,n] of people.entries()){const dx=player.position.x-n.g.position.x,dz=player.position.z-n.g.position.z,d=Math.hypot(dx,dz);const yaw=d<12?Math.atan2(dx,dz):i===1?0:Math.PI,delta=Math.atan2(Math.sin(yaw-n.g.rotation.y),Math.cos(yaw-n.g.rotation.y));n.g.rotation.y+=delta*Math.min(1,dt*6);}
+ if(K.wildFight?.active){goal.hidden=true;return;}
+ if(K.wildRickshaw?.active){goal.hidden=false;goal.textContent='인력거 운행 / Rickshaw — WASD / E 내리기 Exit';return;}
+ if(K.wildRickshaw?.nearest?.distance<3.6){goal.hidden=false;goal.textContent=K.wildRickshaw.nearest.id==='rival'?'E 라이벌 인력거 인수 / Take rival cart (fictional)':'E 인력거 운행 / Drive rickshaw';return;}
+ const bookPrompt=K.wildStory?.bookPrompt(),residentPrompt=K.wildNpcLife?.prompt;
+ const {nearest,d}=closestPerson(),hint=bookPrompt||residentPrompt||(d<4?nearest.p.name+' — E 대화 / Talk':null);
+ goal.hidden=!hint;goal.textContent=hint||'';
+ }
  const rickshaws=installRickshaws(K);
  const guild=installGuild(K);
  const story=installStory(K,guild,profiles);
  const fight=installFight(K,story);
- K.wildTalk=()=>fight.active||rickshaws.interact()||story.interact()||talk()||guild.interact();
+ const npcLife=installNpcLife(K,guild,people);
+ K.wildTalk=()=>fight.active||rickshaws.interact()||story.interact()||npcLife.interactResidents()||npcLife.interactNamed()||guild.interact();
  // Keep collision in the template's building footprints; add only facade details, not a second shell.
  const source=buildHwashinComplex(),facade=buildPartMeshes(THREE,{...source,parts:source.parts.filter(p=>!['shell','east-shell'].includes(p.id))});
  const [hx,hz]=placement.hwasin;facade.position.set(hx,K.hAt(hx,hz),hz);scene.add(facade);
@@ -77,6 +79,6 @@ K.onBuilt(()=>{
  const surfaces=installPeriodSurfaces(THREE,scene),lighting=installPeriodLights(K,[[ux,uz,front],[ds.c[0],ds.c[1],ds.c[1]-15.58]]);
  K.wildAtmosphere={surfaces,lighting};
  K.wildContent={characters:people.length,facadeParts:facade.userData.partCount,tramParts:tram.userData.partCount,bosingak:pavilion.userData.verified,pagoda:{standingTiers:pagodaSource.standingTiers,batches:pagoda.userData.batchCount},danseongsa:{parts:dsModel.userData.partCount,batches:dsModel.userData.batchCount,documentedEarlierStoreys:dsSource.documentedEarlierStoreys},umigwan:{parts:umigwanModel.userData.partCount,batches:umigwanModel.userData.batchCount,documentedEarlierStoreys:umigwanSource.documentedEarlierStoreys},tapgolPavilion:parkPavilion.userData,rails:rails.userData,overhead:overhead.userData,layout:'site-anchored historical preview'};
- K.onFrame(dt=>{time+=Math.min(dt,.1);updatePeople(time);tramPose(time);});
+ K.onFrame(dt=>{time+=Math.min(dt,.1);updatePeople(Math.min(dt,.1));tramPose(time);});
 });
 await import('./city-main.js');
