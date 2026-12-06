@@ -29,6 +29,11 @@ export function installNpcLife(K,guild,people){
  function btn(id,label,fn){const b=el("button",label);b.id=id;b.type="button";b.style.cssText="display:block;width:100%;margin:7px 0;text-align:left;background:#51402f;color:#f7e8cd;border:1px solid #8d7754;padding:10px;border-radius:5px";b.onclick=fn;return b;}
  function render(){if(!current)return;dialog.replaceChildren();const p=current.p,a=social[p.id];
   el("h2",L(...p.name));el("p",L(...p.role)+" · "+L("친밀도 ","Bond ")+a.bond);
+  if(p.schedule)el("p",L("현재: ","Now: ")+L(p.schedule[dayPhase(hour())],["Morning routine","Daytime routine","Evening routine"][dayPhase(hour())]));
+  const progress=K.wildStory?.state,g=guild.state;
+  if(p.id==="duhan"&&g.crew>=3)el("p",L("동료들이 늘었군. 서로 잘 살피게.","Your group has grown. Look after one another."));
+  if(p.id==="porter"&&g.completed>0)el("p",L("지난번 의뢰를 마쳤다는 소식을 들었어요.","I heard you finished a delivery."));
+  if(p.id==="usher"&&progress?.wins>0)el("p",L("연무에서 승리했다면서요? 다음에도 응원할게요.","I heard you won a bout. Good luck next time."));
   const greetings=a.visits===1?["처음 보는 얼굴이군요. 무슨 일인가요?","A new face. What brings you here?"]:a.bond>=5?["오랜만이군요, 반갑습니다.","Good to see you again, friend."]:["또 뵙네요. 오늘은 어떤 이야기인가요?","We meet again. What's on your mind?"];
   el("p",reply?L(...reply):L(...greetings)).id="npc-reply";
   topics(p.id).forEach((t,i)=>btn("npc-topic-"+i,L(t[0],t[1]),()=>{if(!current||d(current)>4.5||occupied()){close();return;}reply=converse(social,p.id,i,hour(),day());save();render();}));
@@ -42,12 +47,13 @@ export function installNpcLife(K,guild,people){
    const mesh=a.mesh,dist=d(a);mesh.visible=dist<85;
    if(dist>85){a.moving=false;continue;}
    const chatting=current===a&&dialog.open;
-   if(chatting||dist<2.2){const yaw=Math.atan2(P.pos.x-mesh.position.x,P.pos.z-mesh.position.z),delta=Math.atan2(Math.sin(yaw-mesh.rotation.y),Math.cos(yaw-mesh.rotation.y));mesh.rotation.y+=delta*Math.min(1,dt*7);a.moving=false;continue;}
+   if(chatting||dist<2.2){K.humanGait?.(mesh,a.travel*3,false,false,0);const yaw=Math.atan2(P.pos.x-mesh.position.x,P.pos.z-mesh.position.z),delta=Math.atan2(Math.sin(yaw-mesh.rotation.y),Math.cos(yaw-mesh.rotation.y));mesh.rotation.y+=delta*Math.min(1,dt*7);a.moving=false;continue;}
    if(a.phase!==ph){a.phase=ph;a.index=(ph+a.points.length-1)%a.points.length;a.wait=0;}
-   if(a.wait>0){a.wait=Math.max(0,a.wait-dt);a.moving=false;continue;}
+   if(a.wait>0){a.wait=Math.max(0,a.wait-dt);a.moving=false;K.humanGait?.(mesh,a.travel*3,false,false,0);continue;}
    const q=a.points[a.index],pos=[mesh.position.x,mesh.position.z];
    const next=routeStep(pos,q,dt,1.1,nearPoint);a.moving=next.moved>0;
    if(next.moved){const [x,z]=next.position,yaw=Math.atan2(x-pos[0],z-pos[1]),delta=Math.atan2(Math.sin(yaw-mesh.rotation.y),Math.cos(yaw-mesh.rotation.y));mesh.rotation.y+=delta*Math.min(1,dt*7);mesh.position.set(x,K.hAt(x,z)+.04,z);a.travel+=next.moved;K.humanGait?.(mesh,a.travel*3,false,false,.75);}
+   if(!next.moved)K.humanGait?.(mesh,a.travel*3,false,false,0);
    if(next.arrived||!next.moved){a.index=(a.index+1)%a.points.length;a.wait=next.arrived?(ph===1?3:6):2;}
   }
  }
