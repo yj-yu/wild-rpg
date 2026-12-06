@@ -22,6 +22,11 @@ for(const obj of [...evidence.landmarks,...evidence.routes,...evidence.vehicles]
 assert.equal(evidence.landmarks.find(o=>o.id==="hwasin").verified.eastWingFloors,5);
 const basic=buildHwashin(),complex=buildHwashinComplex(),tram=buildTram381();
 assert.equal(basic.parts.length,280);assert.equal(complex.parts.length,371);assert.equal(complex.wingFloors,5);assert.equal(complex.verifiedFloors,6);assert.equal(complex.collisionBoxes.length,2);
+// WORLD supplies the two building shells; the live WILD overlay must not duplicate them.
+const facadeParts=complex.parts.filter(p=>!["shell","east-shell"].includes(p.id));
+const facadeGroup=buildPartMeshes(T,{...complex,parts:facadeParts});
+assert.equal(facadeParts.length,369);assert.equal(facadeGroup.userData.partCount,369);
+assert.equal(facadeGroup.children.reduce((n,o)=>n+o.count,0),369);
 assert.throws(()=>buildHwashinComplex({wingWidth:1}));
 assert.equal(tram.parts.filter(p=>/^door-[-1]+-\d$/.test(p.id)).length,6);assert.equal(tram.verifiedRoute,null);
 for(const model of [complex,tram]){
