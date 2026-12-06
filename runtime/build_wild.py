@@ -339,6 +339,9 @@ def build(out,geo):
  await page.evaluate(()=>window.__g.clock.setTime(20,0));await npcDialog.locator("#npc-topic-0").click();
  assert(morning!==await npcDialog.locator("#npc-reply").textContent(),"Time-dependent NPC reply did not change");
  assert(await page.evaluate(()=>{const s=JSON.parse(localStorage.getItem("etaverse.wild-rpg.social.v1"));return s.tea.bond===1&&s.tea.visits===1;}),"NPC relationship did not persist or duplicated reward");
+ await npcDialog.locator("#npc-follow-later").click();
+ assert(await page.evaluate(()=>{const s=JSON.parse(localStorage.getItem("etaverse.wild-rpg.social.v1"));return s.tea.bond===2&&s.tea.choice==="later";}),"NPC follow-up choice was not saved");
+ await page.screenshot({path:path.join(out,name+"-resident-followup.png")});
  await npcDialog.locator("#npc-close").click();assert(!await npcDialog.isVisible());
  await page.evaluate(()=>window.__g.clock.setTime(12,0));
  console.log(name,"resident proximity, contextual conversation and relationship persistence passed");

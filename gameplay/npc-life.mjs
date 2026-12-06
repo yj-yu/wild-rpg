@@ -12,6 +12,9 @@ export const RESIDENTS=[
  {id:"usher",site:"theater",name:["강태오","Kang Tae-o"],role:["극장 안내원","Cinema usher"],color:"#414952",schedule:["입구를 준비하는 중","관객을 안내하는 중","상영을 마칠 준비"],topics:[
  ["오늘 극장은 어때요?","How is the cinema today?",["아직 조용해요. 입구와 표를 정리하고 있지요.","It's quiet. I'm preparing the entrance and tickets."],["관객이 몰릴 때는 한 사람씩 안내해야 해요.","When the crowd arrives, we guide people one at a time."],["마지막 손님들이 나가면 내일을 준비합니다.","After the last visitors leave, we prepare for tomorrow."]],
  ["골목 연무 이야기를 들었어요?","Heard about the sparring?",["연무는 약속한 규칙을 지키는 게 중요하죠.","Sparring depends on agreed rules."],["극장 거리의 친선 대결에는 실력 있는 참가자가 많대요.","The theater district has some skilled friendly competitors."],["오늘은 구경도 좋지만 쉬는 것도 잊지 마세요.","Enjoy watching, but don't forget to rest."]]]}
+,{id:"cloth",site:"market",name:["한복례","Han Bok-rye"],role:["포목상","Cloth merchant"],color:"#765c4c",schedule:["포목을 정리하는 중","운송 일감을 의논하는 중","장부를 마감하는 중"],topics:[
+ ["어떤 물건을 파세요?","What do you sell?",["아침에는 천의 길이와 상태부터 살펴요.","In the morning I check the length and condition of each cloth."],["손님에게 맞는 천을 골라 드리지요.","I help customers find suitable cloth."],["남은 천은 접어서 보관해야 해요.","I fold and store the remaining cloth."]],
+ ["운송은 어떻게 하세요?","How do you arrange deliveries?",["짐꾼과 먼저 약속을 잡아요.","First I make arrangements with a porter."],["장부와 물건이 서로 맞는지 확인하지요.","I check that the ledger and goods agree."],["오늘 맡은 물건이 다 도착했으면 좋겠네요.","I hope every load arrives safely today."]]]}
 ];
 const named={
  duhan:{topics:[["조직을 키우려면?","How should I grow my group?",["작은 약속부터 지키게. 사람이 먼저일세.","Keep small promises. People come first."],["장부를 살피고 동료에게 맞는 일을 맡겨 보게.","Check the ledger and give each companion suitable work."],["하루 일을 돌아보고 내일 계획을 세우게.","Review the day and plan tomorrow."]],["요즘 종로는?","How is Jongno?",["아침이면 시장 길부터 분주해지지.","The market streets grow busy in the morning."],["극장과 시장을 돌아보면 사람들의 이야기가 들릴 걸세.","Listen to people near the theater and market."],["늦은 시각에는 동료들이 무사히 돌아왔는지 살피게.","At night, make sure your companions return safely."]]]},
@@ -21,7 +24,16 @@ const named={
 export const NPC_IDS=[...RESIDENTS.map(p=>p.id),...Object.keys(named)];
 export function dayPhase(hour){return hour>=6&&hour<11?0:hour>=11&&hour<18?1:2;}
 export function topics(id){return (RESIDENTS.find(p=>p.id===id)||named[id])?.topics||[];}
-export function restoreSocial(raw){const out={};for(const id of NPC_IDS){const a=raw?.[id];out[id]={visits:Number.isInteger(a?.visits)?Math.max(0,Math.min(9999,a.visits)):0,bond:Number.isInteger(a?.bond)?Math.max(0,Math.min(100,a.bond)):0,day:Number.isInteger(a?.day)?Math.max(-1,a.day):-1,heard:Array.isArray(a?.heard)?[...new Set(a.heard.filter(i=>i===0||i===1))]:[]};}return out;}
+export function restoreSocial(raw){const out={};for(const id of NPC_IDS){const a=raw?.[id];out[id]={visits:Number.isInteger(a?.visits)?Math.max(0,Math.min(9999,a.visits)):0,bond:Number.isInteger(a?.bond)?Math.max(0,Math.min(100,a.bond)):0,day:Number.isInteger(a?.day)?Math.max(-1,a.day):-1,heard:Array.isArray(a?.heard)?[...new Set(a.heard.filter(i=>i===0||i===1))]:[],followDay:Number.isInteger(a?.followDay)?Math.max(-1,a.followDay):-1,choice:["ledger","later"].includes(a?.choice)?a.choice:null};}return out;}
 export function greet(s,id){const a=s[id];if(!a)return false;a.visits=Math.min(9999,a.visits+1);return true;}
 export function converse(s,id,index,hour,day){const a=s[id],t=topics(id)[index];if(!a||!t)return null;const d=Number.isInteger(day)?Math.max(0,day):0;if(d!==a.day){a.day=d;a.heard=[];}if(!a.heard.includes(index)){a.heard.push(index);a.bond=Math.min(100,a.bond+1);}return t[2+dayPhase(hour)];}
 export function routeStep(position,target,dt,speed,clear){const dx=target[0]-position[0],dz=target[1]-position[1],d=Math.hypot(dx,dz);if(d<.12)return {position:[...position],arrived:true,moved:0};const len=Math.min(d,Math.max(0,Math.min(.1,dt))*speed);const next=[position[0]+dx/d*len,position[1]+dz/d*len];return clear(...next)?{position:next,arrived:d-len<.12,moved:len}:{position:[...position],arrived:false,moved:0};}
+
+// A player can continue a discussion into the actual local guild ledger, or defer.
+export function followUp(s,id,choice,day){
+ const a=s[id];if(!a||!["tea","porter","cloth"].includes(id)||!["ledger","later"].includes(choice)||!Number.isInteger(day)||day<0||a.day!==day||!a.heard.length)return false;
+ if(a.followDay!==day){a.followDay=day;a.bond=Math.min(100,a.bond+1);}
+ a.choice=choice;return true;
+}
+// A social encounter requires visible neighbors, actual proximity and a clear intervening segment.
+export function canMeet(a,b,player,clear){const d=Math.hypot(a[0]-b[0],a[1]-b[1]);return d>=1.5&&d<=4&&Math.hypot(a[0]-player[0],a[1]-player[1])>3&&Math.hypot(b[0]-player[0],b[1]-player[1])>3&&clear(a,b);}

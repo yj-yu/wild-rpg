@@ -41,6 +41,7 @@ S.avatar={
  lookFor(rig){const id=rig?.userData?.wildNpc;
   // Original resident cast, reuse licensed modular avatar assets.
   if(id==="resident-tea")return {body:"f",head:"f-formal-head",top:"f-formal-top",legs:"f-formal-legs",feet:"f-formal-feet",face:10,brow:2,colors:{top:"#7d6b79",bottom:"#5b3a46",shoes:"#2a2222",hair:"#1d1b1a",skin:"#e8bd98"},style:["cloche"]};
+  if(id==="resident-cloth")return {body:"f",head:"f-formal-head",top:"f-suit-top",legs:"f-casual-legs",feet:"f-formal-feet",face:12,brow:2,colors:{top:"#e9d6c6",bottom:"#2e3a63",shoes:WHITE,hair:"#1d1b1a",skin:"#e0b48d"},style:["chima-indigo","goreum"]};
   if(id==="resident-porter")return {body:"m",head:"m-farmer-head",top:"m-farmer-top",legs:"m-farmer-legs",feet:"m-farmer-feet",face:4,brow:3,colors:{top:"#9a866d",bottom:"#6b6253",shoes:"#4a3b2c",hair:"#1d1b1a",skin:"#cead87"},style:["headband"]};
   if(id==="resident-reader")return {body:"m",head:"m-suit-head",top:"m-suit-top",legs:"m-suit-legs",feet:"m-suit-feet",face:9,brow:1,colors:{top:"#525c61",bottom:"#353c41",shoes:"#1d1d1d",hair:"#1d1b1a",skin:"#e0b48d"},style:["studentcap"]};
   if(id==="resident-usher")return {body:"m",head:"m-suit-head",top:"m-suit-top",legs:"m-suit-legs",feet:"m-suit-feet",face:11,brow:2,colors:{top:"#414952",bottom:"#333a41",shoes:"#1d1d1d",hair:"#1d1b1a",skin:"#f1c9a5"},style:["newsboy"]};
