@@ -1,0 +1,24 @@
+{
+  "name": "wild-rpg",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "야인시대 RPG: 종로의 전설 — 1938 Jongno 3D Cartoon Comic Action RPG",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview --port 4173",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "qa:browser": "python3 scripts/qa_browser.py --out-dir .qa-screenshots"
+  },
+  "dependencies": {
+    "three": "^0.175.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.175.0",
+    "typescript": "^5.8.2",
+    "vite": "^6.2.0",
+    "vitest": "^3.0.9"
+  }
+}
