@@ -520,9 +520,61 @@ def build(out,geo):
     assert(view.calls>0&&view.cameraClearance>=1.1&&view.meshDelta<0.1&&Math.abs(view.ndc[0])<0.98&&Math.abs(view.ndc[1])<0.98&&view.ndc[2]>-1&&view.ndc[2]<1,JSON.stringify(view));
     console.log(name,"rendered avatar chase view",JSON.stringify(view));
    };
+   // SwiftShader throttles main-scene renders independently of the rAF loop.
+   // Observe an actual player mesh draw, then wait for its GPU fence. Do not
+   // force a render or change the camera: this also tests the ordinary loop.
+   const captureNaturalPlayer=async(label)=>{
+    const receipt=await rp.evaluate(async()=>{
+     const k=window.__g,p=k.player,a=k.avatar,renderer=k.renderer,gl=renderer.getContext();
+     const root=a.status==="ready"?a.model:p.mesh.userData.figure;
+     if(!root)throw new Error("player render root unavailable");
+     const hooks=[];let drawn=false,drawCalls=0,drawnAt=0;
+     const start=performance.now();
+     root.traverse(o=>{
+      if(!o.isMesh)return;
+      const previous=o.onAfterRender;
+      const hook=function(...args){
+       previous?.apply(this,args);
+       if(args[0]===renderer&&args[1]===k.scene&&args[2]===k.camera){
+        drawn=true;drawnAt=performance.now();drawCalls=renderer.info.render.calls;
+       }
+      };
+      hooks.push([o,previous,hook]);o.onAfterRender=hook;
+     });
+     if(!hooks.length)throw new Error("player has no drawable meshes");
+     let fence=null;
+     try{
+      while(!drawn&&performance.now()-start<30000)await new Promise(requestAnimationFrame);
+      if(!drawn)throw new Error("player mesh never drawn by natural main pass");
+      if(typeof gl.fenceSync==="function"&&typeof gl.getSyncParameter==="function"){
+       fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+       if(!fence)throw new Error("GPU fence unavailable");
+       gl.flush();
+       const deadline=performance.now()+15000;
+       while(gl.getSyncParameter(fence,gl.SYNC_STATUS)===gl.UNSIGNALED&&performance.now()<deadline)
+        await new Promise(r=>setTimeout(r,25));
+       if(gl.getSyncParameter(fence,gl.SYNC_STATUS)!==gl.SIGNALED)throw new Error("player frame GPU fence did not signal");
+      }else{gl.finish();}
+      await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+      return {drawCalls,drawWaitMs:Math.round(drawnAt-start),gpuWaitMs:Math.round(performance.now()-drawnAt),meshCount:hooks.length};
+     }finally{
+      if(fence)gl.deleteSync(fence);
+      for(const [o,previous,hook] of hooks)if(o.onAfterRender===hook)o.onAfterRender=previous;
+     }
+    });
+    assert(receipt.drawCalls>0&&receipt.meshCount>0,JSON.stringify(receipt));
+    const cdp=await rp.context().newCDPSession(rp);
+    try{
+     const shot=await cdp.send("Page.captureScreenshot",{format:"png",fromSurface:true});
+     assert(shot.data,"missing compositor screenshot");
+     require("node:fs").writeFileSync(path.join(out,name+"-"+label+".png"),Buffer.from(shot.data,"base64"));
+    }finally{await cdp.detach();}
+    console.log(name,label,"natural player draw + GPU completion",JSON.stringify(receipt));
+   };
    await waitForRenderedPlayer();
    assert.equal(requests.length,1,"fallback must remain stable through rendered frames");
-   await rp.screenshot({path:path.join(out,name+"-avatar-initial-fallback.png")});
+   await captureNaturalPlayer("avatar-initial-fallback");
+   assert.equal(requests.length,1,"render receipt must not retry manifest");
    const press=async sel=>{const target=rp.locator(sel);if(name==="mobile")await target.tap();else await target.click();};
    const wardrobe=async()=>{
     if(!await rp.locator("#wild-sysmenu").isVisible())await press('[data-testid="btn-menu"]');
@@ -533,7 +585,8 @@ def build(out,geo):
    assert.equal(requests.length,2,"explicit recovery must issue exactly one fresh manifest request");
    assert(requests[0]&&requests[0]===requests[1],"bundled assets must carry the same version");
    await waitForRenderedPlayer();
-   await rp.screenshot({path:path.join(out,name+"-avatar-recovered.png")});
+   await captureNaturalPlayer("avatar-recovered");
+   assert.equal(requests.length,2,"render receipt must not retry recovered manifest");
    await wardrobe();
    const dialog=rp.locator("#avatar-wardrobe");await dialog.waitFor({state:"visible",timeout:30000});
    const worker=dialog.getByRole("button",{name:name==="mobile"?"Laborer":"일꾼 차림",exact:true});
