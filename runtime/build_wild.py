@@ -414,7 +414,58 @@ def build(out,geo):
  """
     patch(test,'await page.screenshot({path:path.join(out,name+".png")});',shelter_check+'await page.screenshot({path:path.join(out,name+".png")});')
     # Exercise actual input and rival cart state via the copied WORLD smoke harness.
-    check = """const rick=await page.evaluate(()=>window.__g.wildRickshaw.carts);assert.equal(rick.length,2);
+    check = """   // SwiftShader throttles main-scene renders independently of the rAF loop.
+   // Observe an actual player mesh draw, then wait for its GPU fence. Do not
+   // force a render or change the camera: this also tests the ordinary loop.
+   const captureNaturalPlayer=async(target,label)=>{
+    const receipt=await target.evaluate(async()=>{
+     const k=window.__g,p=k.player,a=k.avatar,renderer=k.renderer,gl=renderer.getContext();
+     const root=a.status==="ready"?a.model:p.mesh.userData.figure;
+     if(!root)throw new Error("player render root unavailable");
+     const hooks=[];let drawn=false,drawCalls=0,drawnAt=0;
+     const start=performance.now();
+     root.traverse(o=>{
+      if(!o.isMesh)return;
+      const previous=o.onAfterRender;
+      const hook=function(...args){
+       previous?.apply(this,args);
+       if(args[0]===renderer&&args[1]===k.scene&&args[2]===k.camera){
+        drawn=true;drawnAt=performance.now();drawCalls=renderer.info.render.calls;
+       }
+      };
+      hooks.push([o,previous,hook]);o.onAfterRender=hook;
+     });
+     if(!hooks.length)throw new Error("player has no drawable meshes");
+     let fence=null;
+     try{
+      while(!drawn&&performance.now()-start<30000)await new Promise(requestAnimationFrame);
+      if(!drawn)throw new Error("player mesh never drawn by natural main pass");
+      if(typeof gl.fenceSync==="function"&&typeof gl.getSyncParameter==="function"){
+       fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+       if(!fence)throw new Error("GPU fence unavailable");
+       gl.flush();
+       const deadline=performance.now()+15000;
+       while(gl.getSyncParameter(fence,gl.SYNC_STATUS)===gl.UNSIGNALED&&performance.now()<deadline)
+        await new Promise(r=>setTimeout(r,25));
+       if(gl.getSyncParameter(fence,gl.SYNC_STATUS)!==gl.SIGNALED)throw new Error("player frame GPU fence did not signal");
+      }else{gl.finish();}
+      await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+      return {drawCalls,drawWaitMs:Math.round(drawnAt-start),gpuWaitMs:Math.round(performance.now()-drawnAt),meshCount:hooks.length};
+     }finally{
+      if(fence)gl.deleteSync(fence);
+      for(const [o,previous,hook] of hooks)if(o.onAfterRender===hook)o.onAfterRender=previous;
+     }
+    });
+    assert(receipt.drawCalls>0&&receipt.meshCount>0,JSON.stringify(receipt));
+    const cdp=await target.context().newCDPSession(target);
+    try{
+     const shot=await cdp.send("Page.captureScreenshot",{format:"png",fromSurface:true});
+     assert(shot.data,"missing compositor screenshot");
+     require("node:fs").writeFileSync(path.join(out,name+"-"+label+".png"),Buffer.from(shot.data,"base64"));
+    }finally{await cdp.detach();}
+    console.log(name,label,"natural player draw + GPU completion",JSON.stringify(receipt));
+   };
+const rick=await page.evaluate(()=>window.__g.wildRickshaw.carts);assert.equal(rick.length,2);
  const interact=async()=>{if(name==="desktop")await page.keyboard.press("e");else await page.locator("#b-act").tap();};
  const approach=async(id)=>page.evaluate(id=>{const k=window.__g,c=k.wildRickshaw.carts.find(c=>c.id===id);k.player.pos.set(c.x,k.hAt(c.x,c.z+2.6),c.z+2.6);k.player.clearInput();},id);
  await approach("rival");await interact();await page.waitForFunction(()=>window.__g.wildRickshaw.active==="rival");
@@ -452,7 +503,7 @@ def build(out,geo):
  await interact();await page.waitForFunction(()=>window.__g.wildRickshaw.active===null);
  assert(await page.evaluate(()=>!window.__g.player.blocked(window.__g.player.pos.x,window.__g.player.pos.z)));
  await page.waitForFunction(()=>{const k=window.__g,a=k.avatar,p=k.player;let o=a?.model;while(o&&o!==p.mesh)o=o.parent;return a?.status==="ready"&&a.skinCount>0&&o===p.mesh&&p.mesh.visible&&p.mesh.userData.figure.visible===false;},{},{timeout:30000});
- await page.screenshot({path:path.join(out,name+"-rickshaw-avatar-restored.png")});
+ await captureNaturalPlayer(page,"rickshaw-avatar-restored");
  console.log(name,"authored player visible after rickshaw exit");
  """
     patch(test,'await page.screenshot({path:path.join(out,name+".png")});',check+'await page.screenshot({path:path.join(out,name+".png")});')
@@ -520,60 +571,9 @@ def build(out,geo):
     assert(view.calls>0&&view.cameraClearance>=1.1&&view.meshDelta<0.1&&Math.abs(view.ndc[0])<0.98&&Math.abs(view.ndc[1])<0.98&&view.ndc[2]>-1&&view.ndc[2]<1,JSON.stringify(view));
     console.log(name,"rendered avatar chase view",JSON.stringify(view));
    };
-   // SwiftShader throttles main-scene renders independently of the rAF loop.
-   // Observe an actual player mesh draw, then wait for its GPU fence. Do not
-   // force a render or change the camera: this also tests the ordinary loop.
-   const captureNaturalPlayer=async(label)=>{
-    const receipt=await rp.evaluate(async()=>{
-     const k=window.__g,p=k.player,a=k.avatar,renderer=k.renderer,gl=renderer.getContext();
-     const root=a.status==="ready"?a.model:p.mesh.userData.figure;
-     if(!root)throw new Error("player render root unavailable");
-     const hooks=[];let drawn=false,drawCalls=0,drawnAt=0;
-     const start=performance.now();
-     root.traverse(o=>{
-      if(!o.isMesh)return;
-      const previous=o.onAfterRender;
-      const hook=function(...args){
-       previous?.apply(this,args);
-       if(args[0]===renderer&&args[1]===k.scene&&args[2]===k.camera){
-        drawn=true;drawnAt=performance.now();drawCalls=renderer.info.render.calls;
-       }
-      };
-      hooks.push([o,previous,hook]);o.onAfterRender=hook;
-     });
-     if(!hooks.length)throw new Error("player has no drawable meshes");
-     let fence=null;
-     try{
-      while(!drawn&&performance.now()-start<30000)await new Promise(requestAnimationFrame);
-      if(!drawn)throw new Error("player mesh never drawn by natural main pass");
-      if(typeof gl.fenceSync==="function"&&typeof gl.getSyncParameter==="function"){
-       fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
-       if(!fence)throw new Error("GPU fence unavailable");
-       gl.flush();
-       const deadline=performance.now()+15000;
-       while(gl.getSyncParameter(fence,gl.SYNC_STATUS)===gl.UNSIGNALED&&performance.now()<deadline)
-        await new Promise(r=>setTimeout(r,25));
-       if(gl.getSyncParameter(fence,gl.SYNC_STATUS)!==gl.SIGNALED)throw new Error("player frame GPU fence did not signal");
-      }else{gl.finish();}
-      await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
-      return {drawCalls,drawWaitMs:Math.round(drawnAt-start),gpuWaitMs:Math.round(performance.now()-drawnAt),meshCount:hooks.length};
-     }finally{
-      if(fence)gl.deleteSync(fence);
-      for(const [o,previous,hook] of hooks)if(o.onAfterRender===hook)o.onAfterRender=previous;
-     }
-    });
-    assert(receipt.drawCalls>0&&receipt.meshCount>0,JSON.stringify(receipt));
-    const cdp=await rp.context().newCDPSession(rp);
-    try{
-     const shot=await cdp.send("Page.captureScreenshot",{format:"png",fromSurface:true});
-     assert(shot.data,"missing compositor screenshot");
-     require("node:fs").writeFileSync(path.join(out,name+"-"+label+".png"),Buffer.from(shot.data,"base64"));
-    }finally{await cdp.detach();}
-    console.log(name,label,"natural player draw + GPU completion",JSON.stringify(receipt));
-   };
    await waitForRenderedPlayer();
    assert.equal(requests.length,1,"fallback must remain stable through rendered frames");
-   await captureNaturalPlayer("avatar-initial-fallback");
+   await captureNaturalPlayer(rp,"avatar-initial-fallback");
    assert.equal(requests.length,1,"render receipt must not retry manifest");
    const press=async sel=>{const target=rp.locator(sel);if(name==="mobile")await target.tap();else await target.click();};
    const wardrobe=async()=>{
@@ -585,7 +585,7 @@ def build(out,geo):
    assert.equal(requests.length,2,"explicit recovery must issue exactly one fresh manifest request");
    assert(requests[0]&&requests[0]===requests[1],"bundled assets must carry the same version");
    await waitForRenderedPlayer();
-   await captureNaturalPlayer("avatar-recovered");
+   await captureNaturalPlayer(rp,"avatar-recovered");
    assert.equal(requests.length,2,"render receipt must not retry recovered manifest");
    await wardrobe();
    const dialog=rp.locator("#avatar-wardrobe");await dialog.waitFor({state:"visible",timeout:30000});
