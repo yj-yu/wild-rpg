@@ -499,6 +499,29 @@ def build(out,geo):
    await rp.locator('[data-testid="btn-start"]').click();await rp.locator('[data-testid="title-screen"]').waitFor({state:"hidden",timeout:30000});
    await rp.waitForFunction(()=>{const k=window.__g;return k.avatar.status==="failed"&&!k.avatar.model&&k.player.mesh.visible&&k.player.mesh.userData.figure.visible;},{},{timeout:30000});
    assert.equal(requests.length,1,"initial failure must not spin");
+   // Visibility flags can become true before the first gameplay camera frame.
+   // Require a settled, above-ground chase view without moving the player
+   // or changing camera settings. Keep the original attachment assertions.
+   const waitForRenderedPlayer=async()=>{
+    await rp.waitForFunction(()=>{
+     const k=window.__g,p=k?.player,c=k?.camera;
+     if(!k?.cityPlacesReady||!p?.mesh||!c||!(k.renderer.info.render.calls>0))return false;
+     const q=p.pos.clone();q.y+=0.9;q.project(c);
+     return p.mesh.position.distanceTo(p.pos)<0.1 &&
+      c.position.y>=k.hAt(c.position.x,c.position.z)+1.1 &&
+      Math.abs(q.x)<0.98&&Math.abs(q.y)<0.98&&q.z>-1&&q.z<1;
+    },{},{timeout:60000});
+    await rp.evaluate(async()=>{for(let i=0;i<3;i++)await new Promise(requestAnimationFrame);});
+    const view=await rp.evaluate(()=>{
+     const k=window.__g,p=k.player,c=k.camera,q=p.pos.clone();q.y+=0.9;q.project(c);
+     return {calls:k.renderer.info.render.calls,cameraClearance:c.position.y-k.hAt(c.position.x,c.position.z),
+      meshDelta:p.mesh.position.distanceTo(p.pos),ndc:q.toArray(),position:p.pos.toArray()};
+    });
+    assert(view.calls>0&&view.cameraClearance>=1.1&&view.meshDelta<0.1&&Math.abs(view.ndc[0])<0.98&&Math.abs(view.ndc[1])<0.98&&view.ndc[2]>-1&&view.ndc[2]<1,JSON.stringify(view));
+    console.log(name,"rendered avatar chase view",JSON.stringify(view));
+   };
+   await waitForRenderedPlayer();
+   assert.equal(requests.length,1,"fallback must remain stable through rendered frames");
    await rp.screenshot({path:path.join(out,name+"-avatar-initial-fallback.png")});
    const press=async sel=>{const target=rp.locator(sel);if(name==="mobile")await target.tap();else await target.click();};
    const wardrobe=async()=>{
@@ -509,6 +532,7 @@ def build(out,geo):
    await rp.waitForFunction(()=>{const k=window.__g,a=k.avatar,p=k.player;let o=a?.model;while(o&&o!==p.mesh)o=o.parent;return a?.status==="ready"&&a.skinCount>0&&o===p.mesh&&p.mesh.visible&&p.mesh.userData.figure.visible===false;},{},{timeout:90000});
    assert.equal(requests.length,2,"explicit recovery must issue exactly one fresh manifest request");
    assert(requests[0]&&requests[0]===requests[1],"bundled assets must carry the same version");
+   await waitForRenderedPlayer();
    await rp.screenshot({path:path.join(out,name+"-avatar-recovered.png")});
    await wardrobe();
    const dialog=rp.locator("#avatar-wardrobe");await dialog.waitFor({state:"visible",timeout:30000});
