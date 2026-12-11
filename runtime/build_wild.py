@@ -103,7 +103,7 @@ def build(out,geo):
     shutil.copytree(ROOT/"runtime/avatar/avatar-assets",out/"avatar-assets")
     shutil.copy2(ROOT/"runtime/wild-avatar.js",out/"wild-avatar.js")
     patch(out/"index.html",'<link rel="stylesheet" href="city.css">','<link rel="stylesheet" href="city.css"><link rel="stylesheet" href="wild-aaa-hud.css"><link rel="stylesheet" href="wild-system-menu.css">')
-    patch(out/"index.html",'<script src="city-main.js"></script>','<script src="wild-avatar.js"></script><script src="campus-style.js"></script><script src="avatar-gltf-loader.js"></script><script src="campus-avatar.js"></script><script src="vehicle-pose.js"></script><script src="etaverse-photo.js"></script><script src="world-photo.js"></script><script type="module" src="wild-content.mjs"></script>')
+    patch(out/"index.html",'<script src="city-main.js"></script>','<script src="wild-avatar.js"></script><script src="campus-style.js"></script><script src="avatar-gltf-loader.js"></script><script src="campus-avatar.js?v='+blob(out/"campus-avatar.js")[:12]+'"></script><script src="vehicle-pose.js"></script><script src="etaverse-photo.js"></script><script src="world-photo.js"></script><script type="module" src="wild-content.mjs"></script>')
     patch(out/"index.html",'<a id="attr" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors (ODbL)</a>','<a id="attr" href="map-provenance.json">서울역사박물관 소장 / Map Warper / © OpenStreetMap contributors (ODbL) / Mapzen DEM</a>')
     patch(out/"city-main.js",'L("실제 지형을 불러오는 중","Loading real terrain")','L("실제 고도와 종로 지도 불러오는 중","Loading Jongno map and real DEM")')
     patch(out/"city-runtime.js",'L("실제 지도 및 고도 / 건물 높이 대부분 추정","Real map and terrain / mostly estimated building heights")','L("1936 지도 / 현대 DEM·도로 참고 / 건물 추정","1936 map / modern DEM and roads / estimated buildings")')
@@ -451,6 +451,9 @@ def build(out,geo):
  console.log(name,"real forward-left and forward-right rickshaw input passed");
  await interact();await page.waitForFunction(()=>window.__g.wildRickshaw.active===null);
  assert(await page.evaluate(()=>!window.__g.player.blocked(window.__g.player.pos.x,window.__g.player.pos.z)));
+ await page.waitForFunction(()=>{const k=window.__g,a=k.avatar,p=k.player;let o=a?.model;while(o&&o!==p.mesh)o=o.parent;return a?.status==="ready"&&a.skinCount>0&&o===p.mesh&&p.mesh.visible&&p.mesh.userData.figure.visible===false;},{},{timeout:30000});
+ await page.screenshot({path:path.join(out,name+"-rickshaw-avatar-restored.png")});
+ console.log(name,"authored player visible after rickshaw exit");
  """
     patch(test,'await page.screenshot({path:path.join(out,name+".png")});',check+'await page.screenshot({path:path.join(out,name+".png")});')
     photo_check=r'''
@@ -478,5 +481,50 @@ def build(out,geo):
 
     '''
     patch(test,'await page.screenshot({path:path.join(out,name+".png")});',photo_check+'await page.screenshot({path:path.join(out,name+".png")});')
+    recovery_check=r'''
+
+ // Isolate a malformed first manifest response in a fresh player context.
+ {
+  const rp=await browser.newPage(opts),requests=[],unexpected=[];
+  try{
+   rp.setDefaultTimeout(60000);
+   rp.on("pageerror",e=>unexpected.push(e.message));
+   await rp.route(/\/avatar-assets\/manifest\.json(?:\?.*)?$/,async route=>{
+    requests.push(new URL(route.request().url()).searchParams.get("v"));
+    if(requests.length===1)await route.fulfill({status:200,contentType:"application/json",body:"{"});
+    else await route.continue();
+   });
+   await rp.goto("http://127.0.0.1:"+server.address().port+"/index.html?gfx=low&weather=off"+(name==="mobile"?"&lang=en":""));
+   await rp.waitForFunction(()=>window.__g?.avatar?.status==="failed",{},{timeout:90000});
+   await rp.locator('[data-testid="btn-start"]').click();await rp.locator('[data-testid="title-screen"]').waitFor({state:"hidden",timeout:30000});
+   await rp.waitForFunction(()=>{const k=window.__g;return k.avatar.status==="failed"&&!k.avatar.model&&k.player.mesh.visible&&k.player.mesh.userData.figure.visible;},{},{timeout:30000});
+   assert.equal(requests.length,1,"initial failure must not spin");
+   await rp.screenshot({path:path.join(out,name+"-avatar-initial-fallback.png")});
+   const press=async sel=>{const target=rp.locator(sel);if(name==="mobile")await target.tap();else await target.click();};
+   const wardrobe=async()=>{
+    if(!await rp.locator("#wild-sysmenu").isVisible())await press('[data-testid="btn-menu"]');
+    await press('[data-sys-tab="character"]');await press("#dk-avatar");
+   };
+   await wardrobe();
+   await rp.waitForFunction(()=>{const k=window.__g,a=k.avatar,p=k.player;let o=a?.model;while(o&&o!==p.mesh)o=o.parent;return a?.status==="ready"&&a.skinCount>0&&o===p.mesh&&p.mesh.visible&&p.mesh.userData.figure.visible===false;},{},{timeout:90000});
+   assert.equal(requests.length,2,"explicit recovery must issue exactly one fresh manifest request");
+   assert(requests[0]&&requests[0]===requests[1],"bundled assets must carry the same version");
+   await rp.screenshot({path:path.join(out,name+"-avatar-recovered.png")});
+   await wardrobe();
+   const dialog=rp.locator("#avatar-wardrobe");await dialog.waitFor({state:"visible",timeout:30000});
+   const worker=dialog.getByRole("button",{name:name==="mobile"?"Laborer":"일꾼 차림",exact:true});
+   if(name==="mobile")await worker.tap();else await worker.click();
+   await rp.waitForFunction(()=>window.__g.avatar.status==="ready"&&window.__g.avatar.profile?.preset==="wild-worker",{},{timeout:60000});
+   await rp.screenshot({path:path.join(out,name+"-avatar-period-wardrobe.png")});
+   await press("#avatar-wardrobe .aw-ok");
+   await dialog.waitFor({state:"hidden",timeout:30000});
+   assert.equal(await rp.evaluate(()=>JSON.parse(localStorage.getItem("etaverse.wild-rpg.v3.avatar"))?.preset),"wild-worker");
+   assert.equal(unexpected.length,0,unexpected.join("\n"));
+   console.log(name,"WILD manifest fallback, explicit recovery, period wardrobe and save passed");
+  }catch(e){await rp.screenshot({path:path.join(out,name+"-avatar-recovery-failure.png"),timeout:10000}).catch(()=>{});throw e;}
+  finally{await rp.close();}
+ }
+    '''
+    patch(test,'await page.screenshot({path:path.join(out,name+".png")});','await page.screenshot({path:path.join(out,name+".png")});'+recovery_check)
     print("WORLD template source blobs verified:",len(FILES),"; WILD illustrative buildings:",len(buildings))
 if __name__=="__main__":build(sys.argv[1],sys.argv[2])
