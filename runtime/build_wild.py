@@ -100,6 +100,11 @@ def build(out,geo):
     patch(out/"index.html","<title>WORLD RPG</title>","<title>WILD RPG — 종로 1938</title>")
     # Shared character kit copied verbatim from yj-yu/univ-rpg-template (runtime/avatar/SOURCE.md); 1938 outfits in runtime/wild-avatar.js.
     for name in ("campus-style.js","campus-avatar.js","avatar-gltf-loader.js"):shutil.copy2(ROOT/"runtime/avatar"/name,out/name)
+    # Resident greetings are a generated adapter only. Existing seat and action clips take priority.
+    walk='else if(r.speed>.35){clip="walk";rate=Math.min(1.5,Math.max(.7,r.speed/4));}'
+    patch(out/"campus-avatar.js",walk,walk+'\n   else if(r.kind==="other"&&host.userData.npcHello)clip="wave";')
+    animate='play(r.inst,clip,rate);tick(r.inst,dt);sit(r.inst,seat);'
+    patch(out/"campus-avatar.js",animate,'r.inst.walkPace=r.speed;'+animate)
     shutil.copytree(ROOT/"runtime/avatar/avatar-assets",out/"avatar-assets")
     shutil.copy2(ROOT/"runtime/wild-avatar.js",out/"wild-avatar.js")
     patch(out/"index.html",'<link rel="stylesheet" href="city.css">','<link rel="stylesheet" href="city.css"><link rel="stylesheet" href="wild-aaa-hud.css"><link rel="stylesheet" href="wild-system-menu.css">')

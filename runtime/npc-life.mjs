@@ -1,4 +1,4 @@
-import {RESIDENTS,restoreSocial,greet,converse,topics,dayPhase,routeStep,followUp,canMeet,residentPlan,completeMarketTrade,marketErrandStage,advanceMarketErrand,recheckMarketErrand,marketCargoMode,localDetour} from './gameplay/npc-life.mjs';
+import {residentGreeting,RESIDENTS,restoreSocial,greet,converse,topics,dayPhase,routeStep,followUp,canMeet,residentPlan,completeMarketTrade,marketErrandStage,advanceMarketErrand,recheckMarketErrand,marketCargoMode,localDetour} from './gameplay/npc-life.mjs';
 import {makeClothBundle,clothTransferPose,clothTransferYaw,clothCarryPose} from './graphics/cloth-bundle.mjs';
 // Resident routes are small local pedestrian loops, not invented historical home addresses.
 export function installNpcLife(K,guild,people){
@@ -87,7 +87,7 @@ export function installNpcLife(K,guild,people){
  const marketPair=[residents.find(a=>a.p.id==="porter"),residents.find(a=>a.p.id==="cloth")];
  let meeting=0,cooldown=0,meetings=0;
  const coords=a=>[a.mesh.position.x,a.mesh.position.z];
- const face=(a,x,z,dt)=>{const m=a.mesh,yaw=Math.atan2(x-m.position.x,z-m.position.z),delta=Math.atan2(Math.sin(yaw-m.rotation.y),Math.cos(yaw-m.rotation.y));m.rotation.y+=delta*Math.min(1,dt*7);};
+ const face=(a,x,z,dt)=>{const m=a.mesh;if(Math.hypot(x-m.position.x,z-m.position.z)<.2)return;const yaw=Math.atan2(x-m.position.x,z-m.position.z),delta=Math.atan2(Math.sin(yaw-m.rotation.y),Math.cos(yaw-m.rotation.y));m.rotation.y+=delta*(1-Math.exp(-7*dt));};
  function update(dt){
   dt=Math.max(0,Math.min(.1,dt));
   const {phase:ph,wet,speed,homeOnly}=plan();
@@ -99,10 +99,11 @@ export function installNpcLife(K,guild,people){
 
   for(const a of residents){
    const mesh=a.mesh,dist=d(a);mesh.visible=dist<85;
-   if(dist>85){a.moving=false;continue;}
-   if(meeting>0&&marketPair.includes(a)){const other=a===porter?cloth:porter;face(a,other.mesh.position.x,other.mesh.position.z,dt);K.humanGait?.(mesh,a.travel*3,false,false,0);a.moving=false;continue;}
-   const chatting=current===a&&dialog.open;
-   if(chatting||dist<2.2){K.humanGait?.(mesh,a.travel*3,false,false,0);const yaw=Math.atan2(P.pos.x-mesh.position.x,P.pos.z-mesh.position.z),delta=Math.atan2(Math.sin(yaw-mesh.rotation.y),Math.cos(yaw-mesh.rotation.y));mesh.rotation.y+=delta*Math.min(1,dt*7);a.moving=false;continue;}
+   const chatting=current===a&&dialog.open,paired=meeting>0&&marketPair.includes(a);
+   mesh.userData.npcHello=residentGreeting(a,dist,dt,()=>segment(coords(a),[P.pos.x,P.pos.z]),paired||dialog.open||occupied());
+   if(!mesh.visible){a.moving=false;continue;}
+   if(paired){const other=a===porter?cloth:porter;face(a,other.mesh.position.x,other.mesh.position.z,dt);K.humanGait?.(mesh,a.travel*3,false,false,0);a.moving=false;continue;}
+   if(chatting||a.nearPlayer){K.humanGait?.(mesh,a.travel*3,false,false,0);face(a,P.pos.x,P.pos.z,dt);a.moving=false;continue;}
    const mode=ph+(wet?3:0);
    if(a.phase!==mode){a.phase=mode;a.index=homeOnly?0:(ph+a.points.length-1)%a.points.length;a.wait=0;a.detour=null;a.blockedAttempts=0;}
    if(a.wait>0){a.wait=Math.max(0,a.wait-dt);a.moving=false;K.humanGait?.(mesh,a.travel*3,false,false,0);continue;}

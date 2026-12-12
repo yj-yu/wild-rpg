@@ -81,7 +81,7 @@ jobs:
       - name: Install browser QA (Node & Python Playwright)
         run: |
           npm install --prefix "$RUNNER_TEMP/browser-qa" playwright@1.51.1
-          "$RUNNER_TEMP/browser-qa/node_modules/.bin/playwright" install --with-deps chromium
+          "$RUNNER_TEMP/browser-qa/node_modules/.bin/playwright" install chromium
           python -m pip install playwright pillow
           python -m playwright install chromium
       - name: Check copied player, joystick, environment and WILD content (smoke_wild.cjs)

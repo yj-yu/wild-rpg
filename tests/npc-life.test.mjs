@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {RESIDENTS,NPC_IDS,dayPhase,topics,restoreSocial,greet,converse,routeStep,followUp,canMeet,residentPlan,completeMarketTrade,marketErrandStage,advanceMarketErrand,recheckMarketErrand,marketCargoMode,localDetour} from "../gameplay/npc-life.mjs";
+import {residentGreeting,RESIDENTS,NPC_IDS,dayPhase,topics,restoreSocial,greet,converse,routeStep,followUp,canMeet,residentPlan,completeMarketTrade,marketErrandStage,advanceMarketErrand,recheckMarketErrand,marketCargoMode,localDetour} from "../gameplay/npc-life.mjs";
 assert.equal(RESIDENTS.length,5);assert.equal(NPC_IDS.length,8);
 for(const id of NPC_IDS){assert.equal(topics(id).length,2);for(const t of topics(id)){assert.equal(t.length,5);assert.equal(new Set(t.slice(2).map(x=>x[0])).size,3);}}
 assert.equal(dayPhase(8),0);assert.equal(dayPhase(13),1);assert.equal(dayPhase(22),2);
@@ -82,3 +82,17 @@ assert.equal(marketCargoMode(0,1,false,2,2,45,14),"hidden");
 const resting=clothCarryPose([2,1,3],0,9,false);assert.deepEqual(resting,{position:[2,1.83,2.73],roll:0});
 const carrying=clothCarryPose([2,1,3],Math.PI/2,.1625,true);assert(Math.abs(carrying.position[0]-1.73)<1e-9);assert(carrying.position[1]>1.83&&carrying.position[1]<1.85);assert(Math.abs(carrying.roll-.025)<1e-9);
 console.log("persisted recheck, evening rest and carrier-relative cargo pose passed");
+
+{
+ const a={};
+ const wave=(d,busy=false,visible=true)=>residentGreeting(a,d,.1,()=>visible,busy);
+ assert(!wave(2.4));assert(!a.nearPlayer);
+ assert(!wave(2,false,false));assert(a.nearPlayer);
+ assert(wave(2));assert(wave(2.5));assert(a.nearPlayer);
+ assert(!wave(1.8,true));assert(!wave(3));assert(!a.nearPlayer);
+ assert(!wave(2),"no immediate replay after re-entry");
+ for(let i=0;i<130;i++)wave(3);
+ assert(wave(2));for(let i=0;i<180;i++)wave(2);
+ assert(!wave(2),"one greeting per approach");
+ assert(!wave(90));assert(!a.nearPlayer);
+}

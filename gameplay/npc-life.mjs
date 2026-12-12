@@ -95,3 +95,16 @@ export function localDetour(from,to,clearSegment){
  }
  return best;
 }
+
+// Hold only inside speaking range. Leaving and returning cannot farm a gesture or a bond.
+export function residentGreeting(a,d,dt,visible,busy){
+ a.nearPlayer=d<(a.nearPlayer?2.7:2.2);
+ a.greetCooldown=Math.max(0,(a.greetCooldown||0)-dt);
+ if(!a.nearPlayer){a.greeted=false;a.greetTime=0;return false}
+ if(busy){a.greetTime=0;a.greeted=true;return false}
+ if(!a.greeted&&d>.2&&!a.greetCooldown&&visible()){
+  a.greeted=true;a.greetTime=1.6;a.greetCooldown=12;
+ }
+ a.greetTime=Math.max(0,(a.greetTime||0)-dt);
+ return a.greetTime>0;
+}
